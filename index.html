@@ -9,6 +9,9 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="journey.css">
 <link rel="stylesheet" href="inventory.css">
+<link rel="stylesheet" href="pilgrimage.css">
+<link rel="stylesheet" href="divine.css">
+<link rel="stylesheet" href="scenes.css">
 </head>
 <body>
 <canvas id="world" aria-label="Чёрное солнце. Бой в темнице"></canvas>
@@ -53,8 +56,8 @@
   <button class="tool" id="pauseBtn" aria-label="Пауза" title="Пауза (Esc)"><svg><use href="#pause"/></svg></button>
  </div>
  <div id="quest">
-  <strong><svg><use href="#sun"/></svg>Побег из темницы</strong>
-  <div><span id="objective"></span> <b id="score"></b></div>
+  <strong><svg><use href="#sun"/></svg><span>Побег из темницы</span></strong>
+  <div><button id="objective" disabled></button> <b id="score"></b></div>
  </div>
  <div id="boss" hidden><span>Варг, хранитель ключей</span><span class="bar"><i></i></span></div>
  <button id="controls" aria-label="Управление"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Движение</span><i class="question">?</i></button>
@@ -67,6 +70,7 @@
    <svg class="right-wing"><use href="#wing"/></svg>
  </div>
  <button id="equipment" aria-label="Снаряжение"><span>Снаряжение</span><i class="skill"><i class="pic p7"></i><kbd>I</kbd></i></button>
+ <button id="blessings" title="Дары богов (G)" aria-label="Дары богов" hidden></button>
  <button id="levelBtn" hidden><svg><use href="#sun"/></svg><span>Новый талант</span> <kbd>U</kbd></button>
  <button id="useBtn" hidden><kbd>E</kbd><span></span></button>
  <div id="feed"></div>
@@ -77,11 +81,15 @@
 <audio id="scoreMusic" src="assets/escape.mp3" preload="auto" loop></audio>
 <script src="actors.js"></script>
 <script src="sfx.js"></script>
+<script src="blessings.js"></script>
+<script src="dungeon.js"></script>
 <script src="items.js"></script>
 <script src="world.js"></script>
 <script src="run.js"></script>
 <script src="render.js"></script>
 <script src="inventory.js"></script>
+<script src="divine.js"></script>
+<script src="scenes.js"></script>
 <script src="play.js"></script>
 </body>
 </html>

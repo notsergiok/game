@@ -1,81 +1,4 @@
 'use strict';
-// Each edge has two independent door positions on the paintings. The map
-// coordinates only describe the graph. They have no bearing on the combat plane.
-const rooms={
-  cell:{
-    title:'Камера узников',short:'Камера',pos:[48,83],tier:0,
-    text:'Очнулся? За дверью караул. А через сток можно пройти к воде.',
-    top:[[180,687],[359,409],[710,246],[1000,310],[1350,456],[1486,551]],
-    fires:[[110,278],[1137,77],[1242,97,.7],[1404,117,.7],[1472,105,.6]],
-    doors:{cistern:[357,414],prison:[1360,460]},
-    enemies:['guard','guard']
-  },
-  cistern:{
-    title:'Старые стоки',short:'Стоки',pos:[28,64],tier:1,
-    text:'Вода смывает следы. Дальше развилка.',
-    top:[[267,559],[425,360],[720,320],[1080,330],[1263,363],[1404,572]],
-    fires:[[312,288,1.2],[505,220],[530,98],[1150,93],[1186,216,1.2]],
-    doors:{cell:[975,791],ossuary:[421,362],forge:[1270,366]},
-    enemies:['guard','archer','guard']
-  },
-  prison:{
-    title:'Тюремные казематы',short:'Казематы',pos:[68,65],tier:1,
-    text:'За решёткой звенит сталь. Там оружейная.',
-    top:[[225,690],[310,526],[570,368],[808,251],[1050,340],[1380,430],[1480,555]],
-    fires:[[211,274],[434,175],[644,91],[832,6],[1005,167,1.7],[1555,340,1.9]],
-    doors:{cell:[409,773],forge:[592,366],arsenal:[1315,430]},
-    enemies:['guard','guard','archer']
-  },
-  ossuary:{
-    title:'Костница',short:'Костница',pos:[15,47],tier:2,
-    text:'Все эти кости… Неужели здесь столько лет казнили людей?',
-    top:[[196,645],[590,325],[1080,325],[1358,417],[1510,580]],
-    fires:[[205,74,1.6],[323,258,.5],[765,198,.45],[898,160,.45],[1292,98],[1567,166],[1638,575,1.5]],
-    doors:{cistern:[578,800],chapel:[1350,422]},
-    enemies:['brute','guard','archer','?']
-  },
-  forge:{
-    title:'Железная кузня',short:'Кузня',pos:[49,51],tier:2,
-    text:'Беги из огненных кругов! Даже сапоги кузнеца тут не спасут.',
-    top:[[195,600],[320,385],[600,346],[835,248],[1170,355],[1480,500]],
-    fires:[[190,265],[570,112],[1215,133],[1390,222,2.4],[1460,303],[134,766]],
-    doors:{prison:[1260,778],cistern:[435,773],bridge:[354,390]},
-    enemies:['brute','guard','archer','?']
-  },
-  arsenal:{
-    title:'Оружейная башня',short:'Оружейная',pos:[82,46],tier:2,
-    text:'Всё, что отбирали у пленников. Даже оружие древних царей.',
-    top:[[167,521],[256,362],[611,356],[1045,343],[1397,396],[1503,514]],
-    fires:[[138,307,1.4],[455,115],[537,229,.5],[1248,99],[1481,187,.5]],
-    doors:{prison:[247,382],bridge:[1394,410]},
-    enemies:['guard','guard','brute','?']
-  },
-  chapel:{
-    title:'Алая часовня',short:'Часовня',pos:[19,21],tier:3,
-    text:'Видишь крылья у алтаря? Покончим со стражей и заберём их.',
-    top:[[152,544],[224,346],[610,348],[902,379],[1299,353],[1467,349],[1520,542]],
-    fires:[[86,189],[290,144],[505,204],[1188,204],[1398,144],[1601,191],[75,557],[1618,591]],
-    doors:{ossuary:[242,359],bridge:[1449,366]},
-    enemies:['brute','brute','archer','guard','?']
-  },
-  bridge:{
-    title:'Мост осуждённых',short:'Мост',pos:[53,32],tier:3,
-    text:'За воротами двор казней. На лестнице слева пахнет ладаном.',
-    top:[[210,475],[445,286],[808,288],[1147,358],[1321,353],[1445,477]],
-    bottom:[[210,510],[464,648],[699,824],[936,824],[1226,646],[1445,509]],
-    fires:[[176,451,1.3],[497,135],[1189,124],[1256,260,.55],[1522,188],[1578,397],[580,844],[1073,839]],
-    doors:{chapel:[426,301],forge:[807,778],arsenal:[1199,640],court:[1333,375]},
-    enemies:['brute','archer','guard','guard','?']
-  },
-  court:{
-    title:'Двор казней',short:'Двор казней',pos:[76,13],tier:4,
-    text:'Варг, хранитель ключей. За его спиной — свобода.',
-    top:[[174,545],[425,415],[620,390],[1150,405],[1460,525],[1502,600]],
-    fires:[[120,276],[339,232],[155,612,1.6],[1338,265],[1350,346],[1554,618,1.7]],
-    doors:{bridge:[584,796],outside:[835,393]},
-    enemies:['boss','guard','archer']
-  }
-};
 function boundary(path,x){
   const i=path.findIndex(p=>p[0]>=x)||1;
   const [x1,y1]=path[i-1],[x2,y2]=path[i];
@@ -92,7 +15,11 @@ function keepOnFloor(area,a){
 const STARTING_GEAR={hero:{main:'club',legs:'rags'},ally:{main:'shortBow',chest:'hide',boots:'boots',gloves:'mitts',back:'forestCape'}};
 const LEVEL_AT=[4,9,15,22,29];
 class Expedition {
-  constructor(event){
+  constructor(event,seed=Math.floor(Math.random()*4294967296)){
+    this.seed=seed>>>0;
+    const floor=buildDungeon(this.seed);
+    this.rooms=floor.rooms;this.locks=floor.locks;
+    this.roomCount=Object.keys(this.rooms).length;
     this.event=event;
     this.serial=0;this.found=new Set();this.bag=[];this.visited=new Set();this.discovered=new Set();
     this.states={};this.elapsed=0;this.kills=0;this.parries=0;this.potions=3;
@@ -100,6 +27,7 @@ class Expedition {
     this.hero=createActor('hero',801,572);
     this.ally=createActor('ally',609,631);
     this.ally.dir=.38;
+    this.hero.gifts=[];this.hero.ward=0;this.hero.graceTick=1;
     for(const a of [this.hero,this.ally]){
       a.worn={};
       for(const [slot,id] of Object.entries(STARTING_GEAR[a.kind])){
@@ -248,14 +176,11 @@ class Expedition {
     }
   }
   enter(name,from=null){
-    this.map=name;this.area=rooms[name];this.age=0;this.awake=false;this.goal=null;
+    this.map=name;this.area=this.rooms[name];this.age=0;this.awake=false;this.goal=null;
     this.shots=[];this.hazards=[];this.hazardCD=2.7;this.familiarCD=2;
     this.fresh=!this.visited.has(name);
     this.visited.add(name);this.discovered.add(name);
-    this.doors=Object.entries(this.area.doors).map(([to,[x,y]])=>{
-      if(rooms[to])this.discovered.add(to);
-      return {x,y,to};
-    });
+    this.refreshDoors();
     if(from){
       const [x,y]=this.area.doors[from];
       const dir=angle({x,y},{x:835,y:570});
@@ -273,6 +198,69 @@ class Expedition {
     if(this.fresh)this.populate();
     else for(const e of this.foes){e.wind=0;e.swing=0;e.cd=.5;}
   }
+  passageOpen(a,b){
+    return !this.locks.some(s=>!s.open&&((s.from===a&&s.to===b)||(s.to===a&&s.from===b)));
+  }
+  refreshDoors(){
+    this.doors=[];this.points=[];
+    for(const [to,[x,y]] of Object.entries(this.area.doors)){
+      if(!this.passageOpen(this.map,to)){
+        this.points.push({x,y,action:'inspect',hidden:to});
+      }else{
+        this.doors.push({x,y,to});
+        if(this.rooms[to])this.discovered.add(to);
+      }
+    }
+    const focus=this.area.focus;
+    if(focus)this.points.push({x:focus[0],y:focus[1],action:this.area.kind});
+  }
+  revealSecret(name){
+    const secret=this.locks.find(s=>!s.open&&(!name||s.to===name));
+    if(!secret)return false;
+    secret.open=true;
+    this.discovered.add(secret.from);this.discovered.add(secret.to);
+    if(this.map===secret.from)this.refreshDoors();
+    this.event('secret',this.hero,secret);
+    return true;
+  }
+  pray(id){
+    const god=DEITIES[this.map],h=this.hero,state=this.states[this.map];
+    if(!god||!god.gifts.includes(id)||state.gift||this.ended||
+      !this.points.some(p=>p.action==='shrine'&&distance(h,p)<=125))return false;
+    state.gift=id;h.gifts.push(id);
+    if(id==='horns'){h.max-=30;h.hp=Math.min(h.hp,h.max);}
+    if(id==='marble')h.ward=0;
+    if(id==='grace')h.graceTick=1;
+    syncGear(h);
+    this.event('gift',h,id);
+    return true;
+  }
+  examine(point){
+    if(this.ended||!this.points.includes(point)||distance(this.hero,point)>125)return false;
+    const state=this.states[this.map];
+    if(point.action==='inspect')return this.revealSecret(point.hidden);
+    if(point.action==='shrine'||point.action==='scene'){
+      this.event(point.action,point,state.gift);
+      return true;
+    }
+    if(state.claimed){this.event('hint',this.hero,this.map==='well'?'Источник иссяк':'Сундук пуст');return true;}
+    state.claimed=true;
+    if(this.map==='well'){
+      this.hero.max+=20;this.heal(this.hero,this.hero.max);
+      if(this.ally.hp>0)this.heal(this.ally,this.ally.max);
+      this.event('spring',point);
+    }else{
+      const rare=Object.values(CATALOG).filter(i=>!i.ally&&i.rarity===3&&!this.found.has(i.id));
+      for(const id of [pick(rare)?.id||'angelLight',pick(['sickleSword','katana','lucerne','naginata']),pick(['goldUr','tang','gothic'])])
+        this.place(this.copyItem(id),{x:810,y:547});
+      this.event('vault',point);
+    }
+    return true;
+  }
+  resolved(name){
+    const state=this.states[name];
+    return !!(state&&(state.cleared||state.sceneResult||state.gift||state.claimed));
+  }
   travel(door){
     if(this.ended||!this.doors.includes(door)||distance(this.hero,door)>125)return false;
     this.goal=null;
@@ -283,11 +271,12 @@ class Expedition {
     this.enter(door.to,this.map);this.event('travel',this.hero);return true;
   }
   nearest(){
-    const options=[...this.drops,...this.doors];
-    return closest(this.hero,options.filter(p=>distance(this.hero,p)<=(p.to?125:118)));
+    const options=[...this.drops,...this.doors,...this.points];
+    return closest(this.hero,options.filter(p=>distance(this.hero,p)<=(p.item?118:125)));
   }
   interact(target=this.nearest()){
-    if(!target)return false;
+    if(!target||this.ended)return false;
+    if(target.action)return this.examine(target);
     return target.to?this.travel(target):this.collect(target);
   }
   clearRoom(){
@@ -327,15 +316,3 @@ class Expedition {
     }
   }
 }
-
-const journal={
-  cell:'На стене нацарапано девять кружков. Под первым — имена Эрика и Миры. Камень вокруг них стёрт десятками пальцев.',
-  cistern:'На решётках застряли золотые нити с жреческих риз. Вода течёт сюда из-под часовни.',
-  prison:'Дежурный начал писать приговор Эрику, но не успел вписать преступление. Внизу уже стоит печать Варга.',
-  arsenal:'На полках стоят шлемы из царств, которых давно нет на карте. На каждом бирка с датой завтрашней казни.',
-  forge:'Под слоем золы лежит сломанная печать. Чёрное солнце на ней теплится, словно уголь.',
-  ossuary:'Черепа здесь считают парами. Под последней полкой оставлены два пустых гнезда.',
-  chapel:'В книге у алтаря записано, что за каждую пару казнённых Варг получает лишний год жизни.',
-  bridge:'Внизу спит город. С этой стороны у башенных часов нет стрелок.',
-  court:'На внутренней стороне ворот сотни зарубок. Последнюю Варг сделал сегодня утром.'
-};

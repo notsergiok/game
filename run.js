@@ -109,6 +109,9 @@ class Run extends Expedition {
       h.break=.65; h.block=false;
     }
     if(a===h){
+      if(hasGift(h,'marble')&&h.ward<=0){
+        h.ward=7;h.inv=.34;this.event('ward',h);return;
+      }
       amount*=1-h.stats.armor/100;
       h.inv=.34;
     }
@@ -143,6 +146,7 @@ class Run extends Expedition {
       if(style==='crush' && finisher && e.kind!=='boss')e.stun=.38;
       if(style==='hell'||style==='burn')this.ignite(e,style==='hell'?14:5);
       if(style==='light'&&finisher&&e.hp<e.max*.18)amount=e.hp;
+      if(finisher&&hasGift(h,'claws'))this.heal(h,8);
       this.hit(e,h,amount,(finisher?430:145)*(style==='crush'?1.45:1));
     }
     if(landed && finisher && style==='light'){this.heal(h,5);this.heal(this.ally,5);}
@@ -161,10 +165,10 @@ class Run extends Expedition {
     const looking=aim?angle(h,aim):enemy?angle(h,enemy):mdir;
     if(drink){
       if(this.potions && h.hp<h.max){
-        this.potions--;this.heal(h,55);this.event('potion',h);
+        this.potions--;this.heal(h,potionPower(h));this.event('potion',h);
       }else this.event('hint',h,this.potions?'Здоровье полное':'Зелья закончились');
     }
-    const cost=h.gear.back==='angelWings'?11:22;
+    const cost=dashCost(h);
     if(dodge && !h.rolling && !h.dodge && h.energy>=cost){
       h.dodge=.001; h.ddir=walking?mdir:aim?looking:h.dir;
       h.rolling=h.perks.has('dash')?.46:.92;
@@ -181,13 +185,20 @@ class Run extends Expedition {
           if(h.perks.has('dash'))this.hit(e,h,36,200);}
       }
       h.dir=h.ddir;
-      if(h.dodge>=1)h.dodge=0;
+      if(h.dodge>=1){
+        h.dodge=0;
+        if(hasGift(h,'blink')){
+          this.constrain(h);
+          this.event('blink',h);
+          for(const e of this.foes)if(distance(h,e)<=192+e.r)this.hit(e,h,45,210);
+        }
+      }
       return;
     }
     if(!h.wait)h.energy=Math.min(100,h.energy+dt*(h.block?7:29));
     if(guard && !h.break){
       if(!h.block){
-        h.parry=.22+(h.gear.shield==='round'?.1:0)+(h.perks.has('riposte')?.11:0);
+        h.parry=parryTime(h);
         h.swing=0;
       }
       h.block=true;
@@ -204,8 +215,8 @@ class Run extends Expedition {
         h.combo=h.chain?(h.combo+1)%3:0;
         const second=h.worn.off?.weapon;
         const weapon=second && h.combo===1?h.worn.off:h.worn.main||naturalAttack;
-        h.strike={style:weapon.style,damage:weapon.damage*(h.perks.has('damage')?1.3:1),
-          range:weapon.range*(h.perks.has('reach')?1.25:1)};
+        const factors=strikeFactors(h);
+        h.strike={style:weapon.style,damage:weapon.damage*factors.force,range:weapon.range*factors.reach};
         h.duration=weapon.interval*(second?.76:1)*(h.perks.has('haste')?.80:1)*(h.combo===2?1.31:1);
         h.swing=.001;h.chain=h.duration+.39;h.cd=h.duration*.83;
       }
@@ -351,8 +362,11 @@ class Run extends Expedition {
   }
   update(dt,c){
     if(this.ended)return;
+    const h=this.hero;
+    if(h.ward>0)h.ward=Math.max(0,h.ward-dt);
+    if(hasGift(h,'grace')&&(h.graceTick-=dt)<=0){h.graceTick+=1;this.heal(h,2);}
     if(c.x||c.y||c.attack||c.guard||c.dodge)this.goal=null;
-    if(this.goal && !this.drops.includes(this.goal) && !this.doors.includes(this.goal))this.goal=null;
+    if(this.goal && !this.drops.includes(this.goal) && !this.doors.includes(this.goal) && !this.points.includes(this.goal))this.goal=null;
     if(c.use || (this.goal && distance(this.hero,this.goal)<98)){
       const target=c.use?this.nearest():this.goal;
       this.goal=null;
@@ -387,6 +401,6 @@ class Run extends Expedition {
     for(let i=this.foes.length-1;i>=0;i--)if(!this.foes[i].hp)this.foes.splice(i,1);
     if(!this.hero.hp)return;
     this.worldStep(dt);
-    if(!this.foes.length && !this.states[this.map].cleared)this.clearRoom();
+    if(this.area.kind==='combat' && !this.foes.length && !this.states[this.map].cleared)this.clearRoom();
   }
 }

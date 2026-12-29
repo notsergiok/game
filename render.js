@@ -4,7 +4,7 @@
 const canvas=document.getElementById('world');
 const g=canvas.getContext('2d',{alpha:false});
 const maps={};
-for(const name of Object.keys(rooms)){
+for(const name of Object.keys(ROOM_ART)){
   maps[name]=new Image();
   maps[name].src='assets/'+name+'.webp';
 }
@@ -273,6 +273,7 @@ function render(run,t){
   }
   g.globalAlpha=1;
   for(const d of run.doors)threshold(d,t,run);
+  for(const d of run.points)pointOfInterest(d,t,run);
   for(const d of run.drops)treasure(d,t,run);
   const units=[run.hero,run.ally,...run.foes].sort((a,b)=>a.y-b.y);
   for(const a of units)ground(a,t);
@@ -302,7 +303,7 @@ function render(run,t){
   if(v.w/v.s<WORLD_W-80){
     for(const {door,px,py,left} of edgeDoors(run,v)){
       const dx=v.x+px/v.s,dy=v.y+py/v.s;
-      const color=run.visited.has(door.to)?'#99cfdd':'#ffd887';
+      const color=DEITIES[door.to]?.color||(run.visited.has(door.to)?'#99cfdd':'#ffd887');
       diamond(dx,dy,14/v.s,'#24190ef0',color);
       label(left?'‹':'›',dx,dy+5/v.s,color,22/v.s);
     }
@@ -322,7 +323,8 @@ function render(run,t){
 function threshold(d,t,run){
   const active=run.goal===d || run.hover===d || distance(d,run.hero)<125;
   const visited=run.visited.has(d.to), locked=d.to==='outside'&&!run.hasKey;
-  const color=locked?'#f88862':visited?'#99cfdd':'#ffd887';
+  const shrine=DEITIES[d.to],secret=run.rooms[d.to]?.kind==='secret';
+  const color=locked?'#f88862':shrine?.color|| (secret?'#90fce6':visited?'#99cfdd':'#ffd887');
   const w=active?36:28, offset=Math.sin(t*2.7+d.x)*3;
   const {x,y}=d;
   g.save();
@@ -335,7 +337,15 @@ function threshold(d,t,run){
   diamond(0,0,20,'#170f09ec',color);
   diamond(0,0,16,'#251b16',color+'93');
   g.shadowBlur=0;
-  if(locked){
+  if(shrine){
+    g.beginPath();
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8, r=i%2?4:i%4?8:12;
+      g.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+    }
+    g.closePath();g.fillStyle=color;g.fill();oval(0,0,2.4,2.4,'#29140a');
+    glow(0,0,38,color,.28);
+  }else if(locked){
     oval(0,-3,4,5,null,color,2);
     g.fillStyle=color;g.fillRect(-6,-2,12,9);
   }else{
@@ -345,8 +355,8 @@ function threshold(d,t,run){
     line(-7,0,4,0,color,1.7);
   }
   g.restore();
-  if(active){
-    const title=locked?'Нужен ключ':rooms[d.to]?.short||'На свободу';
+  if(active||shrine||secret){
+    const title=locked?'Нужен ключ':shrine?'Алтарь · '+shrine.side:run.rooms[d.to]?.short||'На свободу';
     label(title,x,y-70+offset,color,21);
   }
 }
@@ -384,6 +394,82 @@ function targetAt(pos){
   const px=(pos.x-view.x)*view.s,py=(pos.y-view.y)*view.s;
   const edge=edgeDoors(run,view).find(m=>Math.abs(m.px-px)<22&&Math.abs(m.py-py)<22);
   if(edge)return edge.door;
+  const point=run.points.find(o=>Math.abs(pos.x-o.x)<(o.hidden?43:126)&&pos.y>o.y-(o.hidden?76:250)&&pos.y<o.y+23);
+  if(point)return point;
   const targets=[...run.doors,...run.drops];
   return closest(pos,targets.filter(o=>Math.abs(pos.x-o.x)<40&&pos.y>o.y-(o.to?73:54)&&pos.y<o.y+15));
+}
+
+function pointLabel(d,run){
+  const done=run.resolved(run.map);
+  switch(d.action){
+    case 'inspect':return 'Осмотреть трещину';
+    case 'shrine':return done?'Вспомнить дар':'Помолиться';
+    case 'scene':return done?'Вспомнить встречу':run.map==='archive'?'Прочесть книгу':'Осмотреть гробницу';
+    case 'secret':return run.map==='well'?(done?'Источник иссяк':'Испить воды'):(done?'Сундук пуст':'Открыть сундук');
+  }
+}
+function pointOfInterest(d,t,run){
+  const {x,y}=d;
+  const selected=d===run.hover||d===run.goal,near=distance(d,run.hero)<240;
+  const secret=d.action==='inspect',done=!secret&&run.resolved(run.map);
+  const c=secret?'#8ff5df':done?'#d8cbb1':DEITIES[run.map]?.color||(run.map==='well'||run.map==='crypt'?'#9ff3f8':'#ffce77');
+  g.save();
+  if(secret){
+    // Gaps in the stone emit pale wisps. The passage itself only appears
+    // after examination, even on a previously cleared floor.
+    const bright=selected||near||run.showNames;
+    glow(x,y-8,43,c,bright?.42:.15);
+    g.strokeStyle=c;g.lineWidth=bright?2.3:1.55;
+    g.beginPath();g.moveTo(x-25,y-3);g.lineTo(x-9,y-7);g.lineTo(x-3,y);g.lineTo(x+8,y-6);g.lineTo(x+24,y-6);g.stroke();
+    for(let i=0;i<11;i++){
+      const u=(t*.57+i*.273)%1;
+      g.globalAlpha=Math.sin(u*Math.PI);
+      diamond(x+Math.sin(i*67+u*5)*17,y-5-u*48,1+i%3*.65,c);
+    }
+    if(!bright){g.restore();return;}
+  }else{
+    const wave=2+Math.sin(t*2.7)*1.6;
+    const r=selected?53:43;
+    glow(x,y-46,100,c,done?.12:.35);
+    oval(x,y,r,13,c+'19',c+'c0',1.85);
+    oval(x,y,r+wave+4,15+wave*.3,null,c+'85');
+    if(!done)for(let i=0;i<20;i++){
+      const u=(i*.352+t*.33)%1;
+      g.globalAlpha=Math.sin(u*Math.PI)*.82;
+      diamond(x+Math.sin(i*67+u)*56,y-u*112,1.3+i%3*.7,c);
+    }
+    g.globalAlpha=1;
+    g.translate(x,y-51+wave*1.6);
+    line(0,20,0,43,c,.93);
+    diamond(0,0,23,'#0c0907e8',c);
+    diamond(0,0,18,'#21160e',c+'8c');
+    if(done){
+      line(-7,1,-2,6,c,2.3);line(-2,6,8,-6,c,2.3);
+    }else if(d.action==='shrine'){
+      oval(0,0,4.7,4.7,c);
+      for(let j=0;j<8;j++){g.rotate(Math.PI/4);line(7,0,j%2?12:10,0,c,1.5);}
+    }else if(d.action==='scene'){
+      line(0,-6,0,8,c,1.7);
+      for(const sign of [-1,1]){
+        g.beginPath();g.moveTo(0,-5);g.lineTo(9*sign,-8);g.lineTo(9*sign,5);g.lineTo(0,8);g.strokeStyle=c;g.stroke();
+      }
+    }else{diamond(0,0,8,c);diamond(0,0,5,'#2d1f19');}
+    g.translate(-x,51-y-wave*1.6);
+  }
+  g.globalAlpha=1;
+  if(!done){
+    const caption=pointLabel(d,run);
+    const size=Math.max(21,Math.min(27,16/view.s));
+    g.font='600 '+size+'px Spectral,serif';
+    const width=g.measureText(caption).width+36;
+    const ty=y-(secret?65:92);
+    const cx=clamp(x,view.x+width/2+8,view.x+view.w/view.s-width/2-8);
+    if(Math.abs(x-cx)<width*.75){
+      g.fillStyle='#0c0806e3';g.fillRect(cx-width/2,ty-size-4,width,size+15);
+      line(cx-width/2,ty+10,cx+width/2,ty+10,c+'98',1.15);
+      label(caption,cx,ty,c,size);
+    }
+  }
+  g.restore();
 }

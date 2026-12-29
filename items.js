@@ -137,6 +137,7 @@ function gearFromSlots(w,ally=false){
 }
 function syncGear(a){
   a.gear=gearFromSlots(a.worn,a.kind==='ally');
+  a.gear.gifts=a.gifts||[];
   a.stats=calcStats(a);
 }
 function calcStats(a){
@@ -149,12 +150,13 @@ function calcStats(a){
     damage=(main.damage*2+off.damage)/3;range=(main.range*2+off.range)/3;
     interval=(main.interval*2+off.interval)/3*.76;
   }
-  damage*=(has('damage')?1.3:1)*(has('power')?1.45:1)*(has('pierce')?1.15:1);
-  range*=has('reach')?1.25:1;
+  const factors=strikeFactors(a);
+  damage*=factors.force*(has('power')?1.45:1)*(has('pierce')?1.15:1);
+  range*=factors.reach;
   interval*=(has('haste')?.8:1)/(has('pace')?1.4:1);
   const armor=Math.round(100-(100-Math.min(50,sum('armor')))*(has('armor')?.72:1));
   return {damage:Math.round(damage),range:Math.round(range),interval:+interval.toFixed(3),
-    speed:sum('speed'),armor,block:w.off?.block||(off?30:main.twoHanded?29:34)};
+    speed:Math.round((100+sum('speed'))*(hasGift(a,'marble')?.85:1)-100),armor,block:w.off?.block||(off?30:main.twoHanded?29:34)};
 }
 function drawLootIcon(ctx,item){
   if(!item)return;

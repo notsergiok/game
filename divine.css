@@ -1,0 +1,174 @@
+/* Sanctuaries share one frame. The light, seal and inlays follow the deity. */
+#panel.shrine{
+  width:min(66rem,95vw);padding:.32rem;max-height:94dvh;
+  background:#110e0c;
+}
+#panel.shrine>.ornament{display:none}
+#panel.shrine>.close{z-index:3;width:2.24rem;height:2.24rem}
+.vow{
+  --glow:color-mix(in srgb,var(--hue) 24%,transparent);
+  --mist:color-mix(in srgb,var(--hue) 9%,transparent);
+  --ink:#120f0d;
+  display:grid;grid-template-columns:46% minmax(0,1fr);
+  min-height:min(41rem,83dvh);isolation:isolate;position:relative;
+  background:radial-gradient(ellipse at 75% 0,var(--mist),transparent 41%),var(--ink);
+  outline:none;
+}
+.vow-vision{
+  position:relative;isolation:isolate;overflow:hidden;
+  mask-image:linear-gradient(to right,black 83%,transparent);
+}
+.vow-vision>img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  object-position:center top;z-index:-2;
+}
+.vow-vision::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(transparent 26%,#0b080932 51%,#0b08096e 78%,var(--ink) 99%),
+    radial-gradient(ellipse at 49% 34%,transparent 39%,#0805088c 80%);
+}
+.vow-rays{
+  position:absolute;top:14%;bottom:12%;left:-18%;right:-14%;
+  opacity:.68;mix-blend-mode:screen;transform-origin:50% 0;
+  background:radial-gradient(ellipse at 50% 0,var(--hue),transparent 16%),
+    conic-gradient(from 0deg at 50% 0,transparent 140deg,var(--glow) 152deg,
+    transparent 153deg,var(--mist) 161deg,var(--glow) 166deg,transparent 167deg,
+    var(--hue) 181deg,transparent 187deg,var(--glow) 193deg,var(--mist) 200deg,
+    transparent 201deg,var(--glow) 202deg,transparent 222deg);
+  mask-image:linear-gradient(transparent,#0009 8%,#0005 55%,transparent 99%);
+  animation:vow-flicker 6s ease-in-out infinite alternate;
+}
+.vow-vision canvas{
+  position:absolute;display:block;top:62%;left:48%;height:55%;width:92%;
+  transform:translate(-50%,-50%);object-fit:contain;
+  filter:drop-shadow(0 0 .33rem var(--glow)) drop-shadow(.18rem .38rem .24rem #000a);
+}
+.vow-seal{
+  position:absolute;top:81%;left:48%;transform:translate(-50%,-50%);
+  width:57%;height:13%;border-radius:50%;
+  background:radial-gradient(ellipse,#060407dc 17%,transparent 51%),
+    repeating-conic-gradient(transparent 0deg 8deg,var(--glow) 9deg,transparent 10deg 15deg),var(--mist);
+  border:1px solid var(--hue);outline:1px solid var(--glow);outline-offset:.4rem;
+  box-shadow:0 0 1.3rem var(--glow),inset 0 0 .73rem var(--glow);
+}
+.vow-seal::before{
+  content:"";position:absolute;inset:11% 8%;border-radius:50%;border:1px solid var(--glow);
+}
+.vow-dust i{
+  position:absolute;width:.14rem;height:.14rem;border-radius:50%;
+  background:#fffae7;box-shadow:0 0 .24rem .06rem var(--hue),0 0 .84rem .18rem var(--glow);
+  animation:vow-rise 7s linear infinite;
+}
+.vow-dust i:nth-child(5n){width:.22rem;height:.32rem;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+@keyframes vow-flicker{to{transform:skewX(6deg);opacity:.45}}
+@keyframes vow-rise{
+  0%,100%{opacity:0}
+  20%,67%{opacity:.82}
+  50%{transform:translate(-.62rem,-4rem);opacity:.26}
+  100%{transform:translate(.18rem,-8rem)}
+}
+.vow-look{
+  position:absolute;bottom:4%;left:5%;width:86%;display:flex;
+  justify-content:center;align-items:center;gap:.82rem;
+  color:#f8e7ca;text-shadow:0 .12rem .24rem #000;font:600 1.12rem/1.15 Spectral,serif;
+}
+.vow-look::before,.vow-look::after{
+  content:"";width:.36rem;height:.36rem;transform:rotate(45deg);
+  background:var(--hue);outline:1px solid var(--glow);outline-offset:2px;
+}
+.vow-rite{
+  display:flex;flex-direction:column;justify-content:space-evenly;
+  gap:1.45rem;min-width:0;padding:1.9rem 2.5rem 2rem 1.05rem;
+}
+#panel .vow .ornament{display:flex;gap:1rem;font-size:.96rem;color:var(--hue)}
+#panel .vow h2{font-size:3.2rem;line-height:1.04;margin:.65rem auto .15rem;color:#fff1d0;text-shadow:0 .07rem .13rem #070403,0 0 1.18rem var(--glow)}
+.vow-title{font:600 1.18rem/1.25 Spectral,serif;color:var(--hue);letter-spacing:.04em}
+.vow blockquote{margin:1.06rem auto 0;max-width:27rem;font:italic 1.13rem/1.32 PT,sans-serif;color:#e4d3b9;text-wrap:balance}
+.vow-list{display:grid;gap:.88rem;grid-template-rows:1fr 1fr}
+#panel .vow button[data-vow]{
+  display:grid;grid-template-columns:4.4rem minmax(0,1fr) .72rem;
+  gap:1rem;align-items:center;text-align:left;font:400 1rem/1.2 PT,sans-serif;
+  padding:.95rem 1.08rem .95rem .81rem;border-color:#866948;
+  background:linear-gradient(105deg,#2d231a91,#0d0b0a 73%);
+  box-shadow:inset 0 0 0 2px #0f0a08,0 .14rem .22rem #0009;
+}
+.vow-mark{width:100%;height:auto;color:#c8ab79}
+#panel .vow button[aria-pressed=true]{
+  border-color:var(--hue);
+  background:radial-gradient(ellipse at 5% 55%,var(--glow),transparent 71%),linear-gradient(107deg,var(--mist),#130e0b);
+  box-shadow:0 0 .89rem var(--mist),inset 0 0 0 2px #100b08,inset 0 0 0 3px var(--glow);
+}
+.vow [aria-pressed=true] .vow-mark{color:var(--hue);filter:drop-shadow(0 0 .38rem var(--glow))}
+.vow-list strong{display:block;font-size:1.33rem;color:#ffe7bf;line-height:1.16;margin-bottom:.4rem}
+.vow-gain,.vow-loss{display:block;padding-left:1.07rem;position:relative}
+.vow-gain{color:#c6e4cb}
+.vow-loss{margin-top:.25rem;color:#f4aaa0}
+.vow-gain::before,.vow-loss::before{position:absolute;left:0;font-weight:700}
+.vow-gain::before{content:"+";color:#8cd69f}
+.vow-loss::before{content:"−";color:#ff8d74}
+.vow-list button i{
+  width:.64rem;height:.64rem;background:#0e0b08;transform:rotate(45deg);
+  border:1px solid #b29060;box-shadow:0 0 0 2px #0e0b08;
+}
+.vow-list [aria-pressed=true] i{
+  background:var(--hue);border-color:#fff4d8;
+  box-shadow:0 0 0 2px #271c11,0 0 0 3px var(--hue),0 0 .9rem var(--hue);
+}
+.vow footer{display:grid;grid-template-columns:1fr 1.7fr;gap:.94rem}
+#panel .vow footer button{display:flex;justify-content:center;align-items:center;gap:.63rem;font-size:1.16rem;min-height:3.18rem}
+.vow footer svg{color:#ffdd88;flex-shrink:0;width:1.28em;height:1.28em}
+@media(max-width:980px),(max-height:600px){
+  .vow{grid-template-columns:42% 1fr}
+  .vow-rite{padding:1.48rem 1.78rem 1.48rem .68rem;gap:1.26rem}
+  #panel .vow button[data-vow]{font-size:1.12rem}
+}
+@media(max-width:660px) and (orientation:portrait){
+  #panel.shrine{width:min(43rem,95vw)}
+  .vow{display:block}
+  .vow-vision{
+    height:clamp(17rem,34dvh,31rem);mask-image:none;
+  }
+  .vow-vision canvas{height:57%;top:59%;left:50%}
+  .vow-look{left:7%;bottom:1%}
+  .vow-seal{left:50%;top:77%;width:43%}
+  .vow-rite{padding:1.2rem 1.4rem 1.5rem;gap:1.12rem}
+  #panel .vow .ornament{font-size:.9rem}
+  #panel .vow h2{font-size:2.54rem;margin-top:.4rem}
+  .vow blockquote{font-size:1.16rem;margin-top:.54rem}
+  .vow-list{grid-template-rows:auto auto}
+  #panel .vow button[data-vow]{padding:.85rem .88rem .85rem .53rem;font-size:1.18rem;grid-template-columns:3.92rem minmax(0,1fr) .62rem;gap:.62rem}
+  #panel .vow footer button{min-height:3.7rem}
+  #panel.shrine>.close{width:3rem;height:3rem}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .vow{grid-template-columns:40% 1fr}
+  #panel.shrine{max-height:93dvh}
+  .vow-rite{gap:.81rem;padding:.9rem 1.4rem .95rem .48rem}
+  #panel .vow h2{font-size:2.27rem;margin:.13rem 0}
+  #panel .vow .ornament{font-size:.87rem}
+  .vow blockquote{margin-top:.4rem;max-width:91%;font-size:1.04rem}
+  .vow-list{gap:.66rem;grid-template-rows:auto auto}
+  #panel .vow button[data-vow]{padding:.49rem .83rem .49rem .36rem;font-size:1.06rem;gap:.75rem;grid-template-columns:3.8rem minmax(0,1fr) .62rem}
+  .vow-list strong{font-size:1.26rem;margin-bottom:.24rem}
+  #panel .vow footer button{padding:.48rem}
+}
+@media(max-width:660px) and (orientation:portrait) and (max-height:716px){
+  .vow-vision{height:clamp(14rem,calc(89dvh - 31rem),30dvh)}
+  .vow-rite{padding:.96rem 1rem 1.14rem;gap:.8rem}
+  #panel .vow h2,.vow-title{display:inline-block;vertical-align:middle}
+  #panel .vow h2{font-size:2rem;margin:.35rem .65rem .25rem 0}
+  .vow-title{font-size:1.11rem}
+  .vow blockquote{margin-top:.1rem;line-height:1.2;font-size:1.09rem}
+  #panel .vow button[data-vow]{padding:.58rem .8rem .58rem .38rem;grid-template-columns:3.5rem minmax(0,1fr) .6rem;gap:.58rem;font-size:1.11rem}
+  .vow-list strong{font-size:1.28rem;margin-bottom:.24rem}
+  .vow-list{gap:.7rem}
+}
+@media(max-height:350px) and (orientation:landscape){
+  .vow-rite{gap:.6rem;padding-block:.71rem}
+  #panel .vow h2,.vow-title{display:inline-block;vertical-align:middle}
+  #panel .vow h2{font-size:2rem;margin-right:.56rem}
+  .vow blockquote{margin-top:.18rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .vow-dust i,.vow-rays{animation:none}
+}

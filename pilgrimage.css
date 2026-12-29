@@ -1,0 +1,48 @@
+#blessings{position:absolute;right:var(--pad);top:10.45rem;display:flex;gap:.45rem;align-items:center;padding:.1rem .25rem}
+#blessings i{display:flex;width:2.55rem;height:2.55rem;background:#140e0ad9;border-radius:50%;box-shadow:0 .2rem .45rem #000b}
+#blessings svg,#panel.gifts section svg{width:100%;height:100%;filter:drop-shadow(0 0 .28rem currentColor)}
+#blessings:after{content:"G";color:#ead3a6;font:400 .85rem PT,sans-serif;background:#120d09;border:1px solid #9a7245;border-radius:3px;padding:.05rem .35rem}
+.touch #blessings:after{display:none}
+#panel.gifts{width:min(94vw,39rem)}
+#panel.gifts section{display:grid;grid-template-columns:4.65rem 1fr;gap:1.55rem;align-items:center;padding:1.15rem 0;text-align:left;border-bottom:1px solid #c397543d}
+#panel.gifts section:first-of-type{margin-top:.8rem;border-top:1px solid #c397543d}
+#panel.gifts section h3{color:var(--hue);margin:0 0 .3rem}
+#panel.gifts section>div:first-child{color:var(--hue);aspect-ratio:1}
+#panel.gifts section .price{color:#e4a998;margin-top:0}
+#panel.gifts section+p{margin:1rem 0}
+#panel.gifts .primary{padding-inline:1.95rem}
+#dungeon .shrine .pin{color:var(--hue);border:2px solid currentColor;box-shadow:0 0 .77rem currentColor;outline:1px solid #140e0c}
+#dungeon .shrine:not(.done) .room-name{color:var(--hue)}
+#dungeon .scene .pin{border-radius:50%;border:2px solid #d5c6e7}
+#dungeon .secret .pin{border:2px solid #83efdf}
+#dungeon .hidden-path{stroke:#90f5db;stroke-dasharray:.75 1;stroke-width:.4}
+#dungeon .here .pin{background:#ffb341;color:#ffda8f;box-shadow:0 0 0 2px #291b0f,0 0 0 3px #be904b,0 0 12px #fb9620}
+#panel.map{width:min(56rem,94vw)}
+#panel.map #dungeon{background-size:cover;background-position:center}
+#panel.map #dungeon .place,#panel.map #dungeon button.place{z-index:1}
+#panel.map #dungeon .place.adjacent{z-index:2}
+#panel.map #dungeon .place.adjacent:hover{z-index:3}
+#panel.map #dungeon .place.adjacent:hover .room-name{border-color:#fad697;color:#ffe5bd;background-color:#3e2818}
+#panel.map #dungeon .place .room-name{max-width:19vw;overflow:hidden;text-overflow:ellipsis}
+#panel.map #dungeon .place.adjacent .room-name{border-bottom-color:#ffd186}
+@media (max-width:690px){
+ #blessings{top:9.55rem;flex-direction:column;right:.7rem;z-index:1}
+ #blessings i{width:2.72rem;height:2.72rem}
+ #panel.map .map-key{gap:.47rem}
+ #panel.map #dungeon .place .room-name{padding-inline:.2rem;font-size:clamp(8px,2.4vw,11px)}
+ #panel.gifts{padding-inline:1.7rem}
+ #panel.gifts section{grid-template-columns:3.72rem 1fr;gap:1rem}
+}
+@media(max-height:500px){
+ #blessings{top:9.3rem;flex-direction:row;right:1.45rem}
+ #blessings i{width:2.2rem;height:2.2rem}
+ #panel.map #dungeon .place .room-name{font-size:.92rem}
+}
+#blessings .vow-mark,#panel.gifts section .vow-mark{color:inherit}
+#objective:disabled{color:inherit;pointer-events:none;opacity:1}
+#objective:enabled{color:var(--bright);border-bottom:1px dotted #e8af72;padding-bottom:.13rem}
+#objective:enabled:after{content:' ›';color:var(--gold)}
+@media (min-width:800px){
+ [data-room=shrine] #location{left:34%}
+ [data-room=shrine] #location:before{inset:-100% -7% -18%}
+}

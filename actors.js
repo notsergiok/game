@@ -28,7 +28,7 @@
 
   // The drawing buffer is shared. Only the occupied scan lines are cleared.
   let S=1.62;
-  const W=580,H=566,cx=290,cy=383;
+  const W=680,H=620,cx=340,cy=410;
   const sheet=new ImageData(W,H);
   // Positions, rotation input, hit reactions, and attacks are sampled by the
   // simulation every frame. Reuse an actor's pose for tiny changes between
@@ -64,7 +64,10 @@
     c.globalCompositeOperation='lighter';
     for(const [u,v,color,r] of lights){
       const px=x+(u*scale+cx-x0)*ratio,py=y+(v*scale+cy-y0)*ratio;
-      const rad=r*scale*ratio;
+      // Keep the aura's outer falloff inside the portrait when a new
+      // silhouette (halo, horns, crystals) fills the preview all the way up.
+      const radius=r*scale*ratio;
+      const rad=fit&&slot.gifts?min(radius,max(1,.55*fit-max(abs(px),abs(py)))):radius;
       const gradient=c.createRadialGradient(px,py,0,px,py,rad);
       gradient.addColorStop(0,color+'b9');
       gradient.addColorStop(1,color+'00');
@@ -1257,7 +1260,7 @@
   function glimmer(p,color,r){
     lightPoints.push([p[0],p[1]*.62-p[2]*.785,color,r]);
   }
-  function backPiece(e,torso,time,running=0,duck=0,twist=0,travel=Y){
+  function backPiece(e,torso,time,running=0,duck=0,twist=0,travel=Y,headroom=false){
     const type=e.back;
     if(type==='none')return;
     if(type==='cape'){
@@ -1268,7 +1271,9 @@
     const familiar=type==='angel'||type==='demon';
     let root=torso;
     if(familiar){
-      const origin=pos(torso,-43,-23,43+5*sin(4*time));
+      // Keep the familiar beside a halo or horns, even in a side view.
+      const z=43+5*sin(4*time);
+      const origin=headroom?add(pos(torso,0,-8,z),X,-57):pos(torso,-43,-23,z);
       root=[origin,torso[1],torso[2],Z];
       draw(part('sprite-'+type,m=>familiarMesh(m,demon)),root);
       glimmer(pos(root,0,2,11),demon?'#ff4d21':'#ffe699',23);
@@ -1368,6 +1373,196 @@
     const perp=unit(add(pole,axis,-dot(pole,axis)));
     return add(mid,perp,sqrt(max(0,len*len-dot(d,d)*.25)));
   }
+  // Gifts follow the same bones as normal gear. They are cosmetic overlays
+  // except for longarms, which changes the IK chain itself. A mask keeps pose
+  // invalidation independent of the wardrobe and never leaks into item icons.
+  const gift={grace:1,marble:2,horns:4,claws:8,longarms:16,blink:32};
+  function giftMask(actor){
+    if((actor.kind??'hero')!=='hero'||!actor.gear?.gifts)return 0;
+    let mask=0;
+    for(const id of actor.gear.gifts)mask|=gift[id]||0;
+    return mask;
+  }
+  const sunlight=material(0xffbc39,.36,1.13),sunEdge=material(0xffe8a1,.25,1.34),
+    alabaster=material(0xfff7e5,.25,.55),pearl=material(0xc5ced7,.38,.48),
+    veinGold=material(0xf0a931,.71,.26),goldShadow=material(0x965008,.4,.19),
+    basalt=material(0x190d1c,.28,.18),obsidian=material(0x31091a,.46,.12),
+    coals=material(0x98061c,.5,.28),scarlet=material(0xf31a0b,.34,.83),
+    bloodfire=material(0xff4219,.2,1.55),violet=material(0x7117d0,.33,.52),
+    lilac=material(0xc88cff,.38,.98),iris=material(0x572eba,.54,.71);
+
+  function solarDisc(m){
+    // Open hoops and alternating spear rays keep the bright centre hollow.
+    const point=(r,a,z=0)=>[r*cos(a),r*sin(a),z];
+    for(let i=0;i<32;i++){
+      const a=tau*i/32,b=a+tau/32;
+      m.rod(point(17,a),point(17,b),1.22,sunEdge,1.22,4);
+      m.rod(point(20,a),point(20,b),.62,sunlight,.62,4);
+      if(i%2)continue;
+      const tip=i%4?24:i%8?29:33;
+      m.panel([point(18,a-.092),point(tip,a,.8),point(18,a+.092)],sunlight);
+      m.rod(point(17.5,a),point(tip,a,.8),.72,sunEdge,.05,4);
+    }
+  }
+  function grace(head,time,lift){
+    const origin=add(head[0],Z,lift+1.46*sin(2.54*time));
+    const ring=axes(origin,[0,-.18+.056*cos(2.12*time),1],front(.46*time));
+    draw(part('solar-disc',solarDisc),ring);
+    glimmer(origin,'#b56b10',39);
+    for(const s of [-1,1])glimmer(pos(ring,s*18,0,0),'#ffa21a',16+3*sin(4.3*time+s));
+    const sparks=freeMesh;sparks.v.length=0;sparks.f.length=0;
+    for(let i=0;i<12;i++){
+      const a=i*2.4+time*.91;
+      const t=(20+time*.62+i*.618)%1;
+      const r=21+sin(5*a)*5;
+      const p=pos(ring,cos(a)*r,sin(a)*r,t*29-15);
+      const size=sin(PI*t)*(i%3===0?1.62:.89);
+      sparks.bead(...p,size,sunEdge,size,1.95*size,4);
+      if(i%3===0)sparks.rod(add(p,X,-size*1.8),add(p,X,size*1.8),.49,sunlight,.39,4);
+    }
+    draw(sparks,[O,X,Y,Z]);
+  }
+  function infernalHorns(m){
+    for(const s of [-1,1]){
+      // Obsidian annuli sweep away from the temples before hooking forward.
+      const rows=[
+        [9,4,5,null,1,8],[13,7,8,basalt,0,12],[15,8,9,coals,-1,15],
+        [16,8,9,bloodfire,-2,16],[21,7.6,8.5,basalt,-4,21],
+        [22,7.4,8.4,scarlet,-5,22],[26,6.9,8.1,obsidian,-7,24],
+        [30,6.5,7.6,basalt,-9,26],[31,6.7,7.1,scarlet,-9,26],
+        [37,5.3,6.4,obsidian,-9,25.5],[41,4.1,5.3,basalt,-7,24],
+        [42,4,5,coals,-6.5,23.5],[46,3,4,basalt,-3,21],
+        [52,1.4,2,coals,2.8,18.7],[57,0,0,scarlet,9,17.5]
+      ];
+      m.loft(rows.map(([z,x,y,layer,v,u])=>[z,x,y,layer,v,s*u]),9);
+      const ridge=[[10,7,12],[20,4,19],[24,1,26],[26,-1,32],[25,-2.2,37],[20,1,47]];
+      for(let i=1;i<ridge.length;i++){
+        const p=arr=>[s*arr[0],arr[1],arr[2]];
+        m.rod(p(ridge[i-1]),p(ridge[i]),1.03,i<3?scarlet:coals,.64,4);
+      }
+      // A short rear barb and black ridges remain visible in profile.
+      m.rod([13*s,-5,14],[19*s,-20,20],5.25,basalt,2.52,7);
+      m.rod([19*s,-20,20],[18*s,-27,29],2.52,coals,.12);
+    }
+  }
+  function infernalEyes(m,visor){
+    const y=visor?15.7:11.9,z=visor?8.4:7.6;
+    for(const s of [-1,1]){
+      const edge=[s*7.1,y-2.1,z+1.86];
+      m.rod([s*1.25,y,z],edge,1.42,scarlet,.68,5);
+      m.bead(s*3.59,y-.28,z+.66,1.28,bloodfire,1.24,1.12);
+    }
+  }
+  function horns(head,e,time){
+    draw(part('infernal-horns',infernalHorns),head);
+    const visor=e.helm!=='bare';
+    draw(part('ember-eyes-'+visor,m=>infernalEyes(m,visor)),head);
+    for(const s of [-1,1]){
+      if(head[2][1]*.9+s*head[1][1]*.3>.03)
+        glimmer(pos(head,4*s,visor?15:12,8),'#ff1306',8.3+sin(11*time));
+      glimmer(pos(head,s*23,-7,30),'#a10014',13.2+sin(5*time));
+    }
+  }
+
+  // Jagged metallic inlay set into the upper surfaces of the white stone.
+  function goldSeam(m,line,width=.77){
+    for(let j=1;j<line.length;j++){
+      const r=width*(1-.41*j/line.length);
+      m.rod(line[j-1],line[j],r,goldShadow,r*.76,4);
+      m.rod(add(line[j-1],Z,.28),add(line[j],Z,.28),r*.74,veinGold,r*.54,4);
+    }
+  }
+  function marbleChest(m){
+    m.loft([[5,13,11],[8,15.7,13.4,veinGold],[15,17.6,14.7,pearl],
+      [16,18.4,15.2,veinGold],[22,20.4,16.4,alabaster],[26,20.1,15.2,alabaster],
+      [30,17.6,13.8,pearl],[33,11,10,alabaster],[34,11.1,10.5,veinGold]],12);
+    for(const s of [-1,1]){
+      m.bead(s*8.1,12.4,23,10.5,alabaster,6.6,8.87,9);
+      m.rod([s*13,13.8,27],[0,18.3,17],1.27,veinGold,1.17);
+      m.rod([s*15,11,18],[0,16,9],1.06,veinGold,.82);
+      goldSeam(m,[[s*6,15,30],[s*4,18.6,26],[s*7,19.5,24],[s*6,19,20]],1.15);
+      goldSeam(m,[[s*4,18.6,26],[s*9,19.3,25],[s*13,18.2,23]]);
+    }
+    m.bead(0,18.3,22,4.51,veinGold,3.13,6.19);
+    m.bead(0,21,22,2.18,sunEdge,1.92,3.61);
+  }
+  function marbleShoulder(m,s){
+    const pivot=[[s*2.6,0,0],X,Y,Z];
+    m.loft([[-10,13,12.6],[-8,14.7,13.45,veinGold],[-5,13.4,13.5,pearl],
+      [-3,15,14,veinGold],[3,15.8,14.85,alabaster],[7,14.5,13.1,alabaster],
+      [11,10,10.6,pearl],[13,5,6.25,alabaster],[13.8,0,0,alabaster]],10,pivot);
+    const point=(x,y,z)=>[x*s,y,z];
+    goldSeam(m,[point(-4,-7,12),point(0,-2,14),point(6,2,14),
+      point(5,5,13.8),point(10,7,11.6),point(12,10,8.6),point(13,10,3)],1.31);
+    goldSeam(m,[point(5,5,14),point(3,8,12.8),point(5,10,11.7),
+      point(0,13,8),point(1,15,4)],.91);
+    goldSeam(m,[point(0,-2,14),point(7,-4,13.6),point(11,-7,11.3),point(16,-5,8)],.96);
+    m.rod(point(11,3,9),point(20,1,15),3.82,veinGold,.1,6);
+    m.rod(point(13,-3,8),point(21,-7,12),3.44,alabaster,.12,6);
+    m.bead(s*4,14.6,.6,2.86,veinGold,1.62,3.85);
+  }
+
+  function clawBracer(m,s){
+    m.loft([[-1,6,6],[2,8,8,coals],[3.25,8,8,scarlet],
+      [11,10.2,10.1,obsidian],[14,11.1,10,coals],[16,10.75,10,basalt],
+      [18,9.1,8.9,scarlet],[22,6,6,obsidian]],8);
+    for(let i=-1;i<=1;i++){
+      const root=[8.2*s,4.1*i,12];
+      m.rod(root,[s*(i?14:18),i*8,21+i*3],3.5,basalt,.24);
+      m.rod([s*5,i*3,3],root,1.34,coals,2.8);
+    }
+    m.rod([0,8.1,3],[0,10.8,14],1.16,scarlet,.72,4);
+    m.bead(0,10.4,12,2.2,bloodfire,1.5,3.45,6);
+  }
+  function talons(m,s){
+    m.bead(0,0,0,8.12,coals,7.4,8.48,8);
+    m.bead(s*3.4,1.2,3.1,6.25,obsidian,6.42,5.83);
+    for(let i=0;i<4;i++){
+      const x=(i-1.5)*3.52*s;
+      const knuckle=[x,5.3,1.8-abs(i-1.5)];
+      const joint=[x*1.27,10.5,-3.3];
+      const tip=[x*1.48,13.2,-14+abs(i-1.5)*3.4];
+      m.rod(knuckle,joint,2.45,coals,1.91);
+      m.rod(joint,tip,2.12,basalt,.43);
+      m.rod(tip,add(tip,[0,-2,-4]),.99,scarlet,.09);
+      m.bead(...knuckle,1.47,scarlet,1.42,1.35,5);
+    }
+    m.rod([s*6,1,-3],[s*12,4,-11],3.5,obsidian,1.32);
+    m.rod([s*12,4,-11],[s*11,6,-14],1.44,scarlet,.14);
+  }
+
+  function crystals(m,s){
+    m.loft([[1,6.3,6.5],[3.2,7.45,8.1,iris],[4,7.8,8.1,lilac],
+      [9,8.3,8.2,violet],[10,8.2,8.24,lilac],[13,7.2,7,iris]],8);
+    for(const [x,y,z,rx,ry,rz,r] of [
+      [5,1,3,16,0,22,4.82],[4,-4,4,11,-12,17,3.66],
+      [0,5,6,3,10,22,3.91],[-4,2,4,-8,5,13,2.63],[3,1,11,9,-1,28,3.05]
+    ]){
+      const delta=[(rx-x)*s,ry-y,rz-z],length=sqrt(dot(delta,delta));
+      const axis=axes([x*s,y,z],delta,X);
+      m.loft([[-1,0],[length*.18,r,r,iris],[length*.48,r*.93,r*.9,violet],
+        [length*.69,r*.67,r*.63,lilac],[length,0,0,lilac]],5,axis);
+      m.rod(pos(axis,r*.34,r*.86,length*.19),pos(axis,r*.42,r*.71,length*.59),.46,white,.17,4);
+    }
+  }
+  function blink(ankle,guide,knee,s,travel,running,t){
+    const lower=axes(ankle,sub(knee,ankle),guide);
+    draw(part('blink-'+s,m=>crystals(m,s)),lower);
+    glimmer(pos(lower,s*5,3,9),'#942cf9',18.4+2.44*cos(t*8+s));
+    const fx=freeMesh;fx.v.length=fx.f.length=0;
+    const lateral=[travel[1],-travel[0],0];
+    for(let j=0;j<3;j++){
+      const root=pos(lower,s*(5+j*2),-3,j*2);
+      const d=(10+running*26)*(1.12+.18*cos(t*17+j*5));
+      const tail=add(add(root,travel,-d),lateral,s*(j-1)*3.5);
+      tail[2]=max(1,root[2]-(3+j));
+      fx.rod(root,tail,j===1?1.58:1,j===1?lilac:violet,.09,4);
+      const dot=lerp(root,tail,(t*3+j*.37)%1);
+      fx.bead(dot[0],dot[1],dot[2]+j*2.6,.97,lilac,.78,1.28,4);
+    }
+    draw(fx,[O,X,Y,Z]);
+  }
+
   const sizes={hero:1,ally:.88,guard:.94,archer:.88,brute:1.09,boss:1.31};
 
   /**
@@ -1379,17 +1574,20 @@
     const {dir:aim=0,kind='hero',stride=0,combo=0,swing:progress=0,moving=0,hurt=0,dodge=0}=actor;
     const e=loadout(kind,actor.gear), slot=surface(actor);
     const running=sat(moving),bow=e.weapon==='bow',blocking=actor.block?1:0;
+    const gifts=giftMask(actor);
+    const extended=!!(gifts&gift.longarms);
+    const armLength=extended?1.65:1;
     const action=progress>0||dodge>0;
-    const interval=action?0:(running>.03||hurt>0||actor.wind)?.026:.081;
+    const interval=action?0:(running>.03||hurt>0||actor.wind)?.026:gifts?.042:.081;
     const ageSeconds=time-slot.time;
-    if(slot.suit===e&&slot.scale===S&&slot.blocking===blocking&&slot.action===action&&
+    if(slot.suit===e&&slot.gifts===gifts&&slot.scale===S&&slot.blocking===blocking&&slot.action===action&&
       ageSeconds>=0&&ageSeconds<=interval&&abs(aim-slot.aim)<.055&&
       abs(slot.running-running)<.15&&abs(slot.hurt-hurt)<.18&&
       slot.frozenSwing===progress&&slot.frozenDodge===dodge){
       paint(context,slot,fit);
       return;
     }
-    Object.assign(slot,{time,aim,blocking,action,running,hurt,suit:e,
+    Object.assign(slot,{time,aim,blocking,action,running,hurt,suit:e,gifts,
       frozenSwing:progress,frozenDodge:dodge});
     minX=W;maxX=0;minY=H;maxY=0;
     lightPoints.length=0;
@@ -1427,9 +1625,10 @@
     const torso=axes(hips,add(add(Z,facing,lean),travel,running*.23),right(torsoDir));
     const heading=add(pos(torso,0,2,33),Z,inhale*.48);
     const head=axes(heading,add(Z,facing,lean*.41),right(dir+twist*.18+step*.096));
-    backPiece(e,torso,time,running,duck,twist,travel);
+    backPiece(e,torso,time,running,duck,twist,travel,gifts&(gift.grace|gift.horns));
     draw(e.skirt,stance);
     draw(e.chest,torso);
+    if(gifts&gift.marble)draw(part('marble-heart',marbleChest),torso);
     // The quiver belongs to the bow, independently of Mira's body armour.
     if(bow)draw(part('quiver',m=>{
       m.rod([-9,11,1],[15,9,29],2.65,hide);
@@ -1442,6 +1641,8 @@
       }
     }),torso);
     draw(e.helmet,head);
+    if(gifts&gift.horns)horns(head,e,time);
+    if(gifts&gift.grace)grace(head,time,gifts&gift.horns?77:e.plume?59:45);
     for(const s of [-1,1]){
       const leg=(s<0?e.left:e.right)||e;
       const hip=pos(stance,8*s);
@@ -1454,6 +1655,7 @@
       draw(leg.boot,foot);
       link(leg.thigh,knee,hip,side,23);
       link(leg.shin,ankle,knee,side,23);
+      if(gifts&gift.blink)blink(ankle,side,knee,s,travel,max(duck,running),time);
     }
 
     // The right palm steers the grip. On polearms and long swords the left
@@ -1494,6 +1696,12 @@
       else if(chop)aim=pos(stance,6,19+26*ease(arc*2),49-35*arc);
       else aim=pos(stance,5-hand*age*13,26+16*launch,27-6*age);
       upperGrip=lerp(held,aim,attack);
+      if(extended){
+        // Advance both contact points together. Stretching each arm from its
+        // own shoulder would pull the lower palm away from the weapon shaft.
+        upperGrip=lerp(pos(torso,0,0,27),upperGrip,armLength);
+        upperGrip[2]-=13*(1-attack);
+      }
       lowerGrip=add(upperGrip,mainAxis,-gap);
     }
     for(const s of [-1,1]){
@@ -1518,12 +1726,26 @@
       }else{
         goal=pos(torso,23*s,dual?2:10,12);
       }
-      const wrist=lerp(palm,goal,blend);
-      const elbow=bend(shoulder,wrist,pos(palmBasis,s*.8,-1,-.65),20.5);
+      let wrist=lerp(palm,goal,blend);
+      if(extended&&!both&&!bow){
+        wrist=lerp(shoulder,wrist,armLength);
+        const hang=blocking?0:1-attack;
+        wrist=add(wrist,side,s*5.8*hang);
+        wrist[2]=max(16,wrist[2]-11*hang);
+      }
+      const elbow=bend(shoulder,wrist,pos(palmBasis,s*.8,-1,-.65),20.5*armLength);
       link(arm.sleeve,elbow,shoulder,side,20);
       link(arm.bracer,wrist,elbow,side,20);
-      draw(arm.shoulder,axes(shoulder,lerp(unit(sub(shoulder,elbow)),Z,.62),torso[1]));
-      draw(arm.fist,[wrist,side,facing,Z]);
+      const cap=axes(shoulder,lerp(unit(sub(shoulder,elbow)),Z,.62),torso[1]);
+      const fist=[wrist,side,facing,Z];
+      draw(arm.shoulder,cap);
+      draw(arm.fist,fist);
+      if(gifts&gift.marble)draw(part('marble-cap-'+s,m=>marbleShoulder(m,s)),cap);
+      if(gifts&gift.claws){
+        link(part('claw-bracer-'+s,m=>clawBracer(m,s)),wrist,elbow,side,20);
+        draw(part('talons-'+s,m=>talons(m,s)),fist);
+        glimmer(lerp(wrist,elbow,.44),'#9e0d05',13+1.69*sin(time*8+s));
+      }
       hands.push(wrist);
     }
     const [leftHand,rightHand]=hands;
@@ -1658,6 +1880,7 @@
       // view for moving characters and extended polearms.
       if(!actor.swing&&!actor.moving&&!actor.dodge){
         S=actor.gear?.twoHanded||shaftTypes.has(actor.gear?.weapon)?1.96:2.36;
+        if(giftMask(actor)&gift.longarms)S=min(S,2.08);
       }
       drawActor(context,actor,time,size);
     }finally{

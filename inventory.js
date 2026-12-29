@@ -195,7 +195,7 @@ function inventoryView(initialTab) {
   }
   function compare(worn){
     if(tab!=='hero')return;
-    const preview=worn?{...actor,worn,gear:gearFromSlots(worn)}:actor;
+    const preview=worn?{...actor,worn,gear:{...gearFromSlots(worn),gifts:actor.gifts}}:actor;
     const next=calcStats(preview);
     turn(0,preview);
     root.querySelector('.inv-outfit').classList.toggle('trying',!!worn);

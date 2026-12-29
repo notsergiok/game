@@ -4,10 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
-const src = ['items.js', 'world.js', 'run.js']
+const src = ['blessings.js', 'dungeon.js', 'items.js', 'world.js', 'run.js']
   .map(name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')).join('\n');
-const { Run, createActor, distance, ISO, rooms, CATALOG, SLOTS, weaponData, LEVEL_AT } =
-  vm.runInNewContext(src + '\n;({Run,createActor,distance,ISO,rooms,CATALOG,SLOTS,weaponData,LEVEL_AT})');
+const { Run, createActor, distance, ISO, buildDungeon, DEITIES, GIFTS, CATALOG, SLOTS, weaponData, LEVEL_AT } =
+  vm.runInNewContext(src + '\n;({Run,createActor,distance,ISO,buildDungeon,DEITIES,GIFTS,CATALOG,SLOTS,weaponData,LEVEL_AT})');
 const dt = 1 / 90;
 const idle = {x: 0, y: 0};
 const simulate = (run, seconds, control = idle) => {
@@ -32,7 +32,7 @@ test('No ambush before the first input, projected diagonal and straight speeds a
 
 test('All rooms constrain movement at gates and corners', () => {
   const game = new Run(()=>{});
-  for(const name of Object.keys(rooms)){
+  for(const name of Object.keys(game.rooms)){
     game.enter(name);
     for(let x=-100; x<1900; x+=17){
       for(const y of [-200,1200]){
@@ -119,14 +119,16 @@ function give(run,id,slot) {
   return item;
 }
 
-test('Room graph connects all nine rooms, every corridor is walkable both ways', () => {
+test('All sixteen rooms and each direction of every corridor are walkable', () => {
+  const {rooms}=buildDungeon(77);
   const visited=new Set(['cell']);
   for (const name of visited) {
     for(const to of Object.keys(rooms[name].doors)){
       if(to==='outside')continue;
       assert.ok(rooms[to].doors[name]);
       visited.add(to);
-      const game=new Run(()=>{});
+      const game=new Run(()=>{},77);
+      game.revealSecret();game.revealSecret();
       game.enter(name);
       game.foes.length=0;
       game.goal=game.doors.find(d=>d.to===to);
@@ -134,14 +136,15 @@ test('Room graph connects all nine rooms, every corridor is walkable both ways',
       assert.equal(game.map,to,name+' → '+to);
     }
   }
-  assert.equal(visited.size,9);
+  assert.equal(visited.size,16);
   assert.equal(visited.size,Object.keys(rooms).length);
 });
 
 test('Leave mid-fight and return to the same guard, wound and loot', () => {
   const game=new Run(()=>{}), [fallen,guard]=game.foes;
   assert.equal(game.visited.size,1);
-  assert.equal(game.discovered.size,3);
+  assert.equal(game.discovered.size,game.doors.length+1);
+  const [left,right]=game.doors.map(d=>d.to);
   assert.equal(game.travel(game.doors[0]),false);
   game.hit(fallen,game.hero,500);
   game.hit(guard,game.hero,9);
@@ -154,7 +157,7 @@ test('Leave mid-fight and return to the same guard, wound and loot', () => {
     game.update(dt,{...idle,use:true});
     assert.equal(game.map,to);
   }
-  cross('cistern');
+  cross(left);
   assert.equal(game.drops.length,0);
   cross('cell');
   assert.equal(game.foes.length,1);
@@ -164,7 +167,7 @@ test('Leave mid-fight and return to the same guard, wound and loot', () => {
   game.hit(guard,game.hero,500);
   game.update(dt,{...idle,x:1});
   assert.equal(game.states.cell.cleared,true);
-  cross('prison');
+  cross(right);
   cross('cell');
   assert.equal(game.foes.length,0);
   assert.equal(game.drops.length,3);
@@ -248,7 +251,7 @@ test('Mira picks her own items and talents. Hero offers are stable and never rep
   const game=new Run(()=>{}), a=game.ally;
   const own=game.copyItem('sabre');
   game.bag.push(own);
-  for(const name of Object.keys(rooms)){
+  for(const name of Object.keys(game.rooms)){
     game.enter(name);
     for(const e of game.foes)game.hit(e,game.hero,9999);
     assert.equal(game.bag.length,1);
@@ -301,7 +304,7 @@ test('The gate requires the key, defeating Varg permits a detour and explicitly 
   game.hit(game.foes.find(e=>e.kind==='boss'),game.hero,9999);
   assert.ok(game.hasKey);
   assert.equal(game.ended,false);
-  assert.ok(go('bridge'));
+  assert.ok(go(game.doors.find(d=>d.to!=='outside').to));
   assert.ok(go('court'));
   assert.ok(go('outside'));
   assert.ok(!go('outside'));
@@ -322,4 +325,159 @@ test('Trying a two-handed weapon is non-mutating and matches the final outfit',(
   assert.deepEqual(game.hero.worn,projected);
   assert.ok(game.bag.includes(shield));
   assert.equal(game.bag.length,2);
+});
+
+test('Procedural floors have reciprocal passages, two hidden leaves and three accessible shrines',()=>{
+  const variants=new Set(),firstGod=new Set();
+  for(let seed=0;seed<512;seed++){
+    const game=new Run(()=>{},seed);
+    const {rooms,locks}=game;
+    assert.equal(locks.length,2);
+    assert.ok(locks.every(s=>!s.open&&!game.discovered.has(s.to)));
+    const reached=new Set(['cell']);
+    for(const a of reached){
+      const positions=new Set();
+      for(const [b,pos] of Object.entries(rooms[a].doors)){
+        assert.ok(!positions.has(pos.join(',')));positions.add(pos.join(','));
+        if(b==='outside'){assert.equal(a,'court');continue;}
+        assert.ok(rooms[b].doors[a]);
+        if(game.passageOpen(a,b))reached.add(b);
+      }
+    }
+    assert.equal(reached.size,14);
+    assert.ok(reached.has('court'));
+    assert.equal(Object.keys(rooms.court.doors).length,2);
+    for(const key of ['solace','ruin','spiral','archive','crypt'])assert.ok(reached.has(key));
+    assert.equal(game.doors.filter(d=>DEITIES[d.to]).length,1);
+    firstGod.add(game.doors.find(d=>DEITIES[d.to]).to);
+    assert.ok(game.doors.some(d=>rooms[d.to].kind==='combat'));
+    variants.add(Object.keys(rooms).sort().map(k=>Object.keys(rooms[k].doors).sort().join(',')).join('|'));
+  }
+  assert.ok(variants.size>500);
+  assert.equal(firstGod.size,3);
+  assert.deepEqual(buildDungeon(277),buildDungeon(277));
+});
+
+test('A crack must be inspected up close. Both secrets open permanently and pay only once',()=>{
+  const game=new Run(()=>{},150);
+  for(const s of game.locks){
+    game.enter(s.from);
+    const p=game.points.find(p=>p.hidden===s.to);
+    assert.ok(p);
+    assert.ok(!game.doors.some(d=>d.to===s.to));
+    Object.assign(game.hero,{x:860,y:604});
+    assert.ok(!game.interact(p));
+    Object.assign(game.hero,{x:p.x,y:p.y});
+    assert.ok(game.interact(p));
+    assert.ok(!game.interact(p));
+    assert.ok(game.discovered.has(s.to));
+    assert.ok(game.travel(game.doors.find(d=>d.to===s.to)));
+    assert.equal(game.doors[0].to,s.from);
+    const reward=game.points.find(d=>!d.hidden),max=game.hero.max;
+    Object.assign(game.hero,{x:reward.x,y:reward.y});
+    game.interact(reward);game.interact(reward);
+    if(s.to==='well')assert.equal(game.hero.max,max+20);
+    else assert.equal(game.drops.length,3);
+    game.enter(s.from,s.to);
+    assert.ok(game.doors.some(d=>d.to===s.to));
+  }
+  assert.equal(game.revealSecret(),false);
+});
+
+function pray(game,god,id){
+  game.enter(god);
+  const marker=game.points.find(d=>d.action==='shrine');
+  Object.assign(game.hero,{x:marker.x,y:marker.y});
+  assert.ok(game.pray(id));
+  assert.ok(game.hero.gear.gifts.includes(id));
+}
+test('Only prayer at an altar awards a gift. Equipment, revisits and secondary prayers preserve it',()=>{
+  const game=new Run(()=>{}),h=game.hero;
+  assert.ok(!game.pray('horns'));
+  game.enter('solace');
+  assert.ok(!game.pray('grace'));
+  pray(game,'solace','grace');
+  assert.ok(!game.pray('marble'));
+  assert.ok(!game.pray('claws'));
+  pray(game,'spiral','longarms');
+  pray(game,'ruin','horns');
+  give(game,'flamberge');
+  game.enter('cell');
+  assert.equal(h.max,90);
+  assert.equal(h.gear.gifts.length,3);
+  assert.equal(h.stats.damage,Math.round(h.worn.main.damage*1.4*.78));
+  assert.equal(game.ally.gear.gifts.length,0);
+  assert.equal(new Run(()=>{}).hero.gifts.length,0);
+  assert.equal(Object.keys(GIFTS).length,6);
+});
+
+test('Long arms increase actual reach, shortening even the shield parry. Grace trades damage for healing',()=>{
+  const game=new Run(()=>{}),h=game.hero;
+  give(game,'buckler');
+  game.player(dt,{...idle,guard:true});
+  const time=h.parry,base=h.stats.range;
+  game.player(dt,idle);
+  pray(game,'spiral','longarms');pray(game,'solace','grace');
+  h.hp-=12;
+  simulate(game,3.01);
+  assert.equal(h.hp,h.max-6);
+  game.player(dt,{...idle,guard:true});
+  assert.ok(Math.abs(h.parry-time*.3)<1e-7);
+  game.player(dt,{...idle,attack:true});
+  assert.equal(h.strike.range,base*1.5);
+  assert.equal(h.strike.damage,h.worn.main.damage*.78);
+  const foe=createActor('guard',h.x+base*1.43,h.y);
+  game.foes=[foe];h.dir=0;game.attack(h);
+  assert.ok(foe.hp<foe.max);
+});
+
+test('Marble blocks one hit per seven seconds. Blink spends extra stamina. Claws steal life',()=>{
+  const game=new Run(()=>{}),h=game.hero;
+  pray(game,'solace','marble');
+  pray(game,'spiral','blink');
+  pray(game,'ruin','claws');
+  assert.equal(h.stats.speed,-15);
+  const foe=createActor('boss',h.x+80,h.y);
+  game.hit(h,foe,30);assert.equal(h.hp,h.max);
+  h.inv=0;game.hit(h,foe,30);assert.equal(h.hp,h.max-30);
+  simulate(game,7.02);
+  h.inv=0;game.hit(h,foe,30);assert.equal(h.hp,h.max-30);
+  game.foes=[foe];game.player(dt,{...idle,attack:true});
+  h.combo=2;h.dir=0;game.attack(h);assert.equal(h.hp,h.max-22);
+  h.hp=10;
+  game.player(dt,{...idle,drink:true});
+  assert.equal(h.hp,35);
+  const old=foe.hp;
+  for(let i=0;i<20;i++)game.player(dt,{x:1,y:0,dodge:!i});
+  assert.equal(h.energy,66);
+  assert.equal(foe.hp,old-45);
+});
+
+test('Archive choices disclose a real passage or change health. The crypt trades a shield for peace or life for a companion',()=>{
+  const script=fs.readFileSync(path.join(__dirname, '../scenes.js'),'utf8');
+  function choose(run,room,index){
+    run.enter(room);
+    return vm.runInNewContext(script+'\n;SCENES[room].choices[index].resolve()', {run,room,index});
+  }
+  const game=new Run(()=>{},10);
+  assert.equal(choose(game,'archive',0)[0],'plan');
+  const revealed=game.locks.find(s=>s.open);
+  assert.ok(game.discovered.has(revealed.from)&&game.discovered.has(revealed.to));
+  game.enter(revealed.from);
+  assert.ok(game.doors.some(d=>d.to===revealed.to));
+
+  const other=new Run(()=>{},10);
+  assert.ok(other.revealSecret()&&other.revealSecret());
+  assert.equal(choose(other,'archive',0)[0],'blade');
+  assert.equal(other.drops[0].item.id,'rapier');
+  assert.equal(choose(other,'crypt',0)[0],'rest');
+  assert.equal(other.drops[0].item.id,'sunShield');
+
+  const third=new Run(()=>{},10);
+  assert.equal(choose(third,'archive',1)[0],'ash');
+  assert.equal(third.hero.max,140);
+  assert.equal(third.ally.max,105);
+  assert.equal(choose(third,'crypt',1)[0],'oath');
+  assert.equal(third.hero.hp,122);
+  assert.equal(third.drops[0].item.id,'angel');
 });
