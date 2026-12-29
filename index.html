@@ -7,6 +7,8 @@
 <title>Чёрное солнце · Побег из темницы</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ddae58' d='M32 0L38 20L56 8L44 26L64 32L44 38L56 56L38 44L32 64L26 44L8 56L20 38L0 32L20 26L8 8L26 20Z'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%231a100d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="journey.css">
+<link rel="stylesheet" href="inventory.css">
 </head>
 <body>
 <canvas id="world" aria-label="Чёрное солнце. Бой в темнице"></canvas>
@@ -20,6 +22,7 @@
 <symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></symbol>
 <symbol id="help" viewBox="0 0 24 24"><path d="M7.5 8a4.5 4.5 0 1 1 7 3.7C12 13 12 13 12 16M12 19v2" stroke-width="2.4"/></symbol>
+<symbol id="map-icon" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></symbol>
 <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></symbol>
 <symbol id="wing" viewBox="0 0 120 30">
   <path d="M0 15L86 13l9-5 12 7-12 7-9-5ZM108 1l12 14-12 14 6-14Z" fill="currentColor"/>
@@ -40,12 +43,12 @@
    </button>
  </div>
  <div id="location">
-   <div class="ornament"><svg><use href="#wing"/></svg><span id="chapter">ЗАЛ I</span><svg><use href="#wing"/></svg></div>
-   <h1>Тюремные казематы</h1>
-   <div class="route"><i class="now"></i><i></i><i></i><i></i></div>
+   <div class="ornament"><svg><use href="#wing"/></svg><span id="chapter">ЧЁРНОЕ СОЛНЦЕ</span><svg><use href="#wing"/></svg></div>
+   <h1>Камера узников</h1>
+   <button id="mapBtn" aria-label="Карта"><svg><use href="#map-icon"/></svg> Карта <b></b> <kbd>M</kbd></button>
  </div>
  <div id="tools">
-  <button class="tool" id="soundBtn" aria-label="Звук" title="Звук (M)"><svg><use href="#sound"/></svg></button>
+  <button class="tool" id="soundBtn" aria-label="Звук" title="Звук (N)"><svg><use href="#sound"/></svg></button>
   <button class="tool" id="fullBtn" aria-label="Полный экран" title="Полный экран (F)"><svg><use href="#expand"/></svg></button>
   <button class="tool" id="pauseBtn" aria-label="Пауза" title="Пауза (Esc)"><svg><use href="#pause"/></svg></button>
  </div>
@@ -64,6 +67,9 @@
    <svg class="right-wing"><use href="#wing"/></svg>
  </div>
  <button id="equipment" aria-label="Снаряжение"><span>Снаряжение</span><i class="skill"><i class="pic p7"></i><kbd>I</kbd></i></button>
+ <button id="levelBtn" hidden><svg><use href="#sun"/></svg><span>Новый талант</span> <kbd>U</kbd></button>
+ <button id="useBtn" hidden><kbd>E</kbd><span></span></button>
+ <div id="feed"></div>
  <div id="speech"></div>
  <div id="stick" hidden><div></div></div>
 </div>
@@ -71,8 +77,11 @@
 <audio id="scoreMusic" src="assets/escape.mp3" preload="auto" loop></audio>
 <script src="actors.js"></script>
 <script src="sfx.js"></script>
+<script src="items.js"></script>
+<script src="world.js"></script>
 <script src="run.js"></script>
 <script src="render.js"></script>
+<script src="inventory.js"></script>
 <script src="play.js"></script>
 </body>
 </html>

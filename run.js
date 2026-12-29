@@ -17,37 +17,6 @@ const distance = (a,b) => Math.hypot(b.x-a.x,(b.y-a.y)/ISO);
 const angle = (a,b) => Math.atan2((b.y-a.y)/ISO,b.x-a.x);
 const diff = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const closest = (from, list) => list.reduce((best,p) => !best || distance(from,p)<distance(from,best)?p:best,null);
-const rooms = {
-  prison: {
-    title:'Тюремные казематы', objective:'Одолейте стражу',
-    text:'Очнулся? Бери меч. Я прикрою.',
-    top:[[225,690],[310,526],[570,368],[808,251],[1050,340],[1380,430],[1480,555]],
-    fires:[[211,274],[434,175],[644,91],[832,6],[1005,167,1.7],[1555,340,1.9]],
-    gate:[1315,406]
-  },
-  forge: {
-    title:'Железная кузня',objective:'Разбейте караул',
-    text:'Осторожно, под решётками огонь!',
-    top:[[195,600],[320,385],[600,346],[835,248],[1170,355],[1480,500]],
-    fires:[[190,265],[570,112],[1215,133],[1390,222,2.4],[1460,303],[134,766]],
-    gate:[354,364]
-  },
-  ossuary: {
-    title:'Костница',objective:'Перебейте дозор',
-    text:'Видишь синий свет? Там лестница во двор.',
-    top:[[196,645],[590,325],[1080,325],[1358,417],[1510,580]],
-    fires:[[205,74,1.6],[323,258,.5],[765,198,.45],[898,160,.45],[1292,98],[1567,166],[1638,575,1.5]],
-    gate:[1350,390]
-  },
-  court: {
-    title:'Двор казней',objective:'Убейте надзирателя',
-    text:'Хранитель ключей. За его спиной — свобода.',
-    top:[[174,545],[425,415],[620,390],[1150,405],[1460,525],[1502,600]],
-    fires:[[120,276],[339,232],[155,612,1.6],[1338,265],[1350,346],[1554,618,1.7]],
-    gate:[835,373]
-  }
-};
-
 const growth = {
   hero: [
     ['damage','Закалка клинка','Все удары сильнее на 30%.',3],
@@ -70,121 +39,25 @@ const growth = {
     ['blast','Гремучая смесь','Стрелы взрываются. Соседние враги получают 14 урона.',7]
   ]
 };
-// Gear and talents are independent of actor pose and animation.
-const wardrobe = {
-  hero:[
-    ['weapon','Оружие',['sword','Длинный меч','Серия из трёх быстрых ударов'],['axe','Секира','+35% урона, атаки на 20% дольше'],['mace','Булава','+15% урона, сильное отбрасывание']],
-    ['shield','Щит',['heater','Рыцарский','Блок стоит 18 выносливости'],['round','Круглый','Блок стоит 24, парирование на 0,1 с дольше']],
-    ['armor','Доспех',['silver','Сталь','Сбалансированные латы'],['black','Чернёные латы','−18% урона от врагов, −12% скорости бега'],['gold','Латунь','+12% скорости бега, +10% урона от врагов']]
-  ],
-  ally:[
-    ['armor','Доспех',['leather','Кожа','Лёгкая броня следопыта'],['iron','Кольчуга','−30% урона от врагов, +10% времени на выстрел']],
-    ['cape','Плащ',['#1b9595','Малахит','Цвет плаща'],['#54437f','Аметист','Цвет плаща'],['#88252b','Рубин','Цвет плаща']]
-  ]
-};
-for(const items of Object.values(wardrobe)){
-  items.push(['shoulders','Наплечники',['match','В комплекте','В тон доспеху'],['silver','Сталь','Светлая полированная сталь'],['gold','Латунь','Парадная отделка']]);
-}
 const traits = {
   hero:   [120,365,28,165,27],
   ally:   [85,325,24,810,16],
   guard:  [81,174,25,123,14],
   archer: [68,148,23,815,14],
   brute:  [164,138,31,154,24],
-  boss:   [1330,205,43,200,30]
+  boss:   [2290,215,43,206,37]
 };
 function createActor(kind,x,y){
   const [hp,speed,r,radius,damage]=traits[kind];
   const gear={};
-  if(wardrobe[kind]) for(const [slot,,first] of wardrobe[kind]) gear[slot]=first[0];
+
   return {kind,x,y,r,hp,max:hp,speed,radius,damage,dir:.9,level:1,gear,perks:new Set(),
     stride:0,moving:0,swing:0,combo:0,block:false,dodge:0,hurt:0,stun:0,cd:0,wind:0,
     inv:0,slow:0,poison:0,knockX:0,knockY:0,vx:0,vy:0,attacks:0,shots:0,
     energy:100,wait:0,chain:0,parry:0,rolling:0,break:0};
 }
 
-class Run {
-  constructor(event){
-    this.event=event;
-    this.order=['prison',...shuffled(['ossuary','forge']),'court'];
-    this.hero=createActor('hero',809,568);
-    this.ally=createActor('ally',620,638);
-    this.elapsed=0; this.kills=0; this.parries=0; this.potions=3;
-    this.room(-1);
-  }
-  room(previous=this.index){
-    this.index=previous+1;
-    this.map=this.order[this.index]; this.area=rooms[this.map];
-    this.awake=false; this.age=0; this.cleared=false; this.next=0;
-    this.foes=[]; this.shots=[]; this.hazards=[]; this.hazardCD=2.7;
-    this.groups=[];
-    const h=this.hero,a=this.ally;
-    for(const actor of [h,a]) {
-      Object.assign(actor,{moving:0,dir:.9,cd:0,stun:0,inv:0,knockX:0,knockY:0,vx:0,vy:0,
-        energy:100,swing:0,wind:0,chain:0,dodge:0,block:false,rolling:0,hurt:0,break:0});
-    }
-    a.dir=.35;
-    if(this.index){
-      h.x=756; h.y=686; h.dir=-.72; a.x=592; a.y=732; a.dir=-.63;
-      this.potions=Math.min(3,this.potions+1);
-      h.hp=Math.min(h.max,h.hp+25); a.hp=a.max;
-    }
-    if(this.index===0){
-      this.groups=[['guard','guard','archer'],shuffled(['guard','guard',pick(['brute','archer'])])];
-    }else if(this.index===3){
-      this.groups=[['boss','guard','archer']];
-    }else{
-      const extra=this.index===2?['brute']:[];
-      this.groups=[shuffled(['guard','brute','archer','guard']),
-        shuffled(['guard','brute','archer',pick(['guard','archer']),...extra])];
-    }
-    this.count=this.groups.flat().length; this.fallen=0;
-    this.wave(true);
-  }
-  wave(first){
-    const types=this.groups.shift();
-    const starts = this.index===0 && first ? [[1107,477],[1210,685],[516,446]]
-      : this.index===3 ? [[855,481],[1210,580],[470,482]]
-      : first ? [[511,471],[800,390],[1183,483],[1240,635]]
-      : shuffled([[1260,496],[773,338],[310,624],[1348,690],[511,421]]);
-    types.forEach((kind,i)=>{
-      const [x,y]=starts[i], e=createActor(kind,x,y);
-      if(kind==='guard' && i%2) e.gear.parts={helmet:'black',leftShoulder:'black',rightBracer:'black'};
-      if(kind==='brute' && this.map==='forge')e.gear.parts={leftShoulder:'gold',leftBracer:'iron'};
-      if(!first && distance(e,this.hero)<195) e.x+=e.x>830?-300:300;
-      if(this.index && kind!=='boss'){
-        e.max=e.hp=Math.round(e.hp*(1+.22*this.index)); e.speed*=1.08;
-        e.damage+=this.index*2;
-      }
-      e.cd=rand(.3,.88); e.dir=angle(e,this.hero); e.speed*=rand(.95,1.08);
-      e.entry=first?0:.46;
-      this.foes.push(e);
-      if(!first) this.event('enter',e);
-    });
-  }
-  offers(){
-    const choices={};
-    for(const name of ['hero','ally']){
-      choices[name]=shuffled(growth[name].filter(([id])=>!this[name].perks.has(id))).slice(0,3);
-    }
-    return choices;
-  }
-  advance(chosen){
-    for(const name of ['hero','ally']){
-      const a=this[name]; a.perks.add(chosen[name]); a.level++;
-      if(chosen[name]==='heart'){a.max+=40;a.hp=a.max;}
-    }
-    this.room();
-  }
-  constrain(a){
-    const top=this.area.top;
-    a.x=clamp(a.x,top[0][0],top[top.length-1][0]);
-    const i=top.findIndex(p=>p[0]>=a.x)||1;
-    const [x1,y1]=top[i-1],[x2,y2]=top[i];
-    const yMin=y1+(y2-y1)*(a.x-x1)/(x2-x1);
-    const yMax=836-Math.max(0,Math.abs(a.x-836)-448)*.54;
-    a.y=clamp(a.y,yMin,yMax);
-  }
+class Run extends Expedition {
   move(a,dir,speed,dt,acc=15){
     const factor=1-Math.exp(-dt*acc);
     a.vx+=(Math.cos(dir)*speed-a.vx)*factor;
@@ -221,7 +94,7 @@ class Run {
     if(a.hp<=0||a.inv>0||a.dodge||a.entry>0)return;
     const dir=angle(source,a);
     if(a===h && h.block && type!=='fire' && Math.abs(diff(h.dir,dir+Math.PI))<1.6){
-      const perfect=h.parry>0, cost=h.gear.shield==='round'?24:18;
+      const perfect=h.parry>0, cost=h.stats.block;
       if(perfect || h.energy>=cost){
         h.energy=perfect?Math.min(100,h.energy+23):h.energy-cost;
         h.wait=.55; h.inv=.13;
@@ -236,35 +109,49 @@ class Run {
       h.break=.65; h.block=false;
     }
     if(a===h){
-      amount*= (h.perks.has('armor')?.72:1)*(h.gear.armor==='black'?.82:h.gear.armor==='gold'?1.1:1);
+      amount*=1-h.stats.armor/100;
       h.inv=.34;
     }
-    if(a===buddy){amount*=a.gear.armor==='iron'?.7:1;a.inv=.4;}
+    if(a===buddy){amount*=1-a.stats.armor/100;a.inv=.4;}
     amount=Math.round(amount);
     a.hp=Math.max(0,a.hp-amount); a.hurt=1;
     const k=push*(a.kind==='boss'?.09:a.kind==='brute'?.48:1);
     a.knockX+=Math.cos(dir)*k;a.knockY+=Math.sin(dir)*k;
     this.event(a===h?'hurt':type,a,amount,dir);
     if(a.hp>0)return;
-    if(a===h){this.event('lose',h);return;}
+    if(a===h){this.ended=true;this.event('lose',h);return;}
     if(a===buddy){
       a.revive=9; a.moving=0;this.event('down',a);return;
     }
-    this.fallen++;this.kills++;this.event('death',a,0,dir);
+    this.kills++;this.event('death',a,0,dir);this.rewardFor(a);
     if(h.perks.has('drain'))this.heal(h,8);
   }
   attack(h){
     const finisher=h.combo===2;
-    const range=h.radius*(h.perks.has('reach')?1.25:1);
+    const {style,range,damage}=h.strike;
+    const circle=(finisher&&(h.perks.has('reach')||style==='light'))||style==='hell';
+    const arc=circle?Math.PI:(style==='thrust'?.65:style==='sweep'?1.92:1.41)+(finisher?.39:0);
+    h.arc=arc;
+    let landed=false;
     for(const e of this.foes){
-      const arc=finisher?(h.perks.has('reach')?Math.PI:1.83):1.41;
-      if(distance(h,e)>range+e.r || Math.abs(diff(h.dir,angle(h,e)))>arc)continue;
-      let damage=h.damage*(h.gear.weapon==='axe'?1.35:h.gear.weapon==='mace'?1.15:1)*(h.perks.has('damage')?1.3:1);
-      if(finisher)damage*=1.75;
-      const push=(finisher?430:145)*(h.gear.weapon==='mace'?1.55:1);
-      this.hit(e,h,damage,push);
+      const d=distance(h,e);
+      if(!e.hp || d>range+e.r || Math.abs(diff(h.dir,angle(h,e)))>arc)continue;
+      landed=true;
+      let amount=damage*(finisher?(style==='edge'?2:1.75):1);
+      if(style==='thrust' && d>range*.65)amount*=1.4;
+      if(style==='chain')e.slow=1;
+      if(style==='crush' && finisher && e.kind!=='boss')e.stun=.38;
+      if(style==='hell'||style==='burn')this.ignite(e,style==='hell'?14:5);
+      if(style==='light'&&finisher&&e.hp<e.max*.18)amount=e.hp;
+      this.hit(e,h,amount,(finisher?430:145)*(style==='crush'?1.45:1));
     }
+    if(landed && finisher && style==='light'){this.heal(h,5);this.heal(this.ally,5);}
+    if(style==='hell'||style==='light')this.event(style,h,range);
     this.event(finisher?'heavy':'sword',h);
+  }
+  ignite(e,damage){
+    if(!e.burn)e.flame=.96;
+    e.burn=2.06;e.firePower=damage;
   }
   player(dt,controls){
     const h=this.hero;
@@ -277,18 +164,21 @@ class Run {
         this.potions--;this.heal(h,55);this.event('potion',h);
       }else this.event('hint',h,this.potions?'Здоровье полное':'Зелья закончились');
     }
-    if(dodge && !h.rolling && !h.dodge && h.energy>=22){
+    const cost=h.gear.back==='angelWings'?11:22;
+    if(dodge && !h.rolling && !h.dodge && h.energy>=cost){
       h.dodge=.001; h.ddir=walking?mdir:aim?looking:h.dir;
       h.rolling=h.perks.has('dash')?.46:.92;
-      h.energy-=22;h.wait=.48;h.block=false;h.swing=0;h.passed=new Set();
+      h.energy-=cost;h.wait=.48;h.block=false;h.swing=0;h.passed=new Set();
       this.event('dash',h);
     }
     if(h.dodge){
       h.dodge+=dt/.20;
       const ds=dt*(1330-670*h.dodge);
       h.x+=Math.cos(h.ddir)*ds; h.y+=Math.sin(h.ddir)*ds*ISO;
-      if(h.perks.has('dash'))for(const e of this.foes){
-        if(!h.passed.has(e)&&distance(h,e)<85){h.passed.add(e);this.hit(e,h,36,200);}
+      if(h.perks.has('dash')||h.gear.back==='demonWings')for(const e of this.foes){
+        if(!h.passed.has(e)&&distance(h,e)<85){h.passed.add(e);
+          if(h.gear.back==='demonWings')this.ignite(e,14);
+          if(h.perks.has('dash'))this.hit(e,h,36,200);}
       }
       h.dir=h.ddir;
       if(h.dodge>=1)h.dodge=0;
@@ -312,11 +202,15 @@ class Run {
       else if(walking)h.dir=mdir;
       if(!h.block && attack && !h.cd){
         h.combo=h.chain?(h.combo+1)%3:0;
-        h.duration=[.31,.32,.43][h.combo]*(h.perks.has('haste')?.80:1)*(h.gear.weapon==='axe'?1.2:1);
+        const second=h.worn.off?.weapon;
+        const weapon=second && h.combo===1?h.worn.off:h.worn.main||naturalAttack;
+        h.strike={style:weapon.style,damage:weapon.damage*(h.perks.has('damage')?1.3:1),
+          range:weapon.range*(h.perks.has('reach')?1.25:1)};
+        h.duration=weapon.interval*(second?.76:1)*(h.perks.has('haste')?.80:1)*(h.combo===2?1.31:1);
         h.swing=.001;h.chain=h.duration+.39;h.cd=h.duration*.83;
       }
     }
-    const speed=h.speed*(h.gear.armor==='black'?.88:h.gear.armor==='gold'?1.12:1);
+    const speed=h.speed*(1+h.stats.speed/100);
     this.move(h,mdir,walking?speed*(h.block?.57:h.swing?.78:1):0,dt,26);
   }
   shoot(a,dir,power){
@@ -340,16 +234,16 @@ class Run {
     if(distance(a,h)>370) { dir=angle(a,h);speed=a.speed*1.35; }
     else if(danger){dir=angle(near,a)+.55;speed=a.speed*.84;}
     else if(distance(a,desired)>100){ speed=Math.min(a.speed,distance(a,desired)*1.25); }
-    this.move(a,dir,speed,dt,9);
+    this.move(a,dir,speed*(1+a.stats.speed/100),dt,9);
     a.dir=e?angle(a,e):speed?dir:h.dir;
     if(!a.cd && e){
       a.swing=.001;
-      a.cd=.78/(a.perks.has('pace')?1.4:1)*(a.gear.armor==='iron'?1.1:1);
+      a.cd=a.stats.interval;
     }
     if(a.swing){
       const prev=a.swing;a.swing+=dt/.33;
       if(e && prev<.4 && a.swing>=.4){
-        const power=a.damage*(a.perks.has('power')?1.45:1)*(a.perks.has('pierce')?1.15:1);
+        const power=a.stats.damage;
         this.shoot(a,a.dir,power);
         if(a.perks.has('twin')){
           const next=closest(a,this.foes.filter(f=>f!==e && f.hp>0 && distance(a,f)<a.radius));
@@ -382,6 +276,7 @@ class Run {
     this.shots=this.shots.filter(s=>s.life>0);
   }
   enemy(e,dt){
+    if(e.burn && (e.flame-=dt)<=0){e.flame+=1;this.hit(e,this.hero,e.firePower,0,'burn');}
     if(e.poison && (e.tick-=dt)<=0){e.tick=1;this.hit(e,this.ally,8,0,'toxin');}
     if(e.hp<=0 || e.entry)return;
     if(e.stun){e.wind=0; e.swing=0;this.move(e,0,0,dt);return;}
@@ -440,8 +335,8 @@ class Run {
   }
   traps(dt){
     this.hazardCD-=dt;
-    if(this.hazardCD<0 && (this.map==='forge' || this.foes.some(e=>e.rage))){
-      this.hazardCD=2.72;
+    if(this.hazardCD<0 && (this.map==='forge' || this.foes.some(e=>e.kind==='boss'))){
+      this.hazardCD=this.map==='court'?1.97:2.72;
       this.hazards.push({x:this.hero.x,y:this.hero.y,r:146,t:1.23});
     }
     this.hazards=this.hazards.filter(f=>{
@@ -449,12 +344,24 @@ class Run {
       if(f.t>0)return true;
       this.event('fire',f);
       for(const b of [this.hero,this.ally,...this.foes]){
-        if(distance(f,b)<f.r && b.kind!=='boss')this.hit(b,f,29,150,'fire');
+        if(distance(f,b)<f.r && b.kind!=='boss')this.hit(b,f,this.map==='court'?40:29,150,'fire');
       }
       return false;
     });
   }
   update(dt,c){
+    if(this.ended)return;
+    if(c.x||c.y||c.attack||c.guard||c.dodge)this.goal=null;
+    if(this.goal && !this.drops.includes(this.goal) && !this.doors.includes(this.goal))this.goal=null;
+    if(c.use || (this.goal && distance(this.hero,this.goal)<98)){
+      const target=c.use?this.nearest():this.goal;
+      this.goal=null;
+      if(this.interact(target))return;
+    }
+    if(this.goal){
+      const dir=angle(this.hero,this.goal);
+      c={...c,x:Math.cos(dir),y:Math.sin(dir),aim:null};
+    }
     if(!this.awake){
       if(!c.x&&!c.y&&!c.attack&&!c.guard&&!c.dodge&&!c.drink)return;
       this.awake=true;
@@ -463,7 +370,7 @@ class Run {
     this.elapsed+=dt; this.age+=dt;
     const units=[this.hero,this.ally,...this.foes];
     for(const u of units){
-      for(const field of ['cd','parry','inv','rolling','chain','wait','stun','slow','poison','entry','break']){
+      for(const field of ['cd','parry','inv','rolling','chain','wait','stun','slow','poison','burn','entry','break']){
         if(u[field]>0)u[field]=Math.max(0,u[field]-dt);
       }
       u.hurt=Math.max(0,u.hurt-dt*5);
@@ -476,22 +383,10 @@ class Run {
     this.arrows(dt);
     if(this.foes.length)this.traps(dt);
     this.separate(units);
-    this.foes=this.foes.filter(e=>e.hp>0);
+    // Retain the identity of this room's array on every tick.
+    for(let i=this.foes.length-1;i>=0;i--)if(!this.foes[i].hp)this.foes.splice(i,1);
     if(!this.hero.hp)return;
-    if(!this.foes.length || (this.map==='court'&&!this.foes.some(e=>e.kind==='boss'))){
-      if(!this.next){
-        this.shots=[];this.hazards=[];
-        this.next=1.22;
-        this.cleared=!this.groups.length;
-        if(!this.cleared)this.event('reinforce',this.hero);
-        else this.foes=[];
-      }
-      this.next-=dt;
-      if(this.next<=0){
-        this.next=0;
-        if(!this.cleared)this.wave(false);
-        else this.event(this.index===3?'win':'reward',this.hero);
-      }
-    }
+    this.worldStep(dt);
+    if(!this.foes.length && !this.states[this.map].cleared)this.clearRoom();
   }
 }

@@ -96,7 +96,7 @@ function ambient(run,t){
       g.fillRect(px,py,size*1.45,size*3);
     }
   }
-  const snowy=run.map==='court';
+  const snowy=run.map==='court'||run.map==='bridge';
   for(const [x,y,k,r] of dust){
     g.fillStyle='rgba('+(snowy?'221,237,254':'255,216,151')+','+(.32+.26*Math.sin(t*1.55+k))+')';
     const dx=x+Math.sin(k+t*.41)*21;
@@ -155,12 +155,12 @@ function swingFX(a){
   const p=a.swing;
   if(a.salvo||p<.19||p>.82||a.kind==='ally'||a.kind==='archer')return;
   const isHero=a.kind==='hero', heavy=a.combo===2;
-  const r=isHero?a.radius*(a.perks.has('reach')?1.25:1):a.reach;
-  const col=isHero?heavy?'#ffb236':'#ffdd8e':'#ff6638';
+  const r=isHero?(a.strike?.range||a.stats.range):a.reach;
+  const col=isHero?(a.strike?.style==='hell'?'#d935eb':a.strike?.style==='light'?'#fffbd9':heavy?'#ffb236':'#ffdd8e'):'#ff6638';
   g.save();g.translate(a.x,a.y-36);g.scale(1,ISO);
   g.rotate(a.dir);if(a.combo===1)g.scale(1,-1);
   const part=(p-.19)/.63;
-  const arc=heavy?(a.spin||a.perks.has('reach')?Math.PI:1.83):1.41;
+  const arc=isHero && p>=.4 && a.arc?a.arc:heavy?(a.spin||a.perks.has('reach')?Math.PI:1.83):1.41;
   const start=-arc+2*arc*Math.max(0,part*1.52-.52), end=-arc+2*arc*Math.min(1,part*1.52);
   g.globalAlpha=Math.sin(part*Math.PI)*.82;
   g.globalCompositeOperation='lighter';
@@ -194,6 +194,7 @@ function actor(a,t){
   drawActor(g,a,t);
   if(a.hurt)glow(0,-54,76,hero?'#ff3e1a':'#fff3d4',.63*a.hurt);
   if(a.slow)glow(0,-34,56,'#67d3ff',.37);
+  if(a.burn)glow(0,-29,66,'#ff4400',.63);
   if(a.poison)glow(0,-45,60,'#a4df36',.34);
   g.restore();
   swingFX(a);
@@ -232,6 +233,23 @@ function offscreen(a,v){
   g.fillStyle=c;g.strokeStyle='#190902';g.lineWidth=3;g.stroke();g.fill();
   g.restore();
 }
+// Keep door buttons inside the screen and away from the narrow enemy
+// indicators. Use exactly the same positions for hit testing and rendering.
+function edgeDoors(run,v){
+  const marks=[];
+  if(v.w/v.s>=WORLD_W-80)return marks;
+  for(const door of run.doors){
+    const x=(door.x-v.x)*v.s;
+    if(x>=0&&x<=v.w)continue;
+    const left=x<0;
+    const px=left?44:v.w-44;
+    let py=clamp((door.y-v.y)*v.s,v.h*.29,v.h*.78);
+    const step=py>v.h*.54?-45:45;
+    while(marks.some(m=>m.px===px&&Math.abs(m.py-py)<44))py+=step;
+    marks.push({door,px,py,left});
+  }
+  return marks;
+}
 function render(run,t){
   const v=view;
   camera(run.hero);
@@ -242,7 +260,7 @@ function render(run,t){
   if(map.complete && map.naturalWidth)g.drawImage(map,0,0,WORLD_W,WORLD_H);
   else {g.fillStyle='#121010';g.fillRect(0,0,WORLD_W,WORLD_H);}
   ambient(run,t);
-  for(const [x,y,r] of FX.marks)oval(x,y,r,r*.49,'#490709aa');
+  for(const [x,y,r] of run.marks)oval(x,y,r,r*.49,'#490709aa');
   for(const trap of run.hazards){
     oval(trap.x,trap.y,trap.r,trap.r*ISO,'#ff351929','#ff5e29',2);
     const r=trap.r*clamp(1-trap.t/1.28,0,1);
@@ -254,6 +272,8 @@ function render(run,t){
     oval(w.x,w.y,r,r*ISO,null,w.color,3);
   }
   g.globalAlpha=1;
+  for(const d of run.doors)threshold(d,t,run);
+  for(const d of run.drops)treasure(d,t,run);
   const units=[run.hero,run.ally,...run.foes].sort((a,b)=>a.y-b.y);
   for(const a of units)ground(a,t);
   for(const a of units)actor(a,t);
@@ -265,6 +285,11 @@ function render(run,t){
     glow(s.x,y,17,col,.8);
     diamond(s.x,y,4,'#fff9e9');
   }
+  if(run.boltTime>0 && run.bolt){
+    const from=run.hero,to=run.bolt;
+    line(from.x,from.y-78,to.x,to.y-50,'#c4164988',7);
+    line(from.x,from.y-78,to.x,to.y-50,'#ff9b61',2);
+  }
   for(const p of FX.dots){
     g.globalAlpha=Math.min(1,p.t*5);
     line(p.x,p.y-p.z,p.x-p.dx*.028,p.y-p.z-(p.dy-p.dz)*.028,p.color,p.w);
@@ -275,6 +300,12 @@ function render(run,t){
   }
   g.globalAlpha=1;
   if(v.w/v.s<WORLD_W-80){
+    for(const {door,px,py,left} of edgeDoors(run,v)){
+      const dx=v.x+px/v.s,dy=v.y+py/v.s;
+      const color=run.visited.has(door.to)?'#99cfdd':'#ffd887';
+      diamond(dx,dy,14/v.s,'#24190ef0',color);
+      label(left?'‹':'›',dx,dy+5/v.s,color,22/v.s);
+    }
     for(const a of units)if(a.hp && a!==run.hero)offscreen(a,v);
   }
   if(FX.red>0){
@@ -284,4 +315,75 @@ function render(run,t){
     grad.addColorStop(0,'transparent');grad.addColorStop(1,'rgba(214,17,0,'+FX.red+')');
     g.fillStyle=grad;g.fillRect(0,0,2*half,2*h);
   }
+}
+
+// World interaction targets are rendered at their actual walkable positions.
+// Text floats above the marker. It stays out of the way until pointed at.
+function threshold(d,t,run){
+  const active=run.goal===d || run.hover===d || distance(d,run.hero)<125;
+  const visited=run.visited.has(d.to), locked=d.to==='outside'&&!run.hasKey;
+  const color=locked?'#f88862':visited?'#99cfdd':'#ffd887';
+  const w=active?36:28, offset=Math.sin(t*2.7+d.x)*3;
+  const {x,y}=d;
+  g.save();
+  glow(x,y-26,65,color,active?.34:.14);
+  oval(x,y,w,11,'#18120e5c',color,1.35);
+  oval(x,y,w-6,7,null,color+'99',1);
+  line(x,y,x,y-34+offset,color+'a0',1);
+  g.translate(x,y-42+offset);
+  g.shadowColor='#080504';g.shadowBlur=6;
+  diamond(0,0,20,'#170f09ec',color);
+  diamond(0,0,16,'#251b16',color+'93');
+  g.shadowBlur=0;
+  if(locked){
+    oval(0,-3,4,5,null,color,2);
+    g.fillStyle=color;g.fillRect(-6,-2,12,9);
+  }else{
+    g.rotate(Math.atan2(y-569,x-836));
+    g.strokeStyle=color;g.lineWidth=2.7;
+    g.beginPath();g.moveTo(-5,-6);g.lineTo(3,0);g.lineTo(-5,6);g.stroke();
+    line(-7,0,4,0,color,1.7);
+  }
+  g.restore();
+  if(active){
+    const title=locked?'Нужен ключ':rooms[d.to]?.short||'На свободу';
+    label(title,x,y-70+offset,color,21);
+  }
+}
+const treasureArt=new Map();
+function treasure(d,t,run){
+  const {x,y,item}=d, color=ratingColors[item.rarity];
+  const active=run.hover===d || run.goal===d || run.showNames;
+  const rise=Math.sin(t*3+item.uid)*2;
+  const opacity=1-d.delay*1.8;
+  g.save();
+  g.globalAlpha=opacity;
+  oval(x,y,24,10,'#0009');
+  glow(x,y-15,44,color,.2+item.rarity*.08);
+  const pillar=g.createLinearGradient(x,y,x,y-68-item.rarity*15);
+  pillar.addColorStop(0,color+'c0');pillar.addColorStop(1,'transparent');
+  g.fillStyle=pillar;
+  g.beginPath();g.moveTo(x-3,y);g.lineTo(x-10,y-112);g.lineTo(x+10,y-112);g.lineTo(x+3,y);g.fill();
+  oval(x,y,19,7,null,color,1.5);
+  if(!treasureArt.has(item.id)){
+    const c=document.createElement('canvas');c.width=c.height=128;
+    const ctx=c.getContext('2d');ctx.translate(64,64);ctx.scale(2,2);
+    drawLootIcon(ctx,item);treasureArt.set(item.id,c);
+  }
+  g.shadowColor='#100802';g.shadowBlur=6;
+  g.drawImage(treasureArt.get(item.id),x-24,y-47+rise,48,48);
+  g.restore();
+  if(active)label(shortName(item),x,y-58,color,18);
+}
+function shortName(item){
+  if(item.id==='hellfire')return 'Огонь преисподней';
+  if(item.id==='angelLight')return 'Свет ангелов';
+  return item.name;
+}
+function targetAt(pos){
+  const px=(pos.x-view.x)*view.s,py=(pos.y-view.y)*view.s;
+  const edge=edgeDoors(run,view).find(m=>Math.abs(m.px-px)<22&&Math.abs(m.py-py)<22);
+  if(edge)return edge.door;
+  const targets=[...run.doors,...run.drops];
+  return closest(pos,targets.filter(o=>Math.abs(pos.x-o.x)<40&&pos.y>o.y-(o.to?73:54)&&pos.y<o.y+15));
 }

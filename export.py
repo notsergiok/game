@@ -16,7 +16,10 @@ def data_uri(asset):
 
 def pack():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    css = (ROOT / "style.css").read_text(encoding="utf-8")
+    styles = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
+    css = "\n".join((ROOT / path).read_text(encoding="utf-8") for path in styles)
+    for path in styles[1:]:
+        html = html.replace(f'<link rel="stylesheet" href="{path}">', "")
     levels = {}
     for path in sorted((ROOT / "assets").iterdir()):
         if path.suffix not in MIME:

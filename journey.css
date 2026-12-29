@@ -1,0 +1,74 @@
+.pic.prisoner{background-image:url('assets/erik.webp');background-size:cover;background-position:center}
+#mapBtn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;color:var(--bright);font:600 .94rem Spectral,serif;text-shadow:inherit;background:linear-gradient(90deg,transparent,#0b090888 12%,#0b090888 88%,transparent);padding:.26rem 2rem}
+#mapBtn svg{fill:none;stroke:var(--gold);stroke-width:1.55;width:1.1rem;height:1.1rem}
+#mapBtn b{font:400 .9rem PT,sans-serif;color:#eee2cc}
+#mapBtn kbd{font-size:.77rem;line-height:1rem}
+#levelBtn,#useBtn{position:absolute;display:flex;align-items:center;justify-content:center;gap:.56rem;background:linear-gradient(#282117ef,#100d0cf5);border:1px solid #dcb277;color:#ffe4b2;font:600 1rem Spectral,serif;box-shadow:0 0 0 2px #0e0a07,0 4px 14px #000b;padding:.48rem .91rem}
+#levelBtn{left:var(--pad);top:13.6rem;box-shadow:inset 0 0 1rem #ffce6d38,0 0 .82rem #ffb84d66}
+#levelBtn svg{height:1.31rem;width:1.31rem;color:#ffc15d}
+#useBtn{left:50%;bottom:8.45rem;transform:translateX(-50%);white-space:nowrap;z-index:2}
+#useBtn:not([hidden])~#speech{bottom:11.5rem}
+#feed{position:absolute;left:var(--pad);bottom:7.7rem;display:flex;flex-direction:column-reverse;gap:.34rem}
+#feed div{font:600 .96rem Spectral,serif;animation:notify 3.6s ease both;width:max-content;background:linear-gradient(90deg,#090806cd,#09080698 70%,transparent);padding:.2rem 1.8rem .2rem .62rem;border-left:2px solid currentColor}
+@keyframes notify{0%{opacity:0;transform:translateX(-.6rem)}9%,74%{opacity:1;transform:none}100%{opacity:0}}
+#panel.reward{width:min(32rem,92vw)}
+.talent-list{margin-top:1.4rem}
+#panel.map{width:min(50rem,94vw);padding-block:1.4rem}
+#dungeon{position:relative;height:min(46vh,27rem);min-height:18rem;margin:1.3rem 0 2.2rem;background:radial-gradient(ellipse,#4433226b,transparent 71%)}
+#dungeon>svg{width:100%;height:100%;position:absolute;inset:0;overflow:visible}
+#dungeon line{stroke:#ad8852;stroke-dasharray:1.1 1;stroke-width:.35}
+#dungeon .known{stroke:#d9af75;stroke-width:.42;stroke-dasharray:none}
+#dungeon .place,#panel #dungeon button.place{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;transform:translate(-50%,-.49rem);border:0;box-shadow:none;padding:0;background:none;color:#ebc99a;font:600 1.04rem/1.26 Spectral,serif;white-space:nowrap}
+#dungeon .pin{display:block;width:1rem;height:1rem;transform:rotate(45deg);background:#241811;border:2px solid currentColor;box-shadow:0 0 0 2px #18130f,0 0 8px #0009}
+#dungeon .room-name{display:block;margin-top:.32rem;background:#1a140fe8;padding:.15rem .5rem}
+#dungeon .adjacent:hover .pin{box-shadow:0 0 .79rem #f7c169}
+#dungeon .adjacent .room-name{border-bottom:1px solid #ad8b5659}
+#dungeon .unknown .pin{border:1px dashed #b29b7a}
+#dungeon .done .pin,.map-key span{color:#7ed7c6}
+#dungeon .done .pin{background:#356e6c}
+#dungeon .here .pin{color:#ffda8f;background:#ffb341;box-shadow:0 0 0 2px #291b0f,0 0 0 3px #be904b,0 0 12px #fb9620}
+#dungeon .here,.map-key b{color:#ffda8e}
+.map-key{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem;margin-bottom:.8rem;font-size:.95rem;color:#e3c292;border-block:1px solid #b5985959;padding:.61rem 0}
+.map-key em{font-style:normal}
+.touch #mapBtn kbd,.touch #levelBtn kbd{display:none}
+@media (max-width:690px){
+ #mapBtn{font-size:1.1rem}
+ #levelBtn{top:16.5rem;font-size:.94rem}
+ #feed{bottom:11rem}
+ #feed div{font-size:.95rem}
+ #dungeon .place,#panel #dungeon button.place{font-size:.95rem}
+ #dungeon .room-name{padding-inline:.26rem}
+ #useBtn{bottom:7rem}
+}
+@media(max-height:500px){
+ #dungeon{margin:.65rem 0 1.8rem}
+ #mapBtn{padding-block:.08rem}
+ #useBtn{bottom:7.6rem}
+ #boss{top:7rem}
+ #levelBtn{top:11.3rem}
+}
+#dungeon{background:linear-gradient(#130b0544,#130b0519),url('assets/map.webp') center / 100% 100%;box-shadow:inset 0 0 27px 8px #170f08,inset 0 0 0 1px #604524,0 0 0 2px #0e0a07,0 0 0 3px #583d22;margin:1.15rem auto .88rem;height:min(42vh,25rem)}
+#dungeon>svg{filter:drop-shadow(0 1px 2px #000)}
+#dungeon .room-name{border:1px solid #80643e77;background:#150f0bec;box-shadow:0 2px 6px #130a03}
+#dungeon line{stroke:#f6cb84}
+#dungeon .known{stroke:#dfb46d}
+#dungeon .unknown .pin{background:#33200e;border:2px solid #d5ab64;box-shadow:0 0 .65rem #dda55095}
+#dungeon .unknown .room-name{min-width:2rem;color:#ffe4a8}
+#dungeon .here .room-name{border-color:#b78f4e;background:#39210bf5}
+#panel.map .map-key{border-top:none;margin-top:0}
+#panel.map .note{font:600 .99rem/1.35 Spectral,serif;color:#dec593;margin:.68rem auto 0}
+#panel.map .note b{color:#fbdb99}
+#panel.map .sub{display:flex;justify-content:center;gap:1rem}
+#panel.map .sub span{color:#d8b27b}
+#panel.map .sub span+span{border-left:1px solid #9a8055;padding-left:1.1rem}
+#panel.map .note-detail{font:400 .93rem PT,sans-serif;color:#c5baab}
+.inv-origin a{color:inherit;text-decoration:underline;text-underline-offset:.2em}
+@media (max-width:690px){#dungeon .room-name{font-size:.87rem}#dungeon{height:36vh}#panel.map{padding-inline:.94rem}}
+.touch #dungeon button.place::after{content:"";position:absolute;inset:-.64rem -.95rem}
+@media (max-height:500px){
+ #panel.map{padding-block:1.04rem}
+ #panel.map h2{margin-block:0 .4rem}
+ #panel.map .map-key{padding:.32rem 0;margin-bottom:.3rem}
+ #panel.map .note{margin-top:.34rem}
+ #panel.map #dungeon{margin:.75rem auto .5rem}
+}

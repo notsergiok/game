@@ -1,7 +1,7 @@
 'use strict';
 const $=q=>document.querySelector(q);
 const hud=$('#hud'), shade=$('#shade'), panel=$('#panel'), music=$('#scoreMusic');
-const roman=['I','II','III','IV'];
+
 let run,mode='',time=0,spoken=0,equipTab='hero',menuFrom='';
 let mix,playSound,muted=false;
 const keys=new Set(),holds=new Map();
@@ -44,7 +44,19 @@ function event(name,a,n,dir){
   const hero=a===run.hero;
   switch(name){
     case 'step': sound('step',a,.73);break;
-    case 'enter': FX.wave(a,'#ffb359',85);FX.burst(a,'#df9a49',14,124,3);break;
+    case 'drop': FX.burst(a,ratingColors[n.rarity],8,120,4);break;
+    case 'collect':feed('+ '+shortName(n),ratingColors[n.rarity]);sound('click',a);break;
+    case 'allyItem':feed('Мира · '+shortName(n),'#86d4d1');break;
+    case 'talent':feed('Мира изучила «'+n[1]+'»','#86d4d1');sound('level');break;
+    case 'clear':if(!run.hasKey)say('Путь свободен. Осмотрите добычу.',2);break;
+    case 'key':say('Ключ у вас. Теперь можно выйти на свободу.',3);sound('bell');break;
+    case 'travel':roomUI();sound('gate');break;
+    case 'burn':FX.burst(a,'#fb5832',12);FX.text(a,n,'#ff9348');break;
+    case 'hell':case 'light':{
+      const color=name==='hell'?'#d335a9':'#fff7b2';
+      FX.burst(a,color,26,310,39);FX.wave(a,color,n);break;
+    }
+    case 'bolt':run.bolt=n;run.boltTime=.14;FX.burst(n,'#ed6135',20);sound('bow',a);break;
     case 'warn':break;
     case 'bow':sound('bow',a,.79);break;
     case 'sword':case 'heavy':sound(name,a,hero?1:.66);break;
@@ -67,24 +79,29 @@ function event(name,a,n,dir){
     case 'down':say('Мира ранена. Она вернётся в бой через 9 секунд.');break;
     case 'rage':say('Ярость надзирателя');sound('bell');break;
     case 'hint':say(n,1.08);break;
-    case 'reinforce':say('Подкрепление!',1);sound('gate');break;
+
     case 'potion':case 'dash':sound(name,a);break;
-    case 'reward':sound('level');reward();break;
+
     case 'lose':case 'win':finish(name);sound(name);break;
   }
 }
 function setText(node,value){
   if(node.textContent!==String(value))node.textContent=String(value);
 }
+function feed(message,color='#ffe0a6'){
+  const el=document.createElement('div');
+  el.textContent=message;el.style.color=color;
+  const list=$('#feed');list.prepend(el);
+  if(list.children.length>4)list.lastElementChild.remove();
+  setTimeout(()=>el.remove(),3600);
+}
 function roomUI(){
-  FX.reset();spoken=0;$('#speech').classList.remove('show');
+  FX.reset();FX.marks=run.marks;
+  spoken=0;$('#speech').classList.remove('show');run.hover=null;run.boltTime=0;
   setText($('h1'),run.area.title);
-  setText($('#chapter'),'Зал '+roman[run.index]);
-  document.querySelectorAll('.route i').forEach((el,i)=>el.className=i===run.index?'now':i<run.index?'past':'');
-  $('#objective').textContent=run.area.objective;
-  $('#boss').hidden=run.index!==3;
-  $('#quest').hidden=run.index===3;
-  for(const name of ['hero','ally'])setText($('#'+name+' b'),run[name].level);
+  setText($('#mapBtn b'),run.visited.size+' / '+Object.keys(rooms).length);
+  $('#world').getAnimations().forEach(a=>a.cancel());
+  $('#world').animate([{opacity:.32},{opacity:1}],{duration:380});
   hudUpdate();
 }
 const hpBars=['hero','ally'].map(id=>[$('#'+id+' .bar i'),$('#'+id+' .bar b')]);
@@ -96,19 +113,31 @@ function hudUpdate(){
     bar.style.transform='scaleX('+u.hp/u.max+')';
     setText(label,u.hp||u===h?u.hp+' / '+u.max:'Вернётся через '+Math.ceil(u.revive)+' с');
   });
-  setText(count,run.fallen+' / '+run.count);
+  const near=run.nearest(),atBoss=run.map==='court'&&!run.hasKey;
+  $('#boss').hidden=!atBoss;$('#quest').hidden=atBoss;
+  setText($('#objective'),run.hasKey?'Откройте ворота во дворе':run.visited.size===1?'Найдите выход из камеры':'Найдите Варга и ключ');
+  for(const name of ['hero','ally'])setText($('#'+name+' b'),run[name].level);
+  $('#hero .pic').classList.toggle('prisoner',!h.worn.helm);
+  setText(count,'');
+  $('#levelBtn').hidden=run.pending.length===0;
+  $('#useBtn').hidden=!near;
+  if(near)setText($('#useBtn span'),near.to?(rooms[near.to]?.short||'На свободу'):shortName(near.item));
+  run.showNames=keys.has('AltLeft')||keys.has('AltRight');
+  run.hover=pointer?targetAt(worldPoint(pointer.x,pointer.y)):null;
+  canvas.style.cursor=run.hover?'pointer':'crosshair';
   setText(potions,run.potions);
   energy.style.transform='scaleX('+h.energy/100+')';
   $('#strike').classList.toggle('active',!!h.swing);
   $('#guard').classList.toggle('active',h.block);
   dashBtn.style.setProperty('--cool',h.rolling/(h.perks.has('dash')?.46:.92));
   drinkBtn.style.setProperty('--cool',run.potions?0:1);
-  if(run.index===3){
+  if(atBoss){
     const boss=run.foes.find(e=>e.kind==='boss');
     $('#boss .bar i').style.transform='scaleX('+(boss?boss.hp/boss.max:0)+')';
   }
 }
 function startRun(){
+  equipTab='hero';$('#feed').replaceChildren();
   run=new Run(event);roomUI();closePanel();
 }
 function resetInput(){
@@ -127,7 +156,7 @@ function show(type,title,content,closable=true){
   if(closable)panel.querySelector('.close').onclick=back;
 }
 function back(){
-  if(mode==='equipment' || mode==='help'){
+  if(mode==='equipment' || mode==='help'||mode==='map'||mode==='reward'){
     if(menuFrom==='pause')pause();
     else closePanel();
   }else if(mode==='pause'||mode==='confirm')closePanel();
@@ -135,11 +164,11 @@ function back(){
 }
 function pause(){
   show('pause','Пауза','<div class="sub">'+run.area.title+' · '+formatTime(run.elapsed)+'</div>'+
-    '<div class="menu"><button class="primary" id="resume">Продолжить</button><button id="bag">Снаряжение</button>'+
+    '<div class="menu"><button class="primary" id="resume">Продолжить</button><button id="bag">Снаряжение</button><button id="route">Карта тюрьмы</button>'+
     '<button id="guide">Управление</button><button id="audioSwitch">Звук '+(muted?'выключен':'включён')+'</button>'+
     '<button id="again">Новый забег</button></div>');
   $('#resume').onclick=closePanel;$('#guide').onclick=help;
-  $('#bag').onclick=()=>equipment('hero');
+  $('#bag').onclick=()=>equipment('hero');$('#route').onclick=atlas;
   $('#audioSwitch').onclick=()=>{toggleSound();pause();};
   $('#again').onclick=()=>{
     show('confirm','Начать заново?','<p>Улучшения текущего забега будут потеряны.</p><div class="menu"><button class="primary" id="yes">Новый забег</button><button id="no">Назад</button></div>');
@@ -149,51 +178,25 @@ function pause(){
 function help(){
   menuFrom=mode;
   show('help','Управление',
-    '<p>Эрик очнулся в темнице. Мира уже вскрыла замок и стащила у дозорного лук. До свободы четыре зала.</p>'+
+    '<p>Эрик очнулся в темнице. Мира уже вскрыла замок и стащила у дозорного лук. Выберите свой путь к Варгу и отберите ключ.</p>'+
     '<div class="instructions">'+[
       ['WASD · Стрелки','Бег. Мышь задаёт направление удара и блока.'],
       ['ЛКМ · J','Держите для серии из трёх ударов. Клавиша J нацеливает на ближайшего врага.'],
-      ['ПКМ · K','Блок спереди. Поднимите щит в момент удара, чтобы оглушить врага. K выбирает направление автоматически.'],
+      ['ПКМ · K','Блок оружием или щитом. Заблокируйте удар в последний момент, чтобы оглушить врага. K выбирает цель.'],
       ['Пробел','Рывок в сторону движения. На мгновение вы неуязвимы. Цена — 22 выносливости.'],
       ['Q','Выпить зелье и вернуть 55 здоровья.'],
       ['I · Tab','Сменить экипировку и проверить улучшения.'],
-      ['Esc · M · F','Пауза, звук и полный экран.']
+      ['E · Щелчок','Войти в проход или взять предмет. Щёлкните на метке, чтобы подойти к ней.'],
+      ['M · Alt','Карта тюрьмы и названия вещей на земле.'],
+      ['U','Изучить талант Эрика. Мира развивается сама.'],
+      ['Esc · N · F','Пауза, звук и полный экран.']
     ].map(([label,txt])=>'<div><b>'+label+'</b><span>'+txt+'</span></div>').join('')+
     '</div><p>Золотая полоса показывает запас выносливости. Мира стреляет сама. Если она падёт, она вернётся через 9 секунд.</p>'+
     '<p>На сенсорном экране ведите пальцем слева для бега. Кнопки справа выбирают цель автоматически.</p><button id="understood" class="primary">Понятно</button>');
   $('#understood').onclick=back;
 }
 function equipment(tab){
-  if(mode!=='equipment')menuFrom=mode;
-  equipTab=tab;
-  const a=run[tab];
-  const worn=wardrobe[tab].map(([slot,title,...opts])=>{
-    const current=opts.find(o=>o[0]===a.gear[slot]);
-    return '<div class="gear-row"><h3>'+title+'</h3><div class="row">'+opts.map(([key,name])=>
-      '<button data-slot="'+slot+'" data-item="'+key+'" class="'+(key===current[0]?'selected':'')+'">'+name+'</button>').join('')+
-      '</div><small>'+current[2]+'</small></div>';
-  }).join('');
-  const perks=growth[tab].filter(([key])=>a.perks.has(key)).map(([,name,desc])=>'<div><b>'+name+'</b> · '+desc+'</div>').join('');
-  show('equipment','Снаряжение',
-    '<div class="row tabs"><button class="'+(tab==='hero'?'selected':'')+'" id="erik">Эрик · Рыцарь</button><button class="'+(tab==='ally'?'selected':'')+'" id="mira">Мира · Лучница</button></div>'+
-    '<div class="closet"><div><canvas id="tryon" width="428" height="424"></canvas><h3>Уровень '+a.level+'</h3></div><div>'+worn+'</div></div>'+
-    '<div id="perks">'+(perks||'После каждого зала выберите по одному улучшению для Эрика и Миры.')+'</div>'+
-    '<button class="primary" id="done">Готово</button>');
-  $('#done').onclick=back;$('#erik').onclick=()=>equipment('hero');$('#mira').onclick=()=>equipment('ally');
-  for(const button of panel.querySelectorAll('[data-slot]')){
-    button.onclick=()=>{
-      const scroll=panel.scrollTop;
-      a.gear[button.dataset.slot]=button.dataset.item;
-      if(button.dataset.slot==='shoulders'){
-        const metal=a.gear.shoulders;
-        a.gear.parts=metal==='match'?{}:{leftShoulder:metal,rightShoulder:metal};
-      }
-      equipment(tab);
-      panel.scrollTop=scroll;
-    };
-  }
-  const ctx=$('#tryon').getContext('2d');ctx.translate(tab==='hero'?150:212,348);ctx.scale(2.56,2.56);
-  drawActor(ctx,createModel(a),.2);
+  menuFrom=mode;run.goal=null;inventoryView(tab);
 }
 function createModel(a){
   const m=createActor(a.kind,0,0);
@@ -201,26 +204,47 @@ function createModel(a){
   return m;
 }
 function reward(){
-  const options=run.offers(),chosen={};
-  let body='<p>Выберите по одному улучшению для каждого героя.</p><div class="choices">';
-  for(const [name,title,icon] of [['hero','Эрик',0],['ally','Мира',1]]){
-    body+='<div><h3><i class="pic p'+icon+'"></i>'+title+'<small>Ур. '+(run[name].level+1)+'</small></h3>';
-    for(const [key,title,desc,pic] of options[name]){
-      body+='<button class="choice" data-name="'+name+'" data-key="'+key+'"><i class="pic p'+pic+'"></i><span><b>'+title+'</b>'+desc+'</span></button>';
-    }
-    body+='</div>';
-  }
-  body+='</div><div class="sub">Впереди — '+rooms[run.order[run.index+1]].title.toLowerCase()+'. В пути Эрик вернёт до 25 здоровья и получит зелье, если есть место.</div><button id="next" class="primary" disabled>Сделайте выбор</button>';
-  show('reward','Зал пройден',body,false);
+  if(!run.pending.length){say(LEVEL_AT[run.hero.level-1]?'До следующего таланта осталось врагов · '+(LEVEL_AT[run.hero.level-1]-run.kills):'Достигнут максимальный уровень');return;}
+  menuFrom=mode;
+  const body=run.offers().map(([id,title,desc,pic])=>
+    '<button class="choice" data-key="'+id+'"><i class="pic p'+pic+'"></i><span><b>'+title+'</b>'+desc+'</span></button>').join('');
+  show('reward','Талант Эрика','<p>Уровень '+run.pending[0]+' · Выберите одно улучшение</p><div class="talent-list">'+body+'</div>');
   for(const btn of panel.querySelectorAll('.choice')){
     btn.onclick=()=>{
-      const {name,key}=btn.dataset;
-      chosen[name]=key;
-      for(const other of btn.parentElement.querySelectorAll('button'))other.classList.toggle('selected',other===btn);
-      if(chosen.hero && chosen.ally){$('#next').disabled=false;setText($('#next'),'В следующий зал');}
+      if(run.learn(btn.dataset.key)){
+        sound('level');closePanel();
+        if(run.pending.length)reward();
+      }
     };
   }
-  $('#next').onclick=()=>{run.advance(chosen);closePanel();roomUI();sound('gate');};
+}
+function atlas(){
+  menuFrom=mode;
+  let paths='',nodes='';
+  for(const name of run.discovered){
+    const room=rooms[name],[x,y]=room.pos;
+    const here=name===run.map,seen=run.visited.has(name),done=run.states[name]?.cleared;
+    for(const to in room.doors){
+      if(!rooms[to]||!seen||(run.visited.has(to)&&to<name))continue;
+      const [x2,y2]=rooms[to].pos;
+      paths+='<line x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'" class="'+(run.visited.has(to)?'known':'')+'"/>';
+    }
+    const el='<span class="pin"></span><span class="room-name">'+(seen?room.short:'?')+'</span>';
+    const isNext=!!run.area.doors[name];
+    const cn='place '+(here?'here':seen?'seen':'unknown')+(done?' done':'')+(isNext?' adjacent':'');
+    const attr='class="'+cn+'" style="left:'+x+'%;top:'+y+'%"';
+    nodes+=isNext?'<button '+attr+' data-to="'+name+'">'+el+'</button>':'<div '+attr+'>'+el+'</div>';
+  }
+  show('map','Карта тюрьмы','<div class="sub"><span>Исследовано '+run.visited.size+' из '+Object.keys(rooms).length+
+    '</span><span>Зачищено '+Object.values(run.states).filter(o=>o.cleared).length+'</span></div>'+
+    '<div id="dungeon"><svg preserveAspectRatio="none" viewBox="0 0 100 100">'+paths+'</svg>'+nodes+'</div>'+
+    '<div class="map-key"><b>◆ Вы здесь</b> <span>◆ Зачищено</span> <em>◇ Есть враги</em> <i>? Неизвестно</i></div>'+
+    '<p>Нажмите на соседний зал, чтобы дойти до него. Движение с клавиатуры или джойстик отменят маршрут.</p>'+
+    '<p class="note"><b>'+run.area.title+' · </b>'+journal[run.map]+'</p>');
+  for(const btn of panel.querySelectorAll('[data-to]'))btn.onclick=()=>{
+    closePanel();
+    run.goal=run.doors.find(d=>d.to===btn.dataset.to);
+  };
 }
 function formatTime(seconds){
   return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
@@ -228,14 +252,14 @@ function formatTime(seconds){
 function finish(result){
   let record=0;
   try{
-    record=Number(localStorage.getItem('blackSunRecord'))||0;
+    record=Number(localStorage.getItem('blackSunEscape2'))||0;
     if(result==='win' && (!record||run.elapsed<record)){
-      record=run.elapsed;localStorage.setItem('blackSunRecord',String(record));
+      record=run.elapsed;localStorage.setItem('blackSunEscape2',String(record));
     }
   }catch{}
   show(result,result==='win'?'На свободе':'Вы пали',
     '<p>'+(result==='win'?'Ключ повернулся. За стеной тюрьмы мерцают огни города. Мира прячет лук под плащ. «Теперь найдём того, кто нас сюда бросил».':'За спиной сомкнулись ворота. В следующий раз стража пойдёт другим путём.')+'</p>'+
-    '<div class="stats"><div>Зал<b>'+roman[run.index]+'</b></div><div>Враги убиты<b>'+run.kills+'</b></div><div>Парирования<b>'+run.parries+'</b></div><div>Время<b>'+formatTime(run.elapsed)+'</b></div></div>'+
+    '<div class="stats"><div>Открыто<b>'+run.visited.size+'/9'+'</b></div><div>Враги убиты<b>'+run.kills+'</b></div><div>Парирования<b>'+run.parries+'</b></div><div>Время<b>'+formatTime(run.elapsed)+'</b></div></div>'+
     (record?'<p>Лучший побег за '+formatTime(record)+'</p>':'')+'<button class="primary" id="retry">Новый забег</button>',false);
   $('#retry').onclick=startRun;
 }
@@ -244,6 +268,8 @@ $('#soundBtn').onclick=toggleSound;$('#fullBtn').onclick=toggleFull;
 $('#controls').onclick=help;$('#equipment').onclick=()=>equipment('hero');
 $('#hero').onclick=()=>equipment('hero');$('#ally').onclick=()=>equipment('ally');
 $('#pauseBtn').onclick=pause;
+$('#levelBtn').onclick=reward;$('#mapBtn').onclick=atlas;
+$('#useBtn').onclick=()=>{taps.use=true;};
 window.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerdown',e=>{
   if(!$('#soundBtn').contains(e.target))unlock();
@@ -256,6 +282,11 @@ function press(id,what){
 canvas.addEventListener('pointerdown',e=>{
   if(mode)return;
   const isTouch=e.pointerType==='touch';
+  const target=targetAt(worldPoint(e.clientX,e.clientY));
+  if(e.button===0 && target){
+    e.preventDefault();run.goal=target;
+    pointer=null;return;
+  }
   if(isTouch)e.preventDefault();
   if(isTouch && !document.body.classList.contains('touch'))document.body.classList.add('touch');
   if(isTouch && e.clientX<innerWidth*.58 && !stick){
@@ -302,13 +333,22 @@ for(const [id,action] of [['strike','attack'],['guard','guard'],['dash','dodge']
   };
 }
 window.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==='AltLeft'||e.code==='AltRight'){e.preventDefault();keys.add(e.code);return;}
+  if(e.ctrlKey||e.metaKey)return;
   const k=e.code;
   if(k==='Tab'||k==='Space'||k==='F1'||k.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
-  if(k==='KeyM'){toggleSound();if(mode==='pause')pause();return;}
+  if(k==='KeyN'){toggleSound();if(mode==='pause')pause();return;}
   unlock();
   if(k==='KeyF'){toggleFull();return;}
+  if(k==='KeyM'){
+    if(mode==='map')back();else if(!mode||mode==='pause')atlas();
+    return;
+  }
+  if(k==='KeyU'){
+    if(mode==='reward')back();else if(!mode)reward();
+    return;
+  }
   if(k==='Escape'||k==='KeyP'){back();return;}
   if(k==='KeyI'||k==='Tab'){
     if(mode==='equipment')back();
@@ -322,6 +362,7 @@ window.addEventListener('keydown',e=>{
   if(mode)return;
   keys.add(k);
   if(k==='KeyQ')taps.drink=true;
+  if(k==='KeyE')taps.use=true;
   if(k==='Space')taps.dodge=true;
   if(k==='KeyJ')taps.attack=true;
   if(k==='KeyK')taps.guard=true;
@@ -350,7 +391,7 @@ function readControls(){
   }
   const input={x:stick?.dx||key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),
     y:stick?.dy||key('KeyS','ArrowDown')-key('KeyW','ArrowUp'),
-    attack,guard,aim,dodge:taps.dodge,drink:taps.drink};
+    attack,guard,aim,dodge:taps.dodge,drink:taps.drink,use:taps.use};
   taps={};
   return input;
 }
@@ -360,7 +401,7 @@ function frame(stamp){
   const dt=Math.min(.085,Math.max(0,(stamp-last)/1000));
   last=stamp;
   if(!mode){
-    time+=dt; FX.update(dt);
+    time+=dt; FX.update(dt);if(run.boltTime>0)run.boltTime-=dt;
     if(spoken>0 && (spoken-=dt)<=0)$('#speech').classList.remove('show');
     let left=dt;
     if(FX.freeze){
@@ -368,7 +409,7 @@ function frame(stamp){
     }
     while(left>.000001&&!mode){
       const step=Math.min(1/90,left),c=readControls();
-      if(!run.awake && (c.x||c.y||c.attack||c.guard||c.dodge||c.drink)){
+      if(!run.awake && run.fresh && (run.goal||c.x||c.y||c.attack||c.guard||c.dodge||c.drink)){
         say('<b>Мира</b>  ·  '+run.area.text,2.7);
       }
       run.update(step,c);

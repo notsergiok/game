@@ -1,0 +1,311 @@
+'use strict';
+
+// A single selection controls the inspector. The codex never sends item templates
+// to the run — only an actual item in the backpack can be equipped or dropped.
+function inventoryView(initialTab) {
+  const rarity=['Обычное','Необычное','Редкое','Легендарное'];
+  const catalog=Object.values(CATALOG);
+  const categories={
+    all:['Все',()=>true],
+    weapons:['Оружие',item=>item.slot==='main'&&!item.ally],
+    ally:['Луки',item=>item.ally],
+    shields:['Щиты',item=>item.slot==='off'],
+    armor:['Доспехи',item=>!['main','off','back'].includes(item.slot)],
+    back:['За спиной',item=>item.slot==='back']
+  };
+  const glyphs={
+    main:'M8 24 24 4l5-1-1 5L12 25m-6-7 9 9m-6-5-6 6 2 2 6-6',
+    off:'M16 3 4 8c0 12 5 17 12 21 7-4 12-9 12-21ZM16 7v18M8 11h16',
+    helm:'M6 18V13a10 10 0 0 1 20 0v5l-3 9-4 1V17l6-3M6 14l7 3v11l-4-1ZM16 4v9',
+    chest:'M11 4 4 7 3 15l6 1 1 12h12l1-12 6-1-1-8-7-3c-1 6-9 6-10 0ZM9 16l7 3 7-3M10 23h12',
+    legs:'M7 4h18v23l-7 1-2-15-2 15-7-1ZM7 9h18M8 20h6m4 0h6',
+    boots:'M7 4h14l-1 14 8 5v4H5l2-9ZM7 8h14M6 22l8-2M5 25h22',
+    arms:'M5 11 17 3l9 15-8 8-4-1ZM8 14l11-7m-6 15 10-8M5 11l1 6 7 9 5 1',
+    gloves:'M10 17 5 13l-2 2 8 11v3h12v-4l5-9V7h-4v9-12h-5v10V3h-5v12-9h-4ZM11 25h12',
+    back:'M11 4h10l3 4 5 18-8-1-5 3-5-3-8 1L8 8ZM8 8h16M13 11l-3 11m9-11 3 11'
+  };
+  const label={damage:'Урон',range:'Дальность',interval:'Интервал',armor:'Защита',speed:'Скорость',block:'Цена блока'};
+  const statValue=(key,n)=>{
+    if(n==null || !Number.isFinite(n))return '—';
+    if(key==='interval')return Number(n.toFixed(2)).toString().replace('.',',')+' с';
+    if(key==='speed')return (n>0?'+':'')+n+'%';
+    if(key==='armor')return n+'%';
+    return n;
+  };
+  let tab,actor,category='all',selection;
+  const facing={hero:0,ally:0};
+  const found=item=>run.found.has(item.id);
+  const codexStatus=item=>{
+    if(Object.values(run.hero.worn).some(i=>i?.id===item.id))return 'На Эрике';
+    if(Object.values(run.ally.worn).some(i=>i?.id===item.id))return 'На Мире';
+    if(run.bag.some(i=>i.id===item.id))return 'В рюкзаке';
+    if(run.drops?.some(drop=>drop.item.id===item.id))return 'На полу в этом зале';
+    return found(item)?'Найдено':'Не найдено';
+  };
+  const itemType=item=>item.slot==='main'?(item.twoHanded?'Двуручное оружие':'Одноручное оружие'):
+    item.slot==='off'?'Щит':item.slot==='back'&&item.back!=='cape'?'За спиной':SLOTS[item.slot];
+  const offAllowed=()=>!!actor.worn.main&&!actor.worn.main.twoHanded;
+  const itemArt=item=>'<canvas width="160" height="160" aria-hidden="true" data-icon="'+item.id+'"></canvas>';
+  const emptyArt=slot=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+glyphs[slot]+'"/></svg>';
+  const quality=item=>item?'rarity-'+(item.rarity||0):'vacant';
+  const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
+  const learned=()=>growth[tab].filter(([key])=>actor.perks.has(key));
+  function turn(step,display=actor){
+    facing[tab]=(facing[tab]+step)%16;
+    const model=createModel(display);
+    model.dir+=facing[tab]*Math.PI/8;
+    const ctx=$('#tryon').getContext('2d');
+    ctx.setTransform(2,0,0,2,220,220);
+    ctx.clearRect(-110,-110,220,220);
+    drawModel(ctx,model,.2,196);
+  }
+  function arrow(step){
+    const text=step<0?'Повернуть влево':'Повернуть вправо';
+    return '<button class="inv-turn" data-turn="'+step+'" aria-label="'+text+'" title="'+text+'">'+
+      '<svg viewBox="0 0 24 24"><path d="M4 11h16M12 4l8 7-8 7 2-7z" fill="currentColor"/>'+
+      '<path d="M7 6l5 5-5 5M3 11h12" fill="none" stroke="currentColor"/></svg></button>';
+  }
+  function paintIcon(node){
+    const ctx=node.getContext('2d');
+    ctx.translate(80,80);ctx.scale(2.3,2.3);
+    drawLootIcon(ctx,CATALOG[node.dataset.icon]);
+  }
+  function paint(root){
+    // Render the first page immediately. Further down the codex, prepare
+    // each item just before it scrolls into view.
+    const list=root.querySelector('.inv-list');
+    const observer=list && window.IntersectionObserver && new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){
+        observer.unobserve(entry.target);
+        paintIcon(entry.target);
+      }
+    },{root:list,rootMargin:'96px'});
+    root.querySelectorAll('canvas[data-icon]').forEach((node,i)=>{
+      if(observer && i>=14)observer.observe(node);
+      else paintIcon(node);
+    });
+    const figure=root.querySelector('#tryon');
+    if(figure){
+      turn(0);
+      let start;
+      figure.onpointerdown=e=>{
+        if(e.button!==0)return;
+        start=e.clientX;
+        figure.setPointerCapture(e.pointerId);
+      };
+      figure.onpointermove=e=>{
+        if(!figure.hasPointerCapture(e.pointerId))return;
+        const unit=Math.max(13,figure.clientWidth/13);
+        const steps=Math.trunc((e.clientX-start)/unit);
+        if(steps){turn(steps);start+=steps*unit;}
+      };
+    }
+  }
+  function wornSlot(slot){
+    const locked=slot==='off' && actor.worn.main?.twoHanded;
+    const item=actor.worn[locked?'main':slot];
+    const name=locked?'Занято':SLOTS[slot];
+    const title=SLOTS[slot]+' · '+(locked?'Занято · ':'')+(item?.name||'Свободно');
+    return '<button class="worn-slot '+quality(item)+(locked?' occupied':'')+'" data-slot="'+slot+'" title="'+title+
+      '" aria-label="'+title+'"><span class="socket">'+(item?itemArt(item):emptyArt(slot))+'</span><span>'+name+'</span></button>';
+  }
+  function board(){
+    const stats=calcStats(actor);
+    const metrics=Object.entries(label).map(([key,name])=>{
+      if(key==='block'&&tab==='ally')return '<div><dt>Здоровье</dt><dd>'+actor.hp+' / '+actor.max+'</dd></div>';
+      return '<div><dt>'+name+'</dt><dd>'+statValue(key,stats[key])+'</dd></div>';
+    }).join('');
+    return '<div class="inv-person"><div class="inv-outfit">'+
+      '<div class="inv-rack">'+['helm','chest','legs','boots'].map(wornSlot).join('')+'</div>'+
+      '<div class="inv-stage"><div class="inv-figure">'+symbol('sun')+
+      '<canvas id="tryon" width="440" height="440" aria-label="'+(tab==='hero'?'Эрик':'Мира')+'"></canvas>'+arrow(-2)+arrow(2)+'</div>'+
+      '<div class="inv-hands">'+wornSlot('main')+wornSlot('off')+'</div></div>'+
+      '<div class="inv-rack">'+['back','arms','gloves'].map(wornSlot).join('')+'</div></div>'+
+      '<dl class="inv-stats">'+metrics+'</dl></div>';
+  }
+  function talents(){
+    const skills=learned();
+    return '<h3>Таланты</h3>'+(skills.length?skills.map(([,name,desc,pic])=>
+      '<div class="inv-talent"><i class="pic p'+pic+'"></i><div><b>'+name+'</b><p>'+desc+'</p></div></div>').join(''):
+      '<p>Первый талант откроется после четвёртой победы.</p>');
+  }
+  function pack(){
+    if(tab==='ally')return '<section class="inv-training"><div class="inv-autonomy"><i class="pic p1"></i><div><h3>Мира · Лучница</h3>'+
+      '<p>Мира сама выбирает таланты и снаряжение. Ваша добыча остаётся в рюкзаке.</p></div></div>'+talents()+'</section>';
+    let cells=run.bag.map((item,i)=>'<button data-bag="'+i+'" class="socket '+quality(item)+'" title="'+item.name+
+      '" aria-label="'+item.name+'">'+itemArt(item)+'</button>').join('');
+    cells+='<i class="socket blank"></i>'.repeat(Math.max(21,7*Math.ceil(run.bag.length/7))-run.bag.length);
+    const hint=run.drops.some(drop=>!drop.auto)?'Нажмите на выложенный предмет, чтобы забрать его.':
+      'Подойдите к добыче, чтобы забрать её.';
+    return '<section><div class="inv-line"><h3>Рюкзак</h3><span>'+run.bag.length+'</span></div>'+
+      '<div class="inv-pack">'+cells+(run.bag.length?'':'<span class="inv-empty">'+hint+'</span>')+'</div></section>';
+  }
+  function codex(){
+    const filters=Object.entries(categories).map(([id,[name]])=>
+      '<button data-kind="'+id+'" aria-pressed="'+(id===category)+'">'+name+'</button>').join('');
+    const items=catalog.filter(categories[category][1]).map(item=>
+      '<button data-catalog="'+item.id+'" class="inv-entry '+quality(item)+'">'+
+      '<span class="socket">'+itemArt(item)+'</span><span><b>'+item.name+'</b><small class="'+(found(item)?'known':'')+'">'+codexStatus(item)+'</small></span></button>').join('');
+    return '<section class="inv-library"><div class="inv-filters">'+filters+'</div><div class="inv-list">'+
+      (items||'<p>Нет предметов в этой категории.</p>')+'</div></section>';
+  }
+  function current(){
+    if(selection.slot){
+      const slot=selection.slot==='off' && actor.worn.main?.twoHanded?'main':selection.slot;
+      return actor.worn[slot];
+    }
+    if(selection.bag!=null)return run.bag[selection.bag];
+    return CATALOG[selection.catalog];
+  }
+  function actions(item){
+    if(tab!=='hero'||!item)return '';
+    let buttons='';
+    if(selection.slot){
+      const slot=selection.slot==='off'&&item.twoHanded?'main':selection.slot;
+      buttons='<button class="primary" data-remove="'+slot+'">Снять</button>';
+    }else{
+      if(item.slot==='main'&&!item.twoHanded){
+        buttons='<button class="primary" data-equip="main">В правую руку</button>';
+        if(offAllowed())buttons+='<button data-equip="off">В левую руку</button>';
+      }else{
+        buttons='<button class="primary" data-equip="'+item.slot+'">'+(item.slot==='main'?'Взять в обе руки':item.slot==='off'?'В левую руку':'Надеть')+'</button>';
+      }
+      buttons+='<button data-drop title="Оставить предмет на полу">Выложить</button>';
+    }
+    return '<div class="inv-actions">'+buttons+'</div>';
+  }
+  function inspector(item){
+    if(!item){
+      if(!selection.slot)return '';
+      return '<div class="inv-item"><span class="socket vacant">'+emptyArt(selection.slot)+'</span><div><h3>'+
+        SLOTS[selection.slot]+'</h3><p>Свободно</p></div></div>'+
+        (tab==='hero'?'<p>Выберите подходящий предмет в рюкзаке.</p>':'');
+    }
+    const stats=Object.keys(label).filter(key=>Number.isFinite(item[key])).map(key=>
+      '<span>'+label[key]+' <b>'+statValue(key,item[key])+'</b></span>').join('');
+    const status=tab==='book'?codexStatus(item):!selection.slot?'В рюкзаке':
+      selection.slot==='main'||selection.slot==='off'?'В руках':'Надето';
+    return '<div class="inv-item '+quality(item)+'"><span class="socket">'+itemArt(item)+'</span><div>'+
+      '<small>'+rarity[item.rarity||0]+' · '+status+'</small><h3>'+item.name+'</h3>'+
+      '<span>'+itemType(item)+(item.ally?' · Для Миры':'')+'</span></div></div>'+
+      (stats?'<div class="inv-attributes">'+stats+'</div>':'')+
+      '<p>'+(item.desc||'')+'</p>'+
+      (tab==='book'&&item.origin?'<div class="inv-origin">'+symbol('sun')+item.origin+
+        (metReferences[item.id]?' · <a target="_blank" rel="noopener noreferrer" title="Открыть музейный аналог в интернете" href="https://www.metmuseum.org/art/collection/search/'+metReferences[item.id]+'">Сравнить в The Met ↗</a>':'')+'</div>':'')+actions(item);
+  }
+  function compare(worn){
+    if(tab!=='hero')return;
+    const preview=worn?{...actor,worn,gear:gearFromSlots(worn)}:actor;
+    const next=calcStats(preview);
+    turn(0,preview);
+    root.querySelector('.inv-outfit').classList.toggle('trying',!!worn);
+    root.querySelectorAll('.inv-stats dd').forEach((el,i)=>{
+      const key=Object.keys(label)[i];
+      const change=(next[key]-actor.stats[key])*(key==='interval'||key==='block'?-1:1);
+      const arrow=change>0?'↑ ':change<0?'↓ ':'';
+      el.textContent=arrow+statValue(key,next[key]);
+      el.className=change>0?'higher':change<0?'lower':'';
+    });
+  }
+  function inspect(next,reveal=false){
+    selection=next;
+    const item=current();
+    for(const node of root.querySelectorAll('[data-slot],[data-bag],[data-catalog]')){
+      const {slot,bag,catalog}=node.dataset;
+      const active=slot?slot===next.slot:bag!=null?bag===String(next.bag):catalog===next.catalog;
+      node.setAttribute('aria-pressed',String(active));
+      const compatible=tab==='hero'&&slot&&next.bag!=null&&item&&
+        (item.slot===slot||slot==='off'&&item.slot==='main'&&!item.twoHanded&&offAllowed());
+      node.classList.toggle('fits',!!compatible);
+    }
+    const detail=$('#inv-detail');
+    detail.innerHTML=inspector(item);
+    for(const btn of detail.querySelectorAll('[data-equip]')){
+      btn.title='Наведите для примерки. Нажмите, чтобы сменить снаряжение.';
+      btn.onpointerenter=e=>{if(e.pointerType==='mouse')compare(run.preview(item,btn.dataset.equip));};
+      btn.onpointerleave=e=>{if(e.pointerType==='mouse')compare(null);};
+    }
+    paint(detail);
+    if(reveal)detail.scrollIntoView({block:'nearest'});
+  }
+  function resetSelection(){
+    if(tab==='book')return {catalog:catalog.find(categories[category][1])?.id};
+    if(tab==='hero'&&run.bag.length)return {bag:0};
+    return {slot:Object.keys(SLOTS).find(k=>actor.worn[k])||'main'};
+  }
+  function build(next,refresh=false){
+    const scroll=refresh?panel.scrollTop:0;
+    $('#erik .pic').classList.toggle('prisoner',!run.hero.worn.helm);
+    const bagScroll=refresh?$('.inv-pack')?.scrollTop:0;
+    for(const node of root.querySelectorAll('[data-person]'))node.setAttribute('aria-pressed',String(node.dataset.person===tab));
+    root.classList.toggle('inv-book',tab==='book');
+    const details='<section id="inv-detail" aria-live="polite"></section>';
+    $('#inv-main').innerHTML=tab==='book'?codex()+details:board()+'<div class="inv-right">'+pack()+details+'</div>';
+    const footer=$('#inv-notes');
+    if(tab==='book')footer.textContent='Найдено в забеге · '+catalog.filter(found).length+' / '+catalog.length;
+    else if(tab==='ally')footer.textContent='Лучница · Уровень '+actor.level;
+    else {
+      const perks=learned();
+      const claim=run.pending.length?'<button id="inv-claim" class="primary">'+symbol('sun')+'Изучить талант</button>':'';
+      footer.innerHTML=claim+(perks.length?'<b>Таланты</b>'+perks.map(([id,name,,pic])=>
+        '<button data-talent="'+id+'" title="'+name+'" aria-label="'+name+'"><i class="pic p'+pic+'"></i>'+
+         (perks.length>3?'':name)+'</button>').join(''):
+        claim?'':'<span>Побед до первого таланта · '+Math.max(0,LEVEL_AT[0]-run.kills)+'</span>');
+    }
+    paint($('#inv-main'));
+    inspect(next||resetSelection());
+    if(bagScroll&&$('.inv-pack'))$('.inv-pack').scrollTop=bagScroll;
+    panel.scrollTop=scroll;
+  }
+  function change(person){
+    tab=person;
+    if(tab!=='book')equipTab=tab;
+    actor=run[tab];
+    build();
+  }
+  function mutate(action){
+    const item=current();
+    if(!item||tab!=='hero')return;
+    if(action.remove)run.unequip(action.remove);
+    else if(action.equip)run.equip(item,action.equip);
+    else run.drop(item);
+    const same=other=>other===item||item.uid!=null&&other?.uid===item.uid;
+    const slot=Object.keys(SLOTS).find(k=>same(actor.worn[k]));
+    const index=run.bag.findIndex(same);
+    let next=null;
+    if(slot)next={slot};
+    else if(index>=0)next={bag:index};
+    else if(run.bag.length)next={bag:Math.min(selection.bag,run.bag.length-1)};
+    build(next,true);
+    if(index>=0)root.querySelector('[data-bag="'+index+'"]').scrollIntoView({block:'nearest'});
+  }
+  show('equipment','Снаряжение',
+    '<div id="inventory"><nav aria-label="Снаряжение">'+
+    '<button id="erik" data-person="hero"><i class="pic p0"></i>Эрик<small>Ур. '+run.hero.level+'</small></button>'+
+    '<button id="mira" data-person="ally"><i class="pic p1"></i>Мира<small>Ур. '+run.ally.level+'</small></button>'+
+    '<button data-person="book"><i class="pic p7"></i>Кодекс</button></nav>'+
+    '<div id="inv-main"></div><footer><div id="inv-notes"></div><button id="done">Готово</button></footer></div>');
+  panel.classList.add('arsenal');
+  const root=$('#inventory');
+  root.onclick=event=>{
+    const button=event.target.closest('button');
+    if(!button)return;
+    const data=button.dataset;
+    if(button.id==='done')back();
+    else if(button.id==='inv-claim')reward();
+    else if(data.person)change(data.person);
+    else if(data.turn)turn(Number(data.turn));
+    else if(data.kind){category=data.kind;build();}
+    else if(data.slot)inspect({slot:data.slot},true);
+    else if(data.bag!=null)inspect({bag:Number(data.bag)},true);
+    else if(data.catalog)inspect({catalog:data.catalog},true);
+    else if(data.talent){
+      for(const selected of $('#inv-main').querySelectorAll('[aria-pressed=true]'))selected.setAttribute('aria-pressed','false');
+      for(const slot of $('#inv-main').querySelectorAll('.fits'))slot.classList.remove('fits');
+      const [,name,desc,pic]=learned().find(([key])=>key===data.talent);
+      $('#inv-detail').innerHTML='<div class="inv-item"><i class="pic p'+pic+'"></i><div><small>Талант Эрика</small><h3>'+name+'</h3></div></div><p>'+desc+'</p>';
+      $('#inv-detail').scrollIntoView({block:'nearest'});
+    }else if(data.equip||data.remove||data.drop!=null)mutate(data);
+  };
+  change(initialTab);
+}
