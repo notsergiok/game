@@ -242,7 +242,7 @@ function reward(){
     const choice=panel.querySelector('.choice[aria-pressed=true]');
     if(!run.learn(choice.dataset.key))return;
     showMedals();
-    sound('level');closePanel();
+    closePanel();
     if(run.pending.length)reward();
   };
 }

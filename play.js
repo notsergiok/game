@@ -1,9 +1,9 @@
 'use strict';
 const $=q=>document.querySelector(q);
-const hud=$('#hud'), shade=$('#shade'), panel=$('#panel'), music=$('#scoreMusic');
+const hud=$('#hud'), shade=$('#shade'), panel=$('#panel');
 
 let run,mode='',time=0,spoken=0,equipTab='hero',menuFrom='';
-let mix,playSound,muted=false;
+let mix,playSound,score,muted=false;
 const keys=new Set(),holds=new Map();
 let stick=null,pointer=null,taps={};
 const usingTouch=matchMedia('(pointer:coarse)').matches;
@@ -21,7 +21,11 @@ function unlock(){
     }
   }
   if(mix?.state==='suspended')mix.resume().catch(()=>{});
-  if(music.paused){music.volume=mode?.14:.33;music.play().catch(()=>{});}
+  if(!score){
+    const files=Object.fromEntries(Array.from(document.querySelectorAll('audio[data-music]'),el=>[el.dataset.music,el]));
+    score=makeScore(mix,files,!!mode,err=>Reports.record('audioError',{message:String(err.message)}));
+  }
+  score.mute(false);
 }
 function sound(name,actor,vol=1){
   if(playSound&&!muted){
@@ -29,12 +33,15 @@ function sound(name,actor,vol=1){
     catch(err){playSound=null;Reports.record('audioError',{message:String(err.message)});}
   }
 }
+function silence(){
+  score?.mute(true);mix?.suspend().catch(()=>{});
+}
 function toggleSound(){
   muted=!muted;
   $('#soundBtn use').setAttribute('href',muted?'#mute':'#sound');
   $('#soundBtn').setAttribute('aria-label',muted?'Включить звук':'Выключить звук');
   $('#soundBtn').setAttribute('aria-pressed',String(muted));
-  if(muted){music.pause();mix?.suspend().catch(()=>{});}
+  if(muted){silence();}
   else {unlock();sound('click');}
 }
 function toggleFull(){
@@ -50,7 +57,7 @@ function event(name,a,n,dir){
   const hero=a===run.hero;
   switch(name){
     case 'temple':
-      FX.reset();FX.marks=run.marks;$('#feed').replaceChildren();roomUI();showMedals();
+      score?.reset();FX.reset();FX.marks=run.marks;$('#feed').replaceChildren();roomUI();showMedals();
       Reports.save('chapter');
       show('chapter','Тёмный храм','<div class="sub">Глава II · За стенами тюрьмы</div>'+
         '<p>По свежему снегу к храму ведёт одна цепочка следов. Друг ступает рядом, но под её ногами снег не проминается.</p>'+
@@ -83,7 +90,7 @@ function event(name,a,n,dir){
       FX.burst(a,'#ffd56a',48,282,10);sound('level');say(run.temple?'Ризница открыта. Заберите реликвии.':'Замок щёлкнул. Сокровища Риордана ваши.',2.6);break;
     case 'gift':{
       const god=DEITIES[run.map];
-      FX.wave(a,god.color,265);FX.burst(a,god.color,86,320,18);sound('bell');
+      FX.wave(a,god.color,265);FX.burst(a,god.color,86,320,18);score?.accent('gift');
       showMedals();
       say('<b>'+god.name+'</b> · Дар «'+GIFTS[n].name+'» принят',2.7);break;
     }
@@ -95,7 +102,7 @@ function event(name,a,n,dir){
     case 'drop': FX.burst(a,ratingColors[n.rarity],8,120,4);break;
     case 'collect':feed('+ '+shortName(n),ratingColors[n.rarity]);sound('click',a);break;
     case 'allyItem':feed('Друг · '+shortName(n),'#86d4d1');break;
-    case 'talent':feed('Друг изучила «'+n[1]+'»','#86d4d1');sound('level');break;
+    case 'talent':feed('Друг изучила «'+n[1]+'»','#86d4d1');score?.accent('level');break;
     case 'clear':if(!run.hasKey)say('Путь свободен. Осмотрите добычу.',2);break;
     case 'key':say(run.temple?'Печать у вас. Откройте двери за алтарём.':'Ключ у вас. Откройте ворота во дворе казней.',3);sound('bell');break;
     case 'travel':roomUI();if(n)say('<b>Друг</b> · '+run.area.text,2.7);break;
@@ -218,19 +225,19 @@ function hudUpdate(){
   }
 }
 function startRun(chapter=1,withIrr=false){
-  equipTab='hero';$('#feed').replaceChildren();
+  score?.reset();equipTab='hero';$('#feed').replaceChildren();
   run=chapter===2?Run.templeStart(event,undefined,withIrr):new Run(event);Reports.begin();FX.reset();FX.marks=run.marks;showMedals();roomUI();closePanel();
 }
 function resetInput(){
   keys.clear();holds.clear();taps={};pointer=null;stick=null;$('#stick').hidden=true;
 }
 function closePanel(){
-  mode='';resetInput();shade.hidden=true;panel.innerHTML='';music.volume=.33;
+  mode='';resetInput();shade.hidden=true;panel.innerHTML='';score?.menu(false);
 }
 const crest='<div class="ornament"><svg><use href="#wing"/></svg><svg class="sun"><use href="#sun"/></svg><svg><use href="#wing"/></svg></div>';
 const closeBtn='<button class="tool close" aria-label="Закрыть"><svg><use href="#cross"/></svg></button>';
 function show(type,title,content,closable=true){
-  resetInput();mode=type;music.volume=.14;shade.hidden=false;
+  resetInput();mode=type;score?.menu(true);shade.hidden=false;
   panel.className=type;
   panel.innerHTML=(closable?closeBtn:'')+crest+'<h2>'+title+'</h2>'+content;
   panel.scrollTop=0;
@@ -359,6 +366,7 @@ function formatTime(seconds){
   return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
 }
 function finish(result){
+  score?.reset();
   let record=0;
   try{
     record=Number(localStorage.getItem('blackSunCampaign6'))||0;
@@ -497,8 +505,8 @@ function loseFocus(){
 }
 window.addEventListener('blur',loseFocus);
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){loseFocus();music.pause();}
-  else if(mix && !muted)unlock();
+  if(document.hidden){loseFocus();silence();}
+  else if(score&&!muted)unlock();
 });
 function readControls(){
   const key=(a,b)=>Number(keys.has(a)||keys.has(b));
@@ -533,6 +541,7 @@ function frame(stamp){
 function tickFrame(stamp){
   const dt=Math.min(.085,Math.max(0,(stamp-last)/1000));
   last=stamp;
+  score?.update(run);
   if(!mode){
     Reports.stage('simulation');
     time+=dt; FX.update(dt);if(run.boltTime>0)run.boltTime-=dt;

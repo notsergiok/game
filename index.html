@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#110e0d">
-<title>Чёрное солнце · Тёмный храм · 0.7</title>
+<title>Чёрное солнце · Тёмный храм · 0.8</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ddae58' d='M32 0L38 20L56 8L44 26L64 32L44 38L56 56L38 44L32 64L26 44L8 56L20 38L0 32L20 26L8 8L26 20Z'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%231a100d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="journey.css">
@@ -81,7 +81,12 @@
  <div id="stick" hidden><div></div></div>
 </div>
 <div id="shade" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
-<audio id="scoreMusic" src="assets/escape.mp3" preload="auto" loop></audio>
+<audio id="scoreMusic" data-music="explore" src="assets/escape.mp3" preload="none" loop></audio>
+<audio data-music="combat" src="assets/pursuit.mp3" preload="none" loop></audio>
+<audio data-music="gift" src="assets/offering.mp3" preload="none"></audio>
+<audio data-music="level" src="assets/ascend.mp3" preload="none"></audio>
+<audio data-music="warden" src="assets/warden.mp3" preload="none"></audio>
+<audio data-music="bishop" src="assets/bishop.mp3" preload="none"></audio>
 <script src="actors.js"></script>
 <script src="sfx.js"></script>
 <script src="blessings.js"></script>
@@ -90,6 +95,8 @@
 <script src="terrain.js"></script>
 <script src="world.js"></script>
 <script src="run.js"></script>
+<script src="threats.js"></script>
+<script src="score.js"></script>
 <script src="props.js"></script>
 <script src="landscape.js"></script>
 <script src="render.js"></script>
