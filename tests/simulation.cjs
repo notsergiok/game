@@ -388,7 +388,7 @@ test('Distinct copies can be paired, stowed or swapped without losing or duplica
 
 test('Every slot has wearable items and all weapons have a usable attack',()=>{
   assert.equal(Object.keys(SLOTS).length,9);
-  assert.equal(Object.keys(CATALOG).length,77);
+  assert.equal(Object.keys(CATALOG).length,79);
   assert.equal(weaponData.length,32);
   for(const item of Object.values(CATALOG)){
     const game=new Run(()=>{},77), h=game.hero;
@@ -506,7 +506,7 @@ test('Angel heals, demon attacks and angel wings reduce dash cost',()=>{
   assert.equal(h.energy,89);
 });
 
-test('Only a deliberate exit with the key wins. The warden grants the key once, and detours stay possible',()=>{
+test('The warden opens chapter two. Victory requires the bishop’s seal and a deliberate second exit',()=>{
   const events=[];
   const game=new Run(k=>events.push(k),77);
   const exit=game.rooms.court.doors.outside;
@@ -527,8 +527,17 @@ test('Only a deliberate exit with the key wins. The warden grants the key once, 
   assert.equal(game.ended,false);
   assert.equal(game.nearest(),exit);
   game.update(dt,{...idle,use:true});
-  assert.ok(game.ended);
+  assert.ok(game.temple&&!game.ended&&!game.hasKey);
+  assert.equal(events.filter(x=>x==='temple').length,1);
   assert.ok(!game.interact(exit));
+  const door=game.rooms.court.doors.outside;
+  approach(game,door,175);
+  assert.equal(game.interact(door),false);
+  game.hit(game.foes.find(e=>e.order==='bishop'),game.hero,9999);
+  assert.ok(game.hasKey&&!game.ended);
+  assert.ok(game.interact(door));
+  assert.ok(game.ended);
+  assert.ok(!game.interact(door));
   assert.equal(events.filter(x=>x==='win').length,1);
   assert.equal(new Run(()=>{},77).hasKey,false);
 });

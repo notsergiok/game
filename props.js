@@ -446,13 +446,139 @@ window.drawProp=(()=>{
     c.restore();
   }
 
-  return function drawProp(ctx,p,t=0){
+  const onyx=['#101020','#201d30','#37364a','#656379','#a6a5ac','#e3d6bb'];
+  const ivory=['#171326','#3d3745','#74697a','#998f99','#cbc6bd','#f2dbc3'];
+  function candle(c,x,y,h){
+    const top=y-h;
+    oval(c,x,y+1,6.2,2.6,'#291822','#e9c580');
+    c.fillStyle=linear(c,x-3,y,x+3,y,'#9d6038','#fff4bf','#f5b878','#995637');
+    c.fillRect(x-3,top,6,h);
+    oval(c,x,top,3.2,1.55,'#ffe4a4');c.fillStyle='#7c451e';c.fillRect(x-.56,top-4,1.1,4);
+    haze(c,x,top-7,20,22,'#ffce69ec','#ff862969','#ff4e0c00');
+    c.fillStyle='#ffcc63';
+    c.beginPath();c.moveTo(x,top-2);c.bezierCurveTo(x-6,top-3,x-1,top-11,x+1,top-15);
+    c.bezierCurveTo(x-1,top-8,x+7,top-5,x,top-2);c.fill();
+    oval(c,x,top-5,1.55,3.6,'#fff9d4');
+  }
+  function candelabrum(c,t){
+    tile(c,'candelabrum',-67,-166,134,203,s=>{
+      shadow(s,36,16);
+      for(const [z,w,h,p] of [[0,21,6,bronze],[6,19,3,gold],[9,14,8,iron],[17,11,3,gold]])block(s,0,z,w,h,w,p);
+      rod(s,0,20,68,4.3,gold);
+      for(const y of [22,31,62,79,88])oval(s,0,-y,7,3.8,linear(s,-6,0,7,0,gold[1],gold[4],gold[2]),gold[0]);
+      for(const side of [-1,1]){
+        for(const n of [1,2]){
+          const x=side*(n===1?18:34),y=n===1?-78:-68;
+          s.beginPath();s.moveTo(0,n===1?-58:-43);
+          s.bezierCurveTo(x*.65,-33,x*1.22,-47,x,y);
+          for(const [w,col] of [[5.8,gold[0]],[4,gold[3]],[1.4,gold[5]]]){
+            s.lineWidth=w;s.strokeStyle=col;s.stroke();
+          }
+          point(s,x*.58,-41,3,10,gold);
+          oval(s,x,y,8,3.5,gold[2],gold[4]);candle(s,x,y-1,20);
+        }
+      }
+      candle(s,0,-89,27);
+    });
+    c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=.46+.13*sin(14*t);
+    haze(c,0,-99,68,48,'#ffbc5abb','#eb672c00');c.restore();
+  }
+  function shrinePillar(c,v){
+    const p=v&1?ivory:onyx,light=v&1?'#81eaff':'#e896ff';
+    tile(c,'choir'+(v&1),-92,-255,184,314,s=>{
+      shadow(s,68,39);
+      for(const [z,w,h,m] of [[0,53,7,onyx],[7,51,5,p],[12,47,3,bronze],[15,44,16,p],[31,45,3,gold],[34,40,5,onyx]]){
+        block(s,0,z,w,h,w,m);
+      }
+      const flutes=[];
+      for(let i=0;i<12;i++){
+        const a=i*tau/12;
+        flutes.push([cos(a)*25,sin(a)*15.5]);
+      }
+      for(let i=0;i<6;i++){
+        const [x,y]=flutes[i],[u,w]=flutes[i+1];
+        const lit=i>2?4:3;
+        poly(s,[[x,y-39],[u,w-39],[u,w-160],[x,y-160]],
+          linear(s,x,0,u,0,p[2],p[lit],p[2],p[1]),p[1],.64);
+        poly(s,[[x,y-44],[x,y-155]],null,p[4],1.2);
+        const a=(x+u)/2,b=(y+w)/2;
+        poly(s,[[a,b-54],[a,b-142]],null,p[1],1.8);
+      }
+      for(const [y,w,col] of [[-42,29,p[2]],[-47,28,bronze[3]],[-151,28,bronze[3]],[-156,31,p[2]]]){
+        s.beginPath();s.ellipse(0,y,w,w*iso,0,0,Math.PI);
+        s.strokeStyle=col;s.lineWidth=5;s.stroke();s.lineWidth=1;s.strokeStyle=gold[4];s.stroke();
+      }
+      for(const x of [-22,0,22]){
+        const y=x?-128:-119;
+        point(s,x,y,6,18,bronze);
+        poly(s,[[x,y-4],[x,y+27],[x+1,y+38],[x+2,y+4]],gold[3],gold[1],.84);
+        rivet(s,x,y+2,3.2,gold);
+      }
+      block(s,0,157,43,10,43,p);block(s,0,167,50,5,50,bronze);block(s,0,172,52,6,52,p);
+      for(const x of [-37,37]){
+        point(s,x,-172,8,31,p);point(s,x,-180,4.6,24,gold);
+      }
+      for(let j=0;j<10;j++){
+        const a=j*tau/10;oval(s,18*cos(a),-182+11*sin(a),3.7,2.5,gold[3]);
+      }
+      point(s,0,-177,18,55,onyx);
+      poly(s,[[-12,-185],[0,-226],[12,-185],[0,-166]],'#231f46',gold[4],2);
+      poly(s,[[-9,-185],[0,-219],[1,-188],[0,-171]],light);
+      poly(s,[[8,-185],[0,-217],[2,-188],[0,-171]],'#634280');
+      s.save();s.globalCompositeOperation='lighter';
+      haze(s,0,-190,33,43,light+'69',light+'00');s.restore();
+      grain(s,-59,-194,118,215,.18);
+    });
+  }
+  function votive(c){
+    tile(c,'votive',-82,-136,164,194,s=>{
+      shadow(s,65,31);
+      block(s,0,0,76,8,45,onyx);block(s,0,8,69,38,38,ivory);
+      block(s,0,46,72,4,42,bronze);block(s,0,50,77,7,47,onyx);
+      const cloth=[railPoint(-15,58,-21),railPoint(15,58,-21),railPoint(15,58,24),
+        railPoint(15,22,24),railPoint(0,10,24),railPoint(-15,22,24),railPoint(-15,58,24)];
+      poly(s,cloth,linear(s,-38,0,-8,0,'#69102c','#b7384d','#450f25'),'#dcb86b',1.45);
+      s.save();s.translate(-24,-22);s.transform(1,iso,0,1,0,0);
+      point(s,0,2,4,11,gold);s.restore();
+      for(const side of [-1,1]){
+        const x=side*29,y=x*iso-58;
+        candle(s,x+10,y-6,26);candle(s,x,y,18);candle(s,x-10,y+6,13);
+      }
+      s.transform(1,iso,-1,iso,0,-61);
+      s.fillStyle='#593021';s.fillRect(-20,-14,40,28);
+      for(const side of [-1,1]){
+        s.save();s.scale(side,1);
+        s.fillStyle=linear(s,0,0,19,0,'#714029','#ffedb6','#d7b689');
+        s.fillRect(0,-13,18,25);s.fillStyle='#793e2e';
+        for(let y=-9;y<=8;y+=3)s.fillRect(4,y,y===-9?7:11,.83);
+        s.restore();
+      }
+    });
+  }
+  function offerings(c,v){
+    tile(c,'votiveGroup'+v,-52,-69,104,99,s=>{
+      shadow(s,33,11);
+      for(let i=0;i<5;i++){
+        const x=i*12-24;
+        candle(s,x,x*iso,11+(i*19+v*7)%21);
+      }
+    });
+  }
+  return function drawProp(ctx,p,t=0,temple=typeof scenery!=='undefined'&&scenery?.temple){
     const v=p.variant&3;
     ctx.save();
     ctx.translate(p.x,p.y);
-    if(p.kind==='gate'||p.kind==='bars')gate(ctx,p,p.kind==='bars',v);
+    if(temple&&p.kind==='torch')candelabrum(ctx,t+p.x*.07);
+    else if(temple&&p.kind==='column')shrinePillar(ctx,v);
+    else if(temple&&p.kind==='bed')votive(ctx);
+    else if(temple&&p.kind==='bars')offerings(ctx,v);
+    else if(temple&&p.kind==='relic'){
+      for(const side of [-1,1]){
+        ctx.save();ctx.translate(side*75,10);ctx.scale(side,1);offerings(ctx,side+1);ctx.restore();
+      }
+    }else if(p.kind==='gate'||p.kind==='bars')gate(ctx,p,p.kind==='bars',v);
     else if(p.kind==='trap')trap(ctx,p.phase||0);
-    else if(typeof maps!=='undefined'&&maps.props?.naturalWidth){
+    else if(typeof maps!=='undefined'&&maps.props?.complete&&maps.props.naturalWidth){
       const key=p.kind==='column'?(v&1?'gargoyle':'tower'):
         p.kind==='bed'?(v&1?'ragged':'clean'):p.kind;
       if(atlas[key])still(ctx,key,v);

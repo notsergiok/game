@@ -202,5 +202,3 @@ small{font:.93rem PT,sans-serif;color:#d0bfa5}
 #panel.equipment h2{margin-block:.3rem .6rem}
 #panel.equipment>.primary{margin-top:1rem}
 #panel.equipment .gear-row+.gear-row{margin-top:.6rem}
-
-.pic.p1{background-image:url('assets/friend.webp');background-position:center;background-size:cover}

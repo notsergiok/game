@@ -10,19 +10,24 @@ const usingTouch=matchMedia('(pointer:coarse)').matches;
 if(usingTouch)document.body.classList.add('touch');
 function unlock(){
   if(muted)return;
-  if(!mix){
+  if(!mix&&!unlock.disabled){
     const Context=window.AudioContext||window.webkitAudioContext;
-    if(Context){
+    if(Context)try{
       mix=new Context();
       const output=mix.createGain();output.gain.value=.59;output.connect(mix.destination);
       playSound=makeSfx(mix,output);
+    }catch(err){
+      unlock.disabled=true;Reports.record('audioError',{message:String(err.message)});
     }
   }
   if(mix?.state==='suspended')mix.resume().catch(()=>{});
   if(music.paused){music.volume=mode?.14:.33;music.play().catch(()=>{});}
 }
 function sound(name,actor,vol=1){
-  if(playSound&&!muted) playSound(name,actor?clamp((actor.x-run.hero.x)/900,-.82,.82):0,vol);
+  if(playSound&&!muted){
+    try{playSound(name,Number.isFinite(actor?.x)?clamp((actor.x-run.hero.x)/900,-.82,.82):0,vol);}
+    catch(err){playSound=null;Reports.record('audioError',{message:String(err.message)});}
+  }
 }
 function toggleSound(){
   muted=!muted;
@@ -41,8 +46,23 @@ function say(message,seconds=1.55){
   $('#speech').innerHTML=message;$('#speech').classList.add('show');spoken=seconds;
 }
 function event(name,a,n,dir){
+  Reports.event(name,a,n);
   const hero=a===run.hero;
   switch(name){
+    case 'temple':
+      FX.reset();FX.marks=run.marks;$('#feed').replaceChildren();roomUI();showMedals();
+      Reports.save('chapter');
+      show('chapter','Тёмный храм','<div class="sub">Глава II · За стенами тюрьмы</div>'+
+        '<p>По свежему снегу к храму ведёт одна цепочка следов. Друг ступает рядом, но под её ногами снег не проминается.</p>'+
+        '<p>«Слышишь? Это Мафусаил звонит по нас. Пойдём, пока он не взял последнюю ноту».</p>'+
+        '<div class="menu"><button class="primary" id="enter-temple">Войти в притвор</button></div>',false);
+      $('#enter-temple').onclick=closePanel;sound('bell');break;
+    case 'hoof':FX.burst(a,'#ff912e',7,94,5);break;
+    case 'flash':FX.flash=.37;FX.wave(a,'#ffedac',n);FX.burst(a,'#fff5cd',48,335,15);sound('bell',a,.62);break;
+    case 'chant':FX.thread={from:a,to:n,life:.45};sound('bell',a,.38);break;
+    case 'sermon':say('Мафусаил · Суд над отступниками',1.25);sound('bell',a);break;
+    case 'seal':FX.burst(a,'#cd95ff',36,285,5);FX.wave(a,'#dca4ff',119);sound('heavy',a);break;
+    case 'recycleAll':feed('Утилизировано · '+n.count+'   Похвала +'+n.gain);sound('click');break;
     case 'scene':openScene();break;
     case 'shrine':
       menuFrom='';
@@ -60,7 +80,7 @@ function event(name,a,n,dir){
       FX.burst(a,'#75f3e3',62,240,15);FX.wave(a,'#a7fafa',258);sound('potion');
       say('Источник исцелил вас. Максимум здоровья Узника вырос на 20.',3);break;
     case 'vault':
-      FX.burst(a,'#ffd56a',48,282,10);sound('level');say('Замок щёлкнул. Сокровища Варга ваши.',2.6);break;
+      FX.burst(a,'#ffd56a',48,282,10);sound('level');say(run.temple?'Ризница открыта. Заберите реликвии.':'Замок щёлкнул. Сокровища Риордана ваши.',2.6);break;
     case 'gift':{
       const god=DEITIES[run.map];
       FX.wave(a,god.color,265);FX.burst(a,god.color,86,320,18);sound('bell');
@@ -77,7 +97,7 @@ function event(name,a,n,dir){
     case 'allyItem':feed('Друг · '+shortName(n),'#86d4d1');break;
     case 'talent':feed('Друг изучила «'+n[1]+'»','#86d4d1');sound('level');break;
     case 'clear':if(!run.hasKey)say('Путь свободен. Осмотрите добычу.',2);break;
-    case 'key':say('Ключ у вас. Теперь можно выйти на свободу.',3);sound('bell');break;
+    case 'key':say(run.temple?'Печать у вас. Откройте двери за алтарём.':'Ключ у вас. Откройте ворота во дворе казней.',3);sound('bell');break;
     case 'travel':roomUI();if(n)say('<b>Друг</b> · '+run.area.text,2.7);break;
     case 'gate':sound('gate',a);break;
     case 'recycle':feed('Похвала +'+run.recycleValue(n),'#f1cb87');sound('click',a);break;
@@ -121,7 +141,7 @@ function event(name,a,n,dir){
       sound(name,a);break;
     case 'heal':FX.text(a,'+'+n,'#83ec9d');FX.burst(a,'#89df93',16,150);break;
     case 'down':say('Друг ранена. Она вернётся в бой через 9 секунд.');break;
-    case 'rage':say('Ярость надзирателя');sound('bell');break;
+    case 'rage':say(run.temple?'Мафусаил · Последняя проповедь':'Ярость Риордана');sound('bell');break;
     case 'hint':say(n,1.08);break;
 
     case 'potion':case 'dash':sound(name,a);break;
@@ -141,8 +161,11 @@ function feed(message,color='#ffe0a6'){
 }
 function roomUI(){
   spoken=0;$('#speech').classList.remove('show');run.hover=null;run.boltTime=0;
+  document.body.classList.toggle('temple',run.temple);
+  setText($('#chapter'),run.temple?'II · ТЁМНЫЙ ХРАМ':'I · ЧЁРНОЕ СОЛНЦЕ');
+  setText($('#boss>span'),run.temple?'Епископ Мафусаил':'Тюремщик Риордан');
   document.body.dataset.room=run.area.kind;
-  setText($('h1'),run.inHall?'Тюремный ход':run.area.title);
+  setText($('h1'),run.inHall?(run.temple?'Крытая галерея':'Тюремный ход'):run.area.title);
   setText($('#mapBtn b'),run.visited.size+' / '+run.roomCount);
   hudUpdate();
 }
@@ -160,11 +183,11 @@ function hudUpdate(){
   const task=run.points.find(p=>!p.hidden&&p.room===run.map&&!run.inHall);
   const local=task&&!run.resolved(run.map);
   $('#objective').disabled=!local;
-  setText($('#quest strong span'),local?(DEITIES[run.map]?.title||SCENES[run.map]?.title||'Тайная комната'):'Побег из темницы');
-  const ahead=run.inHall&&run.rooms[run.link.a===run.map?run.link.b:run.link.a];
-  setText($('#objective'),ahead?'Проход · '+ahead.short:local?pointLabel(task,run):run.hasKey?'Откройте ворота во дворе':run.visited.size===1?'Найдите выход из камеры':'Найдите Варга и ключ');
+  setText($('#quest strong span'),local?(DEITIES[run.map]?.title||(run.temple?TEMPLE_SCENES:SCENES)[run.map]?.title||'Тайная комната'):(run.temple?'Печать епископа':'Побег из темницы'));
+  const ahead=run.inHall&&run.link&&run.rooms[run.link.a===run.map?run.link.b:run.link.a];
+  setText($('#objective'),ahead?'Проход · '+ahead.short:local?pointLabel(task,run):run.temple?(run.hasKey?'Откройте двери алтаря':'Найдите Мафусаила'):run.hasKey?'Откройте ворота во дворе':run.visited.size===1?'Найдите выход из камеры':'Найдите Риордана');
   for(const name of ['hero','ally'])setText($('#'+name+' b'),run[name].level);
-  $('#hero .pic').classList.toggle('prisoner',!h.worn.helm);
+  paintParty();
   setText(count,'');
   $('#levelBtn').hidden=run.pending.length===0;
   $('#useBtn').hidden=!near;
@@ -185,9 +208,9 @@ function hudUpdate(){
     $('#boss .bar i').style.transform='scaleX('+(boss?boss.hp/boss.max:0)+')';
   }
 }
-function startRun(){
+function startRun(chapter=1){
   equipTab='hero';$('#feed').replaceChildren();
-  run=new Run(event);FX.reset();FX.marks=run.marks;showMedals();roomUI();closePanel();
+  run=chapter===2?Run.templeStart(event):new Run(event);Reports.begin();FX.reset();FX.marks=run.marks;showMedals();roomUI();closePanel();
 }
 function resetInput(){
   keys.clear();holds.clear();taps={};pointer=null;stick=null;$('#stick').hidden=true;
@@ -205,7 +228,8 @@ function show(type,title,content,closable=true){
   if(closable)panel.querySelector('.close').onclick=back;
 }
 function back(){
-  if(['shrine','scene','gifts'].includes(mode))closePanel();
+  if(mode==='report'){pause();return;}
+  if(['shrine','scene','gifts','chapter'].includes(mode))closePanel();
   else if(mode==='equipment' || mode==='help'||mode==='map'||mode==='reward'){
     if(menuFrom==='pause')pause();
     else closePanel();
@@ -213,10 +237,17 @@ function back(){
   else if(!mode)pause();
 }
 function pause(){
+  Reports.save('pause');
   show('pause','Пауза','<div class="sub">'+run.area.title+' · '+formatTime(run.elapsed)+'</div>'+
-    '<div class="menu"><button class="primary" id="resume">Продолжить</button><button id="bag">Снаряжение</button><button id="route">Карта тюрьмы</button>'+
+    '<div class="menu"><button class="primary" id="resume">Продолжить</button><button id="bag">Снаряжение</button><button id="route">Карта уровня</button>'+
     '<button id="guide">Управление</button><button id="audioSwitch">Звук '+(muted?'выключен':'включён')+'</button>'+
-    '<button id="again">Новый забег</button></div>');
+    '<button id="log-menu">Состояние и журнал · F8</button>'+
+    '<button id="act-two">Начать с Тёмного храма</button><button id="again">Новый забег</button></div>');
+  $('#log-menu').onclick=Reports.menu;
+  $('#act-two').onclick=()=>{
+    show('confirm','Начать со второй главы?','<p>Текущий забег завершится. В отдельном забеге Узник начнёт с нагинатой, доспехами и шестью единицами похвалы. Рекорд кампании останется прежним.</p><div class="menu"><button class="primary" id="skip">Войти в храм</button><button id="no">Назад</button></div>');
+    $('#skip').onclick=()=>startRun(2);$('#no').onclick=pause;
+  };
   $('#resume').onclick=closePanel;$('#guide').onclick=help;
   $('#bag').onclick=()=>equipment('hero');$('#route').onclick=atlas;
   $('#audioSwitch').onclick=()=>{toggleSound();pause();};
@@ -228,7 +259,7 @@ function pause(){
 function help(){
   menuFrom=mode;
   show('help','Управление',
-    '<p>Узник очнулся в темнице. Лучница с серебряной прядью протягивает руку. «Зови меня Друг».  Выберите свой путь к Варгу и отберите ключ.</p>'+
+    '<p>Узник очнулся в темнице. Лучница в потёртом шарфе протягивает руку. «Зови меня Друг».  Выберите свой путь к Риордану и отберите ключ от ворот. Дальше ждёт Тёмный храм.</p>'+
     '<div class="instructions">'+[
       ['WASD · Стрелки','Бег. Мышь задаёт направление удара и блока.'],
       ['ЛКМ · J','Удар стоит 11 выносливости. J нацеливается на врага или ящик. Третий удар усилен.'],
@@ -242,7 +273,8 @@ function help(){
       ['Укрытие','Колонны, решётки и ящики останавливают стрелы. Ящики и бочки можно разбить. Шипы пока обезврежены.'],
       ['G','Преображения. Талант даёт 1 ступень, молитва даёт 3. Нажмите на портрет Друга, чтобы увидеть её изменения.'],
       ['Тайники','Ищите трещины с бирюзовыми искрами. Подойдите и нажмите E.'],
-      ['M · Alt','Карта тюрьмы. Удерживайте Alt, чтобы увидеть добычу и трещины.'],
+      ['F8','Скачать состояние и журнал боя. Снимок прошлого забега доступен на паузе.'],
+      ['M · Alt','Карта уровня. Удерживайте Alt, чтобы увидеть добычу и трещины.'],
       ['U','Изучить талант Узника. Друг развивается сама.'],
       ['Esc · N · F','Пауза, звук и полный экран.']
     ].map(([label,txt])=>'<div><b>'+label+'</b><span>'+txt+'</span></div>').join('')+
@@ -300,9 +332,9 @@ function atlas(){
     footprints+='<circle cx="'+t.i*unit+'" cy="'+t.j*unit+'" r="1.25" fill="#ffe5a0" stroke="#351701" stroke-width=".4"/>';
   }
   const current=run.states[run.map];
-  const note=current.sceneResult||(current.gift?'Принят дар «'+GIFTS[current.gift].name+'». '+GIFTS[current.gift].benefit:journal[run.map]);
+  const note=current.sceneResult||(current.gift?'Принят дар «'+GIFTS[current.gift].name+'». '+GIFTS[current.gift].benefit:run.temple?run.area.text:journal[run.map]);
   const secrets=run.locks.filter(s=>s.open).length;
-  show('map','Карта тюрьмы','<div class="sub"><span>Залы '+run.visited.size+' / '+run.roomCount+
+  show('map',run.temple?'Карта храма':'Карта тюрьмы','<div class="sub"><span>Залы '+run.visited.size+' / '+run.roomCount+
     '</span><span>Тайники '+secrets+' / 2</span><span>Дары '+run.hero.gifts.length+' / 3</span></div>'+
     '<div id="dungeon"><svg preserveAspectRatio="none" viewBox="0 0 100 100">'+paths+footprints+'</svg>'+nodes+'</div>'+
     '<div class="map-key"><b>◆ Вы здесь</b> <span>◆ Завершено</span> <em>◇ Не завершено</em> <i>? Неизвестно</i></div>'+
@@ -319,17 +351,22 @@ function formatTime(seconds){
 function finish(result){
   let record=0;
   try{
-    record=Number(localStorage.getItem('blackSunEscape5'))||0;
-    if(result==='win' && (!record||run.elapsed<record)){
-      record=run.elapsed;localStorage.setItem('blackSunEscape5',String(record));
+    record=Number(localStorage.getItem('blackSunCampaign6'))||0;
+    if(result==='win' && !run.practice && (!record||run.elapsed<record)){
+      record=run.elapsed;localStorage.setItem('blackSunCampaign6',String(record));
     }
   }catch{}
-  show(result,result==='win'?'На свободе':'Вы пали',
-    '<p>'+(result==='win'?'Ключ повернулся. За стеной тюрьмы мерцают огни города. Ты оборачиваешься. На снегу осталась только одна цепочка следов. Из темноты слышен голос Друга. «Теперь вспомни, за что тебя сюда бросили».':'За спиной сомкнулись ворота. В следующий раз стража пойдёт другим путём.')+'</p>'+
-    '<div class="stats"><div>Открыто<b>'+run.visited.size+'/'+run.roomCount+'</b></div><div>Враги убиты<b>'+run.kills+'</b></div><div>Парирования<b>'+run.parries+'</b></div><div>Время<b>'+formatTime(run.elapsed)+'</b></div></div>'+
-    '<p>Найдено тайников · '+run.locks.filter(s=>s.open).length+' из 2'+(run.hero.gifts.length?'<br>Дары · '+run.hero.gifts.map(id=>GIFTS[id].name).join(', '):'')+'</p>'+
-    (record?'<p>Лучший побег за '+formatTime(record)+'</p>':'')+'<button class="primary" id="retry">Новый забег</button>',false);
-  $('#retry').onclick=startRun;
+  Reports.save(result);
+  const seen=run.visited.size+(run.previous?.visited||0),total=run.previous?32:16;
+  const secrets=run.locks.filter(s=>s.open).length+(run.previous?.secrets||0);
+  show(result,result==='win'?'Колокол умолк':'Вы пали',
+    '<p>'+(result==='win'?'Печать Мафусаила раскололась. Друг переступила порог и впервые оставила след на снегу. «Теперь ты тоже его видишь?»':run.temple?'Хор снова затянул заупокойную.':'За спиной сомкнулись ворота. В следующий раз стража пойдёт другим путём.')+'</p>'+
+    '<div class="stats"><div>Открыто<b>'+seen+'/'+total+'</b></div><div>Враги убиты<b>'+run.kills+'</b></div><div>Парирования<b>'+run.parries+'</b></div><div>Время<b>'+formatTime(run.elapsed)+'</b></div></div>'+
+    '<p>Найдено тайников · '+secrets+' из '+(run.previous?4:2)+(run.hero.gifts.length?'<br>Дары · '+run.hero.gifts.map(id=>GIFTS[id].name).join(', '):'')+'</p>'+
+    '<button id="last-report">Скачать отчёт · F8</button>'+
+    (record?'<p>Рекорд кампании · '+formatTime(record)+'</p>':'')+'<button class="primary" id="retry">Новый забег</button>',false);
+  $('#last-report').onclick=()=>Reports.download();
+  $('#retry').onclick=()=>startRun(run.practice?2:1);
 }
 
 $('#soundBtn').onclick=toggleSound;$('#fullBtn').onclick=toggleFull;
@@ -365,7 +402,7 @@ canvas.addEventListener('pointerdown',e=>{
     $('#stick div').style.transform='none';
   } else {
     if(!isTouch)pointer={x:e.clientX,y:e.clientY};
-    press(e.pointerId,e.button===2?'guard':'attack');
+    if(e.pointerType!=='mouse')press(e.pointerId,e.button===2?'guard':'attack');
   }
   canvas.setPointerCapture(e.pointerId);
 });
@@ -379,6 +416,8 @@ document.addEventListener('pointermove',e=>{
     pointer=null;
   }else if(e.pointerType==='mouse' && e.target===canvas){
     pointer={x:e.clientX,y:e.clientY};
+    if(!(e.buttons&1))holds.delete('mouse0');
+    if(!(e.buttons&2))holds.delete('mouse2');
   }
 });
 function release(e){
@@ -388,11 +427,11 @@ function release(e){
 window.addEventListener('pointerup',release);
 window.addEventListener('pointercancel',release);
 canvas.addEventListener('mousedown',e=>{
-  if(e.button===0||e.button===2)press('mouse'+e.button,e.button===2?'guard':'attack');
+  if(!mode&&(e.button===0||e.button===2))press('mouse'+e.button,e.button===2?'guard':'attack');
 });
 window.addEventListener('mouseup',e=>{
   holds.delete('mouse'+e.button);
-  for(const [id,what] of holds)if(what===(e.button===0?'attack':'guard') && !String(id).startsWith('skill'))holds.delete(id);
+
 });
 for(const [id,action] of [['strike','attack'],['guard','guard'],['dash','dodge'],['drink','drink']]){
   $('#'+id).onpointerdown=e=>{
@@ -407,6 +446,7 @@ window.addEventListener('keydown',e=>{
   const k=e.code;
   if(k==='Tab'||k==='Space'||k==='F1'||k.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
+  if(mode==='chapter'&&(k==='KeyE'||k==='Space'||k==='Enter')){closePanel();return;}
   if(k==='KeyN'){toggleSound();if(mode==='pause')pause();return;}
   unlock();
   if(k==='KeyF'){toggleFull();return;}
@@ -451,9 +491,12 @@ document.addEventListener('visibilitychange',()=>{
   else if(mix && !muted)unlock();
 });
 function readControls(){
-  const held=action=>taps[action]||Array.from(holds.values()).includes(action);
   const key=(a,b)=>Number(keys.has(a)||keys.has(b));
-  const guard=held('guard')||keys.has('KeyK'),attack=held('attack')||keys.has('KeyJ');
+  let guard=!!taps.guard||keys.has('KeyK'),attack=!!taps.attack||keys.has('KeyJ');
+  for(const action of holds.values()){
+    if(action==='attack')attack=true;
+    if(action==='guard')guard=true;
+  }
   let aim=null;
   if(pointer&&!keys.has('KeyJ')&&!keys.has('KeyK')){
     aim=worldPoint(pointer.x,pointer.y);
@@ -471,9 +514,17 @@ function readControls(){
 // Use small physics steps for reliable arc contacts, even on a slow GPU.
 let last=0;
 function frame(stamp){
+  // Queue first so a thrown effect or draw cannot silently stop the loop.
+  requestAnimationFrame(frame);
+  const start=performance.now(),gap=stamp-last;
+  try{tickFrame(stamp);}catch(err){Reports.stop(err);return;}
+  if(!mode)Reports.frame(gap,performance.now()-start);
+}
+function tickFrame(stamp){
   const dt=Math.min(.085,Math.max(0,(stamp-last)/1000));
   last=stamp;
   if(!mode){
+    Reports.stage('simulation');
     time+=dt; FX.update(dt);if(run.boltTime>0)run.boltTime-=dt;
     if(spoken>0 && (spoken-=dt)<=0)$('#speech').classList.remove('show');
     let left=dt;
@@ -485,12 +536,12 @@ function frame(stamp){
       if(!run.awake && run.fresh && (run.goal||c.x||c.y||c.attack||c.guard||c.dodge||c.drink)){
         say('<b>Друг</b>  ·  '+run.area.text,2.7);
       }
-      run.update(step,c);
+      Reports.input(c);run.update(step,c);
       left-=step;
     }
-    render(run,time);hudUpdate();
+    Reports.stage('render');render(run,time);
+    Reports.stage('hud');hudUpdate();Reports.stage('idle');
   }
-  requestAnimationFrame(frame);
 }
-window.addEventListener('resize',()=>{if(mode)render(run,time);});
+window.addEventListener('resize',()=>{if(mode&&mode!=='fault')render(run,time);});
 startRun();requestAnimationFrame(frame);

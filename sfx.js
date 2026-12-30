@@ -266,6 +266,19 @@
     bus.connect(reverb).connect(limiter);
     bus.connect(limiter).connect(destination);
 
+    // Prepare the longer cues in separate idle turns rather than doing the
+    // synthesis at the exact moment the player blocks or opens a new gate.
+    if(window.requestIdleCallback){
+      const queue=['gate','parry','block','heavy','bell','death','level'];
+      const prepare=deadline=>{
+        if(deadline.timeRemaining()>5){
+          const name=queue.shift();
+          if(!cache.has(name))cache.set(name,synthesize(context,name));
+        }
+        if(queue.length&&context.state!=='closed')requestIdleCallback(prepare);
+      };
+      requestIdleCallback(prepare);
+    }
     return (name, pan = 0, volume = 1) => {
       if (!(volume > 0) || !Object.hasOwn(lengths, name)) return;
       const varied = ['step', 'hit', 'sword', 'bow'].includes(name);
@@ -279,6 +292,7 @@
       panner.pan.value = Math.max(-1, Math.min(1, pan));
       gain.gain.value = volume;
       source.connect(gain).connect(panner).connect(bus);
+      source.onended=()=>{source.disconnect();gain.disconnect();panner.disconnect();};
       source.start();
     };
   };

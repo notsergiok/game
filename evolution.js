@@ -92,7 +92,7 @@ function evolutionScreen(type,title,heading,content){
     const actual=actor.devotion[key],max=MUTATIONS[key].length;
     if(type==='gifts'&&stage!==actual)target=stage;
     const preview=stage!==actual&&(type==='gifts'||stage!==target);
-    const echo={solace:'Золото полумесяца',ruin:'Уголь на шарфе',spiral:'Искры в косе'};
+    const echo={solace:'Золотая искра',ruin:'Уголь на шарфе',spiral:'Искры в косе'};
     const label=showFriend?(stage?echo[key]:'Друг'):stage?MUTATIONS[key][stage-1]:'Школа не изучена';
     caption.innerHTML=`<span>${preview?'Примерка · ':''}${DEITIES[key].side} · ${stage} / ${max}</span><strong>${label}</strong>`;
     now.setAttribute('aria-pressed',String(stage===actual));
@@ -213,7 +213,7 @@ function evolutionScreen(type,title,heading,content){
 
 function reward(){
   if(!run.pending.length){
-    const next=LEVEL_AT[run.hero.level-1];
+    const next=[...LEVEL_AT,...TEMPLE_LEVELS][run.hero.level-1];
     say(next?'До следующего таланта осталось врагов · '+(next-run.kills):'Достигнут максимальный уровень');
     return;
   }
@@ -273,7 +273,7 @@ function showBlessings(){
       `<details class="ev-history"><summary>Изучено · ${perks.map(([,name])=>name).join(' · ')}</summary>
        ${perks.map(([,name,text])=>'<p><b>'+name+'</b> · '+text+'</p>').join('')}</details>`:
       '';
-    const altar=run.visited.has(key)?'Алтарь ждёт вашей молитвы.':'Найдите алтарь в тюрьме.';
+    const altar=run.visited.has(key)?'Алтарь ждёт вашей молитвы.':'Найдите алтарь на карте.';
     panel.querySelector('.ev-record').innerHTML=
       `<div class="ev-xp"><b>${progress}</b><span>Талант +1 · Молитва +3</span></div>
        <ol>${changes}</ol>

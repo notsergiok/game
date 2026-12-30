@@ -68,7 +68,15 @@ class Run extends Expedition {
     a.moving=clamp(mag/Math.min(a.speed*.8,180),0,1);
     const step=Math.floor(a.stride/Math.PI);
     a.stride+=mag*.055*dt;
-    if(a===this.hero && a.moving>.4 && Math.floor(a.stride/Math.PI)!==step)this.event('step',a);
+    if(a===this.hero && a.moving>.4 && Math.floor(a.stride/Math.PI)!==step){
+      this.event('step',a);
+      if(a.worn.boots?.id==='horsemen'){
+        const d=Math.atan2(a.vy,a.vx),s=step%2?11:-11;
+        const foot={x:a.x-Math.sin(d)*s,y:a.y+Math.cos(d)*s*ISO,dir:d,t:1.55};
+        this.steps.push(foot);if(this.steps.length>4)this.steps.shift();
+        this.event('hoof',foot);
+      }
+    }
   }
   // Body overlaps separate along the floor, with heavier opponents yielding less.
   separate(units){
@@ -114,6 +122,7 @@ class Run extends Expedition {
       if(hasGift(h,'marble')&&h.ward<=0){
         h.ward=7;h.inv=.34;this.event('ward',h);return;
       }
+      if(source.order==='eunuch'&&type==='hit'){h.energy=Math.max(0,h.energy-16);h.wait=.85;}
       if(h.swing&&type!=='fire'){
         // A hit during a committed attack breaks the combo. The guard input
         // can cancel the swing before contact to avoid this penalty.
@@ -260,6 +269,13 @@ class Run extends Expedition {
       h.dir=h.ddir;
       if(h.dodge>=1){
         h.dodge=0;
+        if(h.worn.boots?.id==='angelStep'){
+          this.constrain(h);
+          this.event('flash',h,h.worn.boots.radius);
+          for(const e of this.foes)if(e.hp>0&&distance(h,e)<=h.worn.boots.radius+e.r&&!this.terrain.ray(h,e)){
+            e.stun=Math.max(e.stun,h.worn.boots.power);e.swing=e.wind=0;e.salvo=false;
+          }
+        }
         if(hasGift(h,'blink')){
           this.constrain(h);
           this.event('blink',h);
@@ -271,6 +287,7 @@ class Run extends Expedition {
     if(!h.wait)h.energy=Math.min(100,h.energy+dt*(h.block?2:24));
     if(guard && !h.break){
       if(!h.block){
+        if(h.swing)this.event('cancelStrike',h,h.swing);
         h.parry=h.guardCD?0:parryTime(h);
         h.guardCD=.55;
         h.swing=0;
@@ -297,6 +314,7 @@ class Run extends Expedition {
         const width=(id==='trident'||id==='pitchfork'?32:id==='rapier'?13:19)*(trained?1.6:1);
         h.strike={id,style,damageType,effect,power,width,arc,
           damage:weapon.damage*factors.force*(h.counter?1.75:1),range:weapon.range*factors.reach};
+        this.event('strikeStart',h,{...h.strike,combo:h.combo,dir:h.dir});
         h.duration=weapon.interval*(second?.76:1)*(h.perks.has('haste')?.80:1)*(h.combo===2?1.31:1);
         h.counter=0;h.energy-=11;h.wait=.6;
         h.swing=.001;h.chain=h.duration+.52;h.cd=h.duration+(h.combo===2?.22:0);
@@ -418,19 +436,38 @@ class Run extends Expedition {
     const h=this.hero, a=this.ally, bow=e.kind==='archer', boss=e.kind==='boss';
     const target=a.hp>0 && !boss&&!this.terrain.ray(e,a) && distance(e,a)<distance(e,h)*(bow?.85:.57)?a:h;
     const d=distance(e,target), dir=angle(e,target);
+    const beat=dt*(e.attackRate||1);
+    // A sister mends the most wounded member of the choir while she has line of sight.
+    if(e.order==='nun'&&(e.chant-=beat)<=0){
+      const patient=this.foes.find(u=>u!==e&&u.hp>0&&u.hp<u.max&&distance(u,e)<580&&!this.terrain.ray(e,u));
+      if(patient){this.heal(patient,32);this.event('chant',e,patient);}
+      e.chant=patient?6:1;
+    }
+    if(e.order==='bishop'&&(e.sermon-=beat)<=0&&d<1050){
+      // A sequence of seals across the aisle, with time to step between them.
+      const offsets=e.rage?[-2,-1,0,1,2]:[-1,0,1];
+      for(const i of offsets){
+        const x=target.x-Math.sin(dir)*i*218,y=target.y+Math.cos(dir)*i*218*ISO;
+        if(!this.terrain.hits(x,y,true))
+          this.hazards.push({x,y,t:1.32+Math.abs(i)*.27,life:1.32+Math.abs(i)*.27,r:119,seal:true});
+      }
+      e.casting=1.32;e.swing=e.wind=0;e.salvo=false;this.event('sermon',e);e.sermon=e.rage?5:7;
+    }
+    if(e.casting>0){e.casting=Math.max(0,e.casting-dt);this.move(e,0,0,dt);return;}
     if(boss && e.hp<e.max*.57 && !e.rage){
       e.rage=true; e.speed*=1.22;
       this.event('rage',e);
-      for(const b of [h,a])this.hazards.push({x:b.x,y:b.y,t:1.28,r:158});
+      if(e.order==='bishop')e.sermon=.4;
+      else for(const b of [h,a])this.hazards.push({x:b.x,y:b.y,t:1.28,r:158});
 
     }
     if(e.wind>0){
-      e.wind=Math.max(0,e.wind-dt);this.move(e,0,0,dt);
+      e.wind=Math.max(0,e.wind-beat);this.move(e,0,0,dt);
       if(!e.wind){e.swing=.001;}
       return;
     }
     if(e.swing){
-      const prev=e.swing;e.swing+=dt/(boss?.78:.64);
+      const prev=e.swing;e.swing+=beat/(boss?.78:.64);
       if(prev<.4 && e.swing>=.4){
         if(e.salvo){
           // A fan of iron bolts closes the safe gap outside melee reach.
@@ -447,7 +484,7 @@ class Run extends Expedition {
         }
       }
       if(e.swing>=1){
-        e.swing=0;e.cd=(boss?.48:bow?1.52:rand(.64,1.04))*(e.fatigue?1.9:1);
+        e.swing=0;e.cd=(boss?.48:bow?1.52:e.order==='zealot'?.37:rand(.64,1.04))*(e.fatigue?1.9:1);
         e.salvo=false;
       }
       return;
@@ -476,9 +513,9 @@ class Run extends Expedition {
     this.hazards=this.hazards.filter(f=>{
       f.t-=dt;
       if(f.t>0)return true;
-      this.event('fire',f);
+      this.event(f.seal?'seal':'fire',f);
       for(const b of [this.hero,this.ally,...this.foes]){
-        if(distance(f,b)<f.r && b.kind!=='boss')this.hit(b,f,40,150,'fire');
+        if(distance(f,b)<f.r && b.kind!=='boss' && (!f.seal||b===this.hero||b===this.ally))this.hit(b,f,f.seal?34:40,150,'fire');
       }
       return false;
     });
@@ -510,11 +547,15 @@ class Run extends Expedition {
     }
     if(!this.hero.hp)return;
     this.elapsed+=dt; this.age+=dt;
+    for(const step of this.steps)step.t-=dt;
+    while(this.steps[0]?.t<=0)this.steps.shift();
+    const hooves=h.worn.boots?.id==='horsemen'?h.worn.boots:null;
     const active=this.foes.filter(e=>distance(h,e)<1800||distance(this.ally,e)<950||e.burn||e.poison||e.venom||e.bleed);
     const units=[this.hero,this.ally,...active];
     for(const u of units){
+      if(u!==h&&u!==this.ally)u.attackRate=hooves&&distance(h,u)<=hooves.radius&&!this.terrain.ray(h,u) ? 1-hooves.power : 1;
       for(const field of ['cd','counter','guardCD','parry','inv','rolling','chain','wait','stun','slow','poison','burn','bleed','venom','dazed','fatigue','entry','break']){
-        if(u[field]>0)u[field]=Math.max(0,u[field]-dt);
+        if(u[field]>0)u[field]=Math.max(0,u[field]-dt*(field==='cd'?(u.attackRate||1):1));
       }
       u.hurt=Math.max(0,u.hurt-dt*5);
       u.x+=dt*u.knockX;u.y+=dt*u.knockY*ISO;

@@ -55,14 +55,17 @@ function craftItem(id,rarity=blueprints[id].rarity,rank=0){
   }else{
     item.armor=(b.armor||0)+Math.max(0,rarity-b.rarity)+rank;
     if(b.shield)item.block=Math.max(5,b.block-rank-Math.max(0,rarity-b.rarity));
-    if(rarity>=2){
+    if(b.relicEffect){
+      // These boots keep their own ability through every blessing.
+      effect=id;
+    }else if(rarity>=2){
       effect=({off:'refuge',arms:'refuge',chest:'thorns',boots:'haste',legs:'haste',helm:'vigor',gloves:'vigor',back:'vigor'})[b.slot];
       power=({refuge:4,vigor:3,thorns:12,haste:4})[effect];
     }
   }
   item.effect=effect;
-  item.power=legendary?Math.ceil(power*1.5):power;
-  item.effectText=[physicalNotes[item.damageType],effect&&effectNames[effect]+' · '+enchantments[effect](item.power)].filter(Boolean).join(' ');
+  item.power=b.relicPower??(legendary?Math.ceil(power*1.5):power);
+  item.effectText=b.relicEffect||[physicalNotes[item.damageType],effect&&effectNames[effect]+' · '+enchantments[effect](item.power)].filter(Boolean).join(' ');
   return item;
 }
 function registerItem(id,name,slot,rarity,props){
@@ -172,6 +175,16 @@ const armorData=[
 ];
 for(const [id,name,slot,material,rarity,armor,speed,origin,desc] of armorData)
   registerItem(id,name,slot,rarity,{material,armor,speed,origin,desc,helm:id==='coif'?'hood':'salet'});
+registerItem('angelStep','ПОСТУПЬ АНГЕЛА','boots',3,{
+  material:'gold',armor:6,speed:15,unique:true,origin:'Реликвия Чёрного солнца',
+  desc:'На пыльном камне остаётся отпечаток пера.',
+  relicPower:.7,radius:235,relicEffect:'Вспышка при рывке оглушает врагов вокруг на 0,7 с.'
+});
+registerItem('horsemen','КОПЫТА ЧЕТЫРЕХ ВСАДНИКОВ АПОКАЛИПСИСА','boots',3,{
+  material:'black',armor:11,speed:8,unique:true,origin:'Реликвия Чёрного солнца',
+  desc:'Из-под подошв летят искры. На камне чернеют обугленные следы.',
+  relicPower:.25,radius:330,relicEffect:'Враги в радиусе 330 атакуют на 25% медленнее.'
+});
 for(const [id,name,back,cape,rarity,armor,speed,desc] of [
  ['redCape','Плащ караульного','cape','#cd252b',0,2,4,'Выцветший плащ с оборванной застёжкой.'],
  ['forestCape','Накидка следопыта','cape','#1b9595',1,3,7,'Плотная ткань не мешает на бегу.'],

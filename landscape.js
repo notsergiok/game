@@ -1,7 +1,7 @@
 'use strict';
 // Static masonry is cached around the camera. All moving objects and lighting
 // remain in world space, including while the camera crosses a threshold.
-const masonry=document.createElement('canvas'),lightMap=document.createElement('canvas');
+const lightMap=document.createElement('canvas');
 let scenery=null;
 function visibleTile(run,t){
   if(!t||t.link?.lock&&!t.link.lock.open)return false;
@@ -96,105 +96,375 @@ function sigil(c,a){
   }
   c.restore();
 }
-function landscape(run){
-  const f=run.terrain,v=view,ww=v.w/v.s,hh=v.h/v.s;
-  const ready=!!(maps.stone.naturalWidth&&maps.brick.naturalWidth);
-  if(!scenery||scenery.f!==f||scenery.revision!==f.revision||scenery.ready!==ready||
-    scenery.ww!==ww||scenery.hh!==hh||Math.abs(scenery.cx-v.x)>375||Math.abs(scenery.cy-v.y)>302){
-    const x=Math.floor(v.x-440),y=Math.floor(v.y-369);
-    scenery={x,y,ww,hh,cx:v.x,cy:v.y,revision:f.revision,ready,f};
-    const scale=Math.min(1,Math.max(.7,v.s*v.dpr)),w=ww+880,h=hh+738;
-    masonry.width=Math.ceil(w*scale);masonry.height=Math.ceil(h*scale);
-    const c=masonry.getContext('2d',{alpha:false});
-    c.setTransform(scale,0,0,scale,-x*scale,-y*scale);
-    c.fillStyle='#090c12';c.fillRect(x,y,w+2,h+2);
-    const cells=f.tiles.filter(t=>t.x>x-180&&t.x<x+w+180&&t.y>y-140&&t.y<y+h+270&&visibleTile(run,t)).sort((a,b)=>a.y-b.y);
-    const edges=[],pits=[];
-    c.save();c.transform(1,ISO,-1,ISO,0,0);
-    c.beginPath();
-    for(const t of cells){
-      if(t.pit){pits.push(t);continue;}
-      c.rect(t.i*100-50.4,t.j*100-50.4,100.8,100.8);
-      axes.forEach(([di,dj],side)=>{
-        const n=f.tile(t.i+di,t.j+dj);
-        if(!visibleTile(run,n))edges.push([t,side]);
-      });
+// Small reusable pieces for the temple. Marble veins, leaded panes and
+// the rose inlay are drawn once, never in the frame-by-frame lighting pass.
+const sanctuary=new Map();
+function panelArt(key,w,h,paint){
+  let image=sanctuary.get(key);
+  if(!image){
+    image=document.createElement('canvas');
+    image.width=w;image.height=h;
+    const c=image.getContext('2d');
+    paint(c);sanctuary.set(key,image);
+  }
+  return image;
+}
+function marble(t,pale){
+  const seed=t.variant%4;
+  // Both colours share the same relief. Stone veins are low frequency:
+  // sample a smaller field and keep the inlaid bevels at full resolution.
+  const relief=panelArt('veins'+seed,96,96,c=>{
+    const im=c.createImageData(96,96),pixels=im.data;
+    let state=seed;
+    for(let j=0;j<96;j++)for(let i=0;i<96;i++){
+      state=(Math.imul(state,1664525)+1013904223)>>>0;
+      const x=i*5/3,y=j*5/3,f=x*.019-y*.016+seed*5;
+      const u=x+y*.72+11*Math.sin(f*2)+5*Math.sin(f*6)+Math.sin(f*21)+seed*74;
+      const v=Math.sin(u*.039+Math.sin(f*3)*.28);
+      const vein=Math.abs(v)*24;
+      const tone=(state>>>28)-8+8*v+3*Math.sin(u*.135)+34/(1+vein*vein)-12/(1+Math.abs(vein-3));
+      const k=(i+96*j)*4;
+      pixels[k]=57+tone;pixels[k+1]=63+tone;pixels[k+2]=82+tone;pixels[k+3]=255;
     }
-    const texture=ready?c.createPattern(maps.stone,'repeat'):null;
-    if(texture)texture.setTransform(new DOMMatrix().scale(.54));
-    c.fillStyle=texture||'#565357';c.fill();
-    c.clip();
-    for(const t of cells){
-      if(t.pit)continue;
-      const u=t.i*100,v=t.j*100;
-      if(floorTint[t.room]){
-        c.fillStyle=floorTint[t.room];c.fillRect(u-50,v-50,100,100);
-      }
-      if(t.variant%4===0){
-        c.fillStyle=t.variant%8?'#23181014':'#16151912';c.fillRect(u-50,v-50,100,100);
-      }
-      if(t.variant%3===1){
-        c.fillStyle='#211c181c';
-        for(let i=1;i<=6;i++){
-          const r=1+(i*t.variant)%4;
-          c.fillRect(u-40+t.variant*i*7%83,v-40+t.variant*i*13%81,r,r*.75);
-        }
-      }
-      if(!t.room){
-        c.fillStyle='#1618244f';c.fillRect(u-50,v-50,100,100);
+    c.putImageData(im,0,0);
+  });
+  return panelArt('slab'+pale+seed,160,160,c=>{
+    c.drawImage(relief,0,0,160,160);
+    if(pale){
+      c.globalCompositeOperation='lighter';c.fillStyle='#393631';c.fillRect(0,0,160,160);
+      c.globalCompositeOperation='source-over';
+    }
+    c.strokeStyle='#181328';c.lineWidth=2.6;c.strokeRect(1,1,158,158);
+    c.strokeStyle='#cfc6b289';c.lineWidth=1.5;c.strokeRect(3,3,154,154);
+    if(!pale){
+      c.strokeStyle='#d5ad6048';c.lineWidth=1.1;c.strokeRect(9,9,142,142);
+      c.fillStyle='#c3a26a';
+      for(let n=0;n<4;n++){
+        c.beginPath();c.moveTo(5,5);c.lineTo(20,5);c.lineTo(5,20);c.fill();
+        c.translate(160,0);c.rotate(Math.PI/2);
       }
     }
-    for(const [t,side] of edges){
-      c.save();c.translate(t.i*100,t.j*100);c.rotate(side*Math.PI/2);
-      const shadow=c.createLinearGradient(-53,0,50,0);
-      shadow.addColorStop(0,'#00000000');shadow.addColorStop(.69,'#08080649');shadow.addColorStop(1,'#000008d0');
-      c.fillStyle=shadow;c.fillRect(-53,-50,103,100);
-      c.fillStyle='#8c827442';c.fillRect(29,-50,3,100);c.restore();
+  });
+}
+function naveStone(c,t,rooms,u,v){
+  const a=rooms[t.room]||rooms[t.link.a],di=t.i-a.i,dj=t.j-a.j;
+  const across=t.room?a.w>=a.h:rooms[t.link.b]&&rooms[t.link.b].i!==a.i;
+  const n=across?dj:di;
+  const runner=!n&&(!t.room||['cell','prison','court','chapel'].includes(t.room)||a.kind==='shrine');
+  const pale=!!t.room&&((di+dj)&1)===0&&n!==0;
+  c.drawImage(marble(t,pale),u-51,v-51,102,102);
+  if(!runner){
+    if(floorTint[t.room]){c.fillStyle=floorTint[t.room];c.fillRect(u-50,v-50,100,100);}
+    return;
+  }
+  const carpet=panelArt('velvet',156,156,s=>{
+    const silk=s.createLinearGradient(0,0,0,156);
+    ['#4b1528','#9c3141','#631128','#88253d','#4d0d21'].forEach((col,i)=>silk.addColorStop(i/4,col));
+    s.fillStyle=silk;s.fillRect(0,0,156,156);
+    for(const y of [3,10,25,130,145,152]){
+      s.fillStyle='#d2ac69';s.fillRect(0,y,156,1.5);
     }
-    c.restore();
-    for(const a of Object.values(run.rooms))if(a.kind==='shrine'||['cell','court','chapel'].includes(a.key))sigil(c,a);
-    for(const t of pits){
-      c.save();c.beginPath();c.moveTo(t.x-100,t.y);c.lineTo(t.x,t.y-62);
-      c.lineTo(t.x+100,t.y);c.lineTo(t.x,t.y+62);c.closePath();
-      c.fillStyle='#03040a';c.fill();c.clip();
-      for(const side of [2,3]){
-        const [di,dj]=axes[side];
-        if(!f.tile(t.i+di,t.j+dj)?.pit)wall(c,t,side,true);
+    for(let x=0;x<156;x+=12)for(const y of [18,138]){
+      s.beginPath();s.moveTo(x,y);s.lineTo(x+6,y-5);s.lineTo(x+12,y);s.lineTo(x+6,y+5);s.closePath();
+      s.fillStyle='#c8954c';s.fill();
+    }
+    s.translate(78,78);s.strokeStyle='#d9a55b9c';s.lineWidth=1.4;
+    for(let i=0;i<8;i++){
+      s.rotate(Math.PI/4);s.beginPath();s.moveTo(0,5);s.quadraticCurveTo(12,16,0,39);
+      s.quadraticCurveTo(-12,16,0,5);s.stroke();
+    }
+  });
+  c.save();c.translate(u,v);if(!across)c.rotate(Math.PI/2);
+  c.fillStyle='#120407ad';c.fillRect(-51,-43,102,88);
+  c.drawImage(carpet,-51,-42,102,84);c.restore();
+}
+function lancet(c,x,y,r,h){
+  c.beginPath();c.moveTo(x-r,y);c.lineTo(x-r,y-h+r*1.6);
+  c.quadraticCurveTo(x-r,y-h+r*.62,x,y-h);
+  c.quadraticCurveTo(x+r,y-h+r*.62,x+r,y-h+r*1.6);
+  c.lineTo(x+r,y);c.closePath();
+}
+const windowGlass=[
+  ['#27487c','#54dbf6','#b4e6ff','#9156db'],
+  ['#561a50','#e93872','#ffb754','#9462ff'],
+  ['#343580','#9f77ff','#f1cbff','#328ac1']
+];
+function glassBay(index){
+  return panelArt('glass'+index,240,500,c=>{
+    c.scale(2,2);c.translate(10,246);
+    const fill=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+    fill(-1,-230,102,232,'#343047');
+    c.globalAlpha=.28;c.drawImage(maps.brick,310,80,285,595,0,-229,100,229);c.globalAlpha=1;
+    const glass=windowGlass[index%3];
+    for(const [r,h,width,col] of [[42,177,6,'#13121c'],[40,175,3,'#a69b8b'],[36,169,3,'#5f5e78'],[32,163,2,'#ab895c']]){
+      lancet(c,50,-36,r,h);
+      c.fillStyle='#181526';c.fill();c.lineWidth=width;c.strokeStyle=col;c.stroke();
+    }
+    for(const x of [35,65]){
+      lancet(c,x,-43,12,103);c.strokeStyle='#a69277';c.lineWidth=2;c.stroke();
+      c.save();c.clip();
+      fill(x-12,-149,24,108,'#111328');
+      for(let n=0;n<12;n++)for(const k of [-1,0,1]){
+        const u=x+k*10,v=-45-10*n-(k?5:0);
+        c.beginPath();c.moveTo(u,v-9);c.lineTo(u+5,v);c.lineTo(u,v+9);c.lineTo(u-5,v);
+        c.fillStyle=index===3?'#283047':glass[(n+Math.abs(k)+Number(x===65))%4];c.fill();
+        c.lineWidth=1.5;c.strokeStyle='#21192c';c.stroke();
       }
       c.restore();
     }
-    // Project the silhouettes of heavy cover away from its closest flame.
-    for(const p of f.props){
-      if(!['column','barrel','crate'].includes(p.kind)||p.x<x-200||p.x>x+w+200||p.y<y-210||p.y>y+h+210||!visibleTile(run,f.grid[p.id]))continue;
-      const light=closest(p,f.lights.filter(q=>q.room===p.room));if(!light)continue;
-      const facing=angle(light,p),column=p.kind==='column';
-      c.save();c.translate(p.x,p.y);c.scale(1,ISO);c.rotate(facing);
-      const len=column?268:124,shade=c.createLinearGradient(-24,0,len,0);
-      shade.addColorStop(0,'#0c090ede');shade.addColorStop(.52,'#0b070a48');shade.addColorStop(1,'#0b070a00');
-      c.fillStyle=shade;c.beginPath();c.ellipse(len*.43,0,len*.66,column?57:39,0,0,TAU);c.fill();c.restore();
+    c.save();c.translate(50,-158);
+    for(let i=0;i<8;i++){
+      c.rotate(TAU/8);lancet(c,0,-3,5,16);
+      c.fillStyle=index===3?'#322939':glass[i%3+1];c.fill();
+      c.lineWidth=1.2;c.strokeStyle='#af936e';c.stroke();
     }
-    for(const [t,side] of edges)wall(c,t,side);
-    // Soften the local stone texture before dynamic shadows and light pools.
-    c.fillStyle='#847f791d';c.fillRect(x,y,w,h);
-    scenery.scale=scale;
+    c.beginPath();c.arc(0,0,4,0,TAU);c.fillStyle='#fee2a4';c.fill();c.restore();
+    if(index!==3){
+      c.globalCompositeOperation='lighter';
+      const light=c.createRadialGradient(50,-113,1,50,-113,82);
+      light.addColorStop(0,glass[1]+'52');light.addColorStop(1,glass[1]+'00');
+      fill(0,-208,100,180,light);c.globalCompositeOperation='source-over';
+    }
+    for(const y of [-230,-222,-33,-17,-8]){
+      fill(-1,y,102,8,'#191520');fill(-1,y,102,5,'#554c55');fill(-1,y,102,1.6,'#c3aa7f');
+    }
+    for(const x of [0,100]){
+      fill(x-7,-230,14,230,'#100f1d');fill(x-5,-228,10,228,'#403a52');
+      fill(x-3,-219,3,199,'#7a7081');fill(x+2,-216,1,201,'#d0b47d');
+      for(const y of [-225,-210,-46,-37,-17,-9]){
+        fill(x-9,y,18,7,'#332938');fill(x-9,y,18,3,'#aca28f');
+      }
+    }
+  });
+}
+const glassTints={ruin:1,solace:0,spiral:2,court:1,cistern:0,chapel:2};
+function choirWall(c,t,side){
+  const [x,y,skew,back]=[[0,62,-ISO,false],[-100,0,ISO,false],[-100,0,-ISO,true],[0,-62,ISO,true]][side];
+  c.save();c.translate(t.x+x,t.y+y);c.transform(1,skew,0,1,0,0);
+  if(back){
+    const hue=t.variant%4===3?3:glassTints[t.room]??t.variant%3;
+    c.drawImage(glassBay(hue),-10,-246,120,250);
+    if(hue!==3){
+      c.globalCompositeOperation='lighter';
+      const col=windowGlass[hue][1],beam=c.createLinearGradient(0,-136,0,106);
+      beam.addColorStop(0,col+'34');beam.addColorStop(.61,col+'12');beam.addColorStop(1,col+'00');
+      c.fillStyle=beam;c.beginPath();c.moveTo(23,-132);c.lineTo(76,-132);
+      c.lineTo(115,112);c.lineTo(21,112);c.fill();
+    }
+  }else{
+    c.fillStyle='#232239';c.fillRect(-1,-44,102,45);
+    for(const y of [-44,-39,-11]){c.fillStyle='#91846c';c.fillRect(-1,y,102,2);}
+    c.fillStyle='#696378';c.fillRect(0,-36,100,4);
+    c.fillStyle='#191927';c.fillRect(0,-44,4,44);
+    c.fillStyle='#c1a470';c.fillRect(4,-44,1.5,44);
   }
-  const {x,y,scale}=scenery;
-  g.drawImage(masonry,x,y,masonry.width/scale,masonry.height/scale);
+  c.restore();
+}
+function roseFloor(c,a){
+  const tint=DEITIES[a.key]?.color||(a.key==='court'?'#c84d5c':'#bda478');
+  const rose=panelArt('rose'+tint,600,600,s=>{
+    s.translate(300,300);
+    const ring=(r,w,col,fill)=>{
+      s.beginPath();s.arc(0,0,r,0,TAU);
+      if(fill){s.fillStyle=fill;s.fill();}
+      s.strokeStyle=col;s.lineWidth=w;s.stroke();
+    };
+    ring(292,6,'#796345','#302e45');
+    ring(281,3,'#c2b087');ring(257,2,'#ba9656');ring(248,5,'#77768a','#191932');
+    for(let i=0;i<24;i++){
+      s.rotate(TAU/24);
+      lancet(s,0,-64,21,167);
+      s.fillStyle=i%2?'#5b304b':'#343c67';s.fill();s.lineWidth=3;s.strokeStyle='#b8a47e';s.stroke();
+      lancet(s,0,-87,10,112);s.fillStyle='#22213a';s.fill();s.lineWidth=1.5;s.stroke();
+      s.beginPath();s.moveTo(0,265);s.lineTo(28,270);s.lineTo(0,275);s.lineTo(-28,270);
+      s.fillStyle=i%2?'#998269':'#c6a472';s.fill();
+    }
+    ring(122,4,'#b8a277','#28253c');ring(115,2,'#796239');
+    for(let i=0;i<16;i++){
+      s.rotate(TAU/16);s.beginPath();s.moveTo(-10,39);s.lineTo(0,i%2?69:106);s.lineTo(10,39);
+      s.fillStyle=tint;s.fill();
+    }
+    ring(47,4,tint,'#171724');ring(33,1,tint);
+  });
+  c.save();c.translate(a.x,a.y);c.scale(1,ISO);c.globalAlpha=.89;
+  c.drawImage(rose,-280,-280,560,560);c.restore();
+}
+
+// Four pixels of bleed on each side keep strokes continuous at the seams.
+function paintPage(run,page,ox,oy){
+  const {scale,edge,ready,tiles,temple}=scenery,f=run.terrain;
+  const x=(ox-4)/scale,y=(oy-4)/scale,w=(edge+8)/scale,h=w;
+  const cells=[],edges=[],pits=[];
+  page.blocks=[];page.secrets=[];
+  for(const t of tiles){
+    if(t.x<x-208||t.x>x+w+208||t.y<y-142||t.y>y+h+316)continue;
+    if(!visibleTile(run,t)){page.secrets.push(t);continue;}
+    cells.push(t);
+  }
+  if(!cells.length){page.empty=true;return;}
+  page.empty=false;
+  const image=page.image||(page.image=document.createElement('canvas'));
+  if(image.width!==edge+8)image.width=image.height=edge+8;
+  const c=image.getContext('2d',{alpha:false});
+  c.setTransform(scale,0,0,scale,4-ox,4-oy);
+  c.fillStyle=temple?'#0a0a17':'#090c12';c.fillRect(x-1,y-1,w+2,h+2);
+  c.save();c.transform(1,ISO,-1,ISO,0,0);
+  for(const t of cells){
+    if(t.pit){pits.push(t);continue;}
+    const u=t.i*100,v=t.j*100;
+    for(let side=0;side<4;side++){
+      const [di,dj]=axes[side];
+      if(!visibleTile(run,f.tile(t.i+di,t.j+dj)))edges.push([t,side]);
+    }
+    if(t.x<x-103||t.x>x+w+103||t.y<y-65||t.y>y+h+65)continue;
+    if(temple&&ready){naveStone(c,t,run.rooms,u,v);continue;}
+    // Transform only the individual stone instead of clipping a giant
+    // repeating texture against hundreds of overlapping diamonds.
+    if(ready){
+      const step=maps.stone.naturalWidth/7;
+      c.drawImage(maps.stone,(t.i%7)*step,(t.j%7)*step,step,step,u-51,v-51,102,102);
+    }else{
+      c.fillStyle='#565357';c.fillRect(u-51,v-51,102,102);
+    }
+    if(floorTint[t.room]){
+      c.fillStyle=floorTint[t.room];c.fillRect(u-50,v-50,100,100);
+    }
+    if(t.variant%4===0){
+      c.fillStyle=t.variant%8?'#23181014':'#16151912';c.fillRect(u-50,v-50,100,100);
+    }
+    if(t.variant%3===1){
+      c.fillStyle='#211c181c';
+      for(let i=1;i<=6;i++){
+        const r=1+(i*t.variant)%4;
+        c.fillRect(u-40+t.variant*i*7%83,v-40+t.variant*i*13%81,r,r*.75);
+      }
+    }
+    if(!t.room){c.fillStyle='#1618244f';c.fillRect(u-50,v-50,100,100);}
+  }
+  for(const [t,side] of edges){
+    if(t.x<x-104||t.x>x+w+104||t.y<y-65||t.y>y+h+65)continue;
+    c.save();c.translate(t.i*100,t.j*100);c.rotate(side*Math.PI/2);
+    const shadow=c.createLinearGradient(-53,0,50,0);
+    shadow.addColorStop(0,'#00000000');shadow.addColorStop(.69,'#08080649');shadow.addColorStop(1,'#000008d0');
+    c.fillStyle=shadow;c.fillRect(-53,-50,103,100);
+    c.fillStyle='#8c827442';c.fillRect(29,-50,3,100);c.restore();
+  }
+  c.restore();
+  for(const a of Object.values(run.rooms)){
+    if(a.x<x-340||a.x>x+w+340||a.y<y-210||a.y>y+h+210)continue;
+    if(temple&&a.kind!=='secret')roseFloor(c,a);
+    else if(a.kind==='shrine'||['cell','court','chapel'].includes(a.key))sigil(c,a);
+  }
+  for(const t of pits){
+    c.save();c.beginPath();c.moveTo(t.x-100,t.y);c.lineTo(t.x,t.y-62);
+    c.lineTo(t.x+100,t.y);c.lineTo(t.x,t.y+62);c.closePath();
+    c.fillStyle='#03040a';c.fill();c.clip();
+    for(const side of [2,3]){
+      const [di,dj]=axes[side];
+      if(!f.tile(t.i+di,t.j+dj)?.pit)wall(c,t,side,true);
+    }
+    c.restore();
+  }
+  // Project the silhouettes of heavy cover away from its closest flame.
+  for(const p of f.props){
+    const column=p.kind==='column',range=column?303:140;
+    if(!column&&p.kind!=='barrel'&&p.kind!=='crate')continue;
+    if(p.x<x-range||p.x>x+w+range||p.y<y-range*ISO||p.y>y+h+range*ISO||!visibleTile(run,f.grid[p.id]))continue;
+    const light=closest(p,f.lights.filter(q=>q.room===p.room));if(!light)continue;
+    const facing=angle(light,p);
+    if(!column)page.blocks.push(p);
+    c.save();c.translate(p.x,p.y);c.scale(1,ISO);c.rotate(facing);
+    const len=column?268:124,shade=c.createLinearGradient(-24,0,len,0);
+    shade.addColorStop(0,'#0c090ede');shade.addColorStop(.52,'#0b070a48');shade.addColorStop(1,'#0b070a00');
+    c.fillStyle=shade;c.beginPath();c.ellipse(len*.43,0,len*.66,column?57:39,0,0,TAU);c.fill();c.restore();
+  }
+  for(const [t,side] of edges){
+    if(t.x<x-116||t.x>x+w+116||t.y<y-123||t.y>y+h+(temple?296:238))continue;
+    if(temple&&ready)choirWall(c,t,side);else wall(c,t,side);
+  }
+  // Soften the local stone texture before dynamic shadows and light pools.
+  if(!temple){c.fillStyle='#847f791d';c.fillRect(x,y,w,h);}
+}
+// Cache a small moving neighbourhood. Warm a single unseen page per
+// frame, prioritising the border closest to entering the viewport.
+function landscape(run){
+  const f=run.terrain,v=view,ww=v.w/v.s,hh=v.h/v.s;
+  const ready=!!(maps.stone.complete&&maps.brick.complete&&maps.stone.naturalWidth&&maps.brick.naturalWidth);
+  const temple=!!run.temple,scale=v.s*v.dpr,edge=Math.ceil(512*scale),span=edge/scale;
+  if(!scenery||scenery.f!==f||scenery.ready!==ready||scenery.temple!==temple||scenery.scale!==scale){
+    scenery={f,ready,temple,scale,edge,revision:f.revision,tiles:f.tiles.slice().sort((a,b)=>a.y-b.y),
+      pages:new Map(),spares:[],tick:0};
+  }
+  const {pages,spares}=scenery;
+  if(scenery.revision!==f.revision){
+    scenery.revision=f.revision;
+    for(const [id,p] of pages){
+      if(p.blocks.some(b=>b.kind==='debris')||p.secrets.some(t=>visibleTile(run,t))){
+        pages.delete(id);spares.push(p);
+      }
+    }
+  }
+  const tick=++scenery.tick;
+  function obtain(id,i,j){
+    // Recycle canvases instead of reallocating backing stores on a long run.
+    if(!spares.length&&pages.size>=capacity){
+      let oldest;
+      for(const entry of pages.values())if(!oldest||entry.used<oldest.used)oldest=entry;
+      pages.delete(oldest.id);spares.push(oldest);
+    }
+    const p=spares.pop()||{};
+    p.id=id;p.used=tick;
+    paintPage(run,p,i*edge,j*edge);
+    pages.set(id,p);
+    return p;
+  }
+  const left=v.x-12,top=v.y-12,right=v.x+ww+12,bottom=v.y+hh+12;
+  const i0=Math.floor(left/span),j0=Math.floor(top/span);
+  const i1=Math.floor(right/span),j1=Math.floor(bottom/span);
+  const capacity=Math.max((i1-i0+3)*(j1-j0+3),Math.min(88,Math.floor(15e6/((edge+8)**2))));
+  // A 1:1 blit avoids resampling the entire viewport on every step.
+  // Keep the original transform for actors, particles and light.
+  const matrix=g.getTransform(),dx=Math.round(matrix.e),dy=Math.round(matrix.f);
+  g.save();g.resetTransform();
+  let missing=0,near=Infinity,next;
+  for(let i=i0-1;i<=i1+1;i++)for(let j=j0-1;j<=j1+1;j++){
+    const id=i+j*128,x=i*span,y=j*span;
+    let p=pages.get(id);
+    if(i<i0||j<j0||i>i1||j>j1){
+      if(p)p.used=tick;
+      else{
+        const gap=Math.max(left-x-span,top-y-span,x-right,y-bottom);
+        if(gap<near){near=gap;next={id,i,j};}
+      }
+      continue;
+    }
+    if(!p){p=obtain(id,i,j);missing++;}
+    p.used=tick;
+    if(p.empty){
+      g.fillStyle=temple?'#0a0a17':'#17191e';g.fillRect(dx+i*edge-3,dy+j*edge-3,edge+6,edge+6);
+    }else g.drawImage(p.image,dx+i*edge-4,dy+j*edge-4);
+  }
+  g.restore();
+  if(!missing&&next)obtain(next.id,next.i,next.j);
 }
 function illuminance(run,t,lights){
-  const v=view,h=run.hero,f=run.terrain,k=v.s*.32;
-  const w=Math.ceil(v.w*.32),height=Math.ceil(v.h*.32);
+  // An integer upscaling ratio keeps light edges still while moving, and
+  // avoids a second costly interpolation across the full-size scene.
+  const v=view,h=run.hero,f=run.terrain,divisor=v.dpr>1.25?3:2,k=v.s*v.dpr/divisor;
+  const w=Math.ceil(canvas.width/divisor),height=Math.ceil(canvas.height/divisor);
   if(lightMap.width!==w||lightMap.height!==height){lightMap.width=w;lightMap.height=height;}
-  const c=lightMap.getContext('2d');
-  c.resetTransform();c.fillStyle='#4b546b';c.fillRect(0,0,w,height);
+  const c=lightMap.getContext('2d',{alpha:false});
+  c.resetTransform();c.fillStyle=run.temple?'#615b84':'#4b546b';c.fillRect(0,0,w,height);
   c.setTransform(k,0,0,k,-v.x*k,-v.y*k);c.globalCompositeOperation='lighter';
   function pool(x,y,r,col,a){
-    c.save();c.translate(x,y);c.scale(1,.74);
-    const grad=c.createRadialGradient(0,0,0,0,0,r);
-    grad.addColorStop(0,col);grad.addColorStop(.24,col+'da');grad.addColorStop(1,col+'00');
-    c.globalAlpha=a;c.fillStyle=grad;c.fillRect(-r,-r,r*2,r*2);c.restore();
+    const disc=panelArt('light'+col,192,192,s=>{
+      const grad=s.createRadialGradient(96,96,0,96,96,96);
+      grad.addColorStop(0,col);grad.addColorStop(.24,col+'da');grad.addColorStop(1,col+'00');
+      s.fillStyle=grad;s.fillRect(0,0,192,192);
+    });
+    c.globalAlpha=a;c.drawImage(disc,x-r,y-r*.74,r*2,r*1.48);c.globalAlpha=1;
   }
-  pool(h.x,h.y-50,606,'#e4d7b6',.65);
+  pool(h.x,h.y-50,606,run.temple?'#e7d5f7':'#e4d7b6',.65);
   // Clip a broad directional light to the first solid along each ray.
   c.save();c.beginPath();c.moveTo(h.x,h.y);
   for(let n=-60;n<=60;n++){
@@ -213,9 +483,12 @@ function illuminance(run,t,lights){
   for(const u of run.foes)if(u.wind||u.swing)pool(u.x,u.y-55,181,'#ffb06e',.38);
   c.globalCompositeOperation='source-over';
   g.save();g.resetTransform();g.globalCompositeOperation='multiply';
-  g.drawImage(lightMap,0,0,canvas.width,canvas.height);g.restore();
+  g.imageSmoothingEnabled=false;g.drawImage(lightMap,0,0,w*divisor,height*divisor);g.restore();
   for(const p of lights){
-    if(p.kind==='torch'){
+    if(p.kind==='torch'&&run.temple){
+      glow(p.x,p.y-111,138,'#f9a33e',.24+.041*Math.sin(t*12+p.x));
+      glow(p.x,p.y-120,53,'#ffd196',.21);
+    }else if(p.kind==='torch'){
       glow(p.x,p.y-97,190,'#ff842f',.255+.04*Math.sin(t*18+p.x));
       glow(p.x,p.y-95,81,'#ffa35c',.32);
       for(let n=0;n<8;n++){
@@ -232,5 +505,6 @@ function relic(p){
   const n=['solace','ruin','spiral','archive','crypt','vault','well','outside','forge'].indexOf(p.room);
   const src=sheet.width/3,r=n<3?249:191;
   oval(p.x,p.y,85,40,'#0804007d');
+  if(scenery?.temple)drawProp(g,p,0,true);
   g.drawImage(sheet,(n%3)*src,Math.floor(n/3)*src,src,src,p.x-r/2,p.y-r+26,r,r);
 }

@@ -1,10 +1,13 @@
 'use strict';
 const STARTING_GEAR={hero:{main:'club',legs:'rags'},ally:{main:'shortBow',chest:'hide',boots:'boots',gloves:'mitts',back:'forestCape'}};
 const LEVEL_AT=[2,5,8,11,14];
+const TEMPLE_LEVELS=[18,22,26,30];
 class Expedition {
-  constructor(event,seed=Math.floor(Math.random()*4294967296)){
+  constructor(event,seed=Math.floor(Math.random()*4294967296),temple=false){
+    this.temple=temple;this.chapter=temple?2:1;this.previous=null;
     this.seed=seed>>>0;
     const floor=buildDungeon(this.seed);
+    if(temple)templeRooms(floor);
     this.rooms=floor.rooms;this.locks=floor.locks;
     this.roomCount=Object.keys(this.rooms).length;
     this.event=event;
@@ -13,6 +16,7 @@ class Expedition {
     this.pending=[];this.talentChoices=[];this.hasKey=false;this.ended=false;
     const base=this.rooms.cell;
     this.terrain=new Terrain(floor,this.seed);
+    this.terrain.temple=temple;this.steps=[];
     this.doors=this.terrain.doors;this.points=this.terrain.points;
     this.shots=[];this.drops=[];this.marks=[];this.hazards=[];this.foes=[];
     this.familiarCD=2;this.inHall=false;this.age=0;this.awake=false;this.goal=null;
@@ -38,10 +42,59 @@ class Expedition {
     }
     this.visit('cell');
   }
+  // The door is a boundary for enemies and projectiles, not for the party.
+  enterTemple(){
+    if(this.temple||!this.hasKey||this.ended)return false;
+    const seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;
+    const next=new Run(this.event,seed,true);
+    next.previous={seed:this.seed,visited:this.visited.size,secrets:this.locks.filter(d=>d.open).length,
+      time:this.elapsed,kills:this.kills,states:this.states};
+    for(const key of ['serial','praise','bag','found','elapsed','kills','parries','pending','talentChoices','broken'])next[key]=this[key];
+    next.potions=Math.min(4,this.potions+1);
+    for(const name of ['hero','ally']){
+      const from=this[name],to=next[name];
+      for(const field of ['level','perks','worn','gifts','devotion','schoolPoints','max','shots']){
+        if(from[field]!==undefined)to[field]=from[field];
+      }
+      to.hp=Math.min(to.max,from.hp+Math.round(to.max*.35));
+      syncGear(to);
+    }
+    for(const id of next.hero.gifts){
+      const school=Object.keys(DEITIES).find(k=>DEITIES[k].gifts.includes(id));
+      if(school)next.states[school].gift=id;
+    }
+    this.bolt=this.arcFrom=this.arcEnd=this.hover=this.link=null;
+    Object.assign(this,next);
+    this.event('temple',this.hero);
+    return true;
+  }
+  // An optional chapter start is independent of the player's normal run.
+  static templeStart(event,seed){
+    const game=new Run(event,seed,true);
+    game.practice=true;game.kills=0;game.praise=6;game.potions=4;
+    for(const id of ['naginata','gothic','greaves','boots','rusHelm']){
+      const item=game.copyItem(id);game.hero.worn[item.slot]=item;game.found.add(id);
+    }
+    game.ally.worn.main=game.copyItem('hornBow');game.found.add('hornBow');
+    for(const u of [game.hero,game.ally])syncGear(u);
+    return game;
+  }
   copyItem(id,quality=CATALOG[id].rarity){
     return {...craftItem(id,quality),uid:++this.serial};
   }
   recycleValue(item){return item?[1,2,4,7][item.rarity]:0;}
+  recyclable(){return this.bag.filter(item=>item.rarity<3&&!item.ally);}
+  recycleAll(){
+    if(this.ended)return 0;
+    const eligible=new Set(this.recyclable());
+    if(!eligible.size)return 0;
+    let gain=0;
+    for(const item of eligible)gain+=this.recycleValue(item);
+    this.bag=this.bag.filter(i=>!eligible.has(i));
+    this.praise+=gain;
+    this.event('recycleAll',this.hero,{count:eligible.size,gain});
+    return eligible.size;
+  }
   recycle(item){
     const index=this.bag.indexOf(item);
     if(this.ended||index<0||item.ally)return false;
@@ -104,12 +157,13 @@ class Expedition {
     }
     this.hero.worn=worn;
     this.hero.swing=0;this.hero.block=false;
-    syncGear(this.hero);
+    syncGear(this.hero);this.event('equip',this.hero,item);
     return true;
   }
   unequip(slot){
     const w=this.hero.worn;
     if(!SLOTS[slot] || !w[slot])return false;
+    this.event('unequip',this.hero,w[slot]);
     this.bag.push(w[slot]);w[slot]=null;
     if(slot==='main' && w.off?.weapon){w.main=w.off;w.off=null;}
     this.hero.swing=0;this.hero.block=false;
@@ -146,7 +200,7 @@ class Expedition {
   // The companion receives a separate share. No item is taken out of the player's bag.
   allyLoot(){
     const a=this.ally;
-    const candidates=Object.values(CATALOG).filter(i=>(i.ally||['chest','gloves','arms','legs','boots','back','helm'].includes(i.slot))
+    const candidates=Object.values(CATALOG).filter(i=>!i.unique&&(i.ally||['chest','gloves','arms','legs','boots','back','helm'].includes(i.slot))
       && i.rarity<=Math.min(3,this.area.tier+1) && i.id!=='rags' && (i.slot!=='back'||i.back==='cape'));
     const value=i=>!i?0:i.ally?i.damage/i.interval:(i.armor||0)+(i.speed||0)*.39;
     const upgrade=candidates.filter(i=>value(i)>value(a.worn[i.slot]));
@@ -160,7 +214,7 @@ class Expedition {
   }
   rewardFor(e){
     const tier=this.rooms[e.home].tier;
-    const pool=Object.values(CATALOG).filter(i=>!i.ally && i.id!=='rags' && i.rarity<=Math.min(3,tier+1));
+    const pool=Object.values(CATALOG).filter(i=>!i.ally && !i.unique && i.id!=='rags' && i.rarity<=Math.min(3,tier+1));
     const loot=(filter)=>{
       const all=pool.filter(filter);
       return pick(all.filter(i=>!this.found.has(i.id)))||pick(all);
@@ -184,14 +238,16 @@ class Expedition {
       this.place(this.copyItem(extra.id),e);
     }
     if(this.kills%2===0)this.allyLoot();
-    if(LEVEL_AT.includes(this.kills)){
+    if(LEVEL_AT.includes(this.kills)||TEMPLE_LEVELS.includes(this.kills)){
       const a=this.ally;
       const perks=shuffled(growth.ally.filter(([id])=>!a.perks.has(id))).slice(0,3);
       const priority=this.hero.hp<this.hero.max*.55?['salve','frost']:a.perks.has('twin')?['pace','power','pierce']:['twin','poison','blast'];
       const chosen=priority.map(k=>perks.find(p=>p[0]===k)).find(Boolean)||perks[0];
-      a.perks.add(chosen[0]);a.level++;syncGear(a);
+      if(chosen)a.perks.add(chosen[0]);
+      else {a.max+=12;a.hp=Math.min(a.max,a.hp+12);}
+      a.level++;syncGear(a);
       this.hero.level++;this.pending.push(this.hero.level);
-      this.event('talent',a,chosen);
+      this.event('talent',a,chosen||['vitality','Стойкость']);
     }
   }
   offers(){
@@ -207,7 +263,7 @@ class Expedition {
     if(!this.offers().some(row=>row[0]===id))return false;
     const h=this.hero; h.perks.add(id);this.raiseSchool(SCHOOLS[id]);
     if(id==='heart'){h.max+=40;h.hp=h.max;}
-    syncGear(h);this.pending.shift();this.talentChoices=[];return true;
+    syncGear(h);this.pending.shift();this.talentChoices=[];this.event('learn',h,id);return true;
   }
   populate(area){
     const first=area.key==='cell';
@@ -220,6 +276,16 @@ class Expedition {
       }
       if(kind==='guard' && i%2)e.gear.parts={helmet:'black',leftShoulder:'black',rightBracer:'black'};
       if(kind==='brute'&&area.key==='forge')e.gear.parts={leftShoulder:'gold',leftBracer:'iron'};
+      if(this.temple){
+        const id=e.order=e.gear.order=area.orders[i];
+        e.name=ORDERS[id].name;
+        e.max=e.hp=Math.round(e.max*(kind==='boss'?1.38:first?2.45:1.55));
+        e.damage+=kind==='boss'?10:9;
+        if(id==='zealot'){e.speed*=1.32;e.radius+=14;}
+        if(id==='monk')e.radius+=32;
+        if(id==='nun')e.chant=3.5;
+        if(id==='bishop')e.sermon=4;
+      }else if(kind==='boss')e.name='Тюремщик Риордан';
       e.cd=rand(.45,1.05);e.dir=angle(e,area);e.speed*=rand(.95,1.07);
       e.entry=0;this.foes.push(e);
     }
@@ -272,7 +338,7 @@ class Expedition {
       if(this.ally.hp>0)this.heal(this.ally,this.ally.max);
       this.event('spring',point);
     }else{
-      const rare=Object.values(CATALOG).filter(i=>!i.ally&&i.rarity===3&&!this.found.has(i.id));
+      const rare=Object.values(CATALOG).filter(i=>!i.ally&&!i.unique&&i.rarity===3&&!this.found.has(i.id));
       for(const id of [pick(rare)?.id||'angelLight',pick(['sickleSword','katana','lucerne','naginata']),pick(['goldUr','tang','gothic'])])
         this.place(this.copyItem(id),point);
       this.event('vault',point);
@@ -286,7 +352,8 @@ class Expedition {
   toggle(door){
     if(this.ended||!this.doors.includes(door)||distance(this.hero,door)>201||door.lock&&!door.lock.open)return false;
     if(door.exit){
-      if(!this.hasKey){this.event('hint',this.hero,'Ключ у Варга');return false;}
+      if(!this.hasKey){this.event('hint',this.hero,this.temple?'Печать у Мафусаила':'Ключ у Риордана');return false;}
+      if(!this.temple)return this.enterTemple();
       this.ended=true;this.event('win',this.hero);return true;
     }
     if(door.open&&[this.hero,this.ally,...this.foes].some(a=>distance(a,door)<148)){
@@ -336,6 +403,9 @@ class Expedition {
       ossuary:['angel','demon'],
       bridge:['goldUr','sunShield','gothic']
     }[name];
+    const boots={forge:'horsemen',chapel:'angelStep'}[name];
+    if(boots&&!this.found.has(boots)&&!this.drops.some(d=>d.item.id===boots))
+      this.place(this.copyItem(boots),this.rooms[name]);
     if(bonus)this.place(this.copyItem(pick(bonus)),this.rooms[name]);
     this.event('clear',this.hero);
   }

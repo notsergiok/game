@@ -7,7 +7,7 @@ const SCENES={
     title:'Книга казнённых',
     lines:[
       ['ally','«Узник. Повешен на рассвете». Странно. Вторая строка пуста. Неужели ты здесь один?'],
-      ['hero','Подпись Варга ещё тёплая. Смотри, чернила пульсируют в такт моему сердцу. Эта книга пьёт нашу жизнь.'],
+      ['hero','Подпись Риордана ещё тёплая. Смотри, чернила пульсируют в такт моему сердцу. Эта книга пьёт нашу жизнь.'],
       ['ally','На обороте план его тайника. Проявим чернила над свечой или сожжём наши имена?']
     ],
     choices:[
@@ -28,7 +28,7 @@ const SCENES={
         }}
     ],
     ends:{
-      plan:['ally','Вот оно. Варг велел замуровать дверь, а каменщик оставил нам подсказку.'],
+      plan:['ally','Вот оно. Риордан велел замуровать дверь, а каменщик оставил нам подсказку.'],
       blade:['ally','Этот ход мы уже нашли. А вот рапиру за книжным шкафом пропустили.'],
       ash:['hero','Чувствуешь, как легко дышать? Думаю, теперь мы доживём до обеда.']
     }
@@ -36,7 +36,7 @@ const SCENES={
   crypt:{
     title:'Имя на щите',
     lines:[
-      ['voice','До Варга ключи носил я. Он снял их с моего пояса и соскоблил моё имя с могильной плиты.'],
+      ['voice','До Риордана ключи носил я. Он снял их с моего пояса и соскоблил моё имя с могильной плиты.'],
       ['ally','Погоди. На ободе щита ещё можно разобрать… «Глеб, сын звонаря». Это ты?'],
       ['ghost','Да. Высеки моё имя на камне, и щит твой. Или скрепи клятву кровью. Тогда я пойду с тобой.']
     ],
@@ -60,14 +60,56 @@ const SCENES={
   }
 };
 
+const TEMPLE_SCENES={
+  archive:{
+    title:'Чужой почерк',
+    lines:[
+      ['hero','Узнаёшь этот почерк? «Если я приду с ним второй раз, не разрешай мне звонить».'],
+      ['ally','Мой. На последней странице ещё есть место. Здесь любое обещание становится правдой.'],
+      ['hero','Я могу вписать, что мы не умрём сегодня. Или что у тебя больше нет долгов.']
+    ],
+    choices:[
+      {name:'Записать наши имена',hint:'Восстановить здоровье обоих героев и все зелья.',pic:6,
+        resolve(){for(const a of [run.hero,run.ally]){a.hp=a.max;a.revive=0;}run.potions=4;
+          return ['life','Книга вернула обоим здоровье и наполнила все флаконы.'];}},
+      {name:'Вычеркнуть долг',hint:'Получить 12 единиц похвалы.',pic:7,
+        resolve(){run.praise+=12;return ['debt','Долг Друга погашен. Получено 12 единиц похвалы.'];}}
+    ],
+    ends:{
+      life:['ally','У тебя чернила на руках. А у меня снова есть пульс.'],
+      debt:['ally','Зря ты это сделал. Теперь он вспомнит моё имя.']
+    }
+  },
+  crypt:{
+    title:'Пустой колокол',
+    lines:[
+      ['voice','Сорок лет назад епископ вынул у колокола язык. Вместо него он подвесил моё сердце.'],
+      ['ally','Я помню, как ты звонил. Ещё до того, как здесь появился храм.'],
+      ['ghost','Отдайте сердце огню, и у Мафусаила станет меньше сил. Или простите меня и заберите мою броню.']
+    ],
+    choices:[
+      {name:'Оборвать звон',hint:'Епископ потеряет пятую часть максимального здоровья.',pic:3,
+        resolve(){const b=run.foes.find(e=>e.order==='bishop'&&e.hp>0);
+          if(!b){run.praise+=8;return ['silence','Звонарь оставил 8 единиц похвалы.'];}
+          b.max=Math.round(b.max*.8);b.hp=Math.min(b.hp,b.max);
+          return ['silence','Максимум здоровья Мафусаила снизился на 20%.'];}},
+      {name:'Простить звонаря',hint:'Получить легендарную готическую кирасу.',item:'gothic',
+        resolve(){run.place(run.copyItem('gothic',3),run.hero);return ['mercy','В гробнице осталась легендарная кираса.'];}}
+    ],
+    ends:{
+      silence:['ghost','Как тихо. Я и забыл, что снег падает беззвучно.'],
+      mercy:['ally','Он простил тебя раньше. Тогда, на площади, в день нашей казни.']
+    }
+  }
+};
 function openScene(){
-  const id=run.map,scene=SCENES[id],state=run.states[id];
+  const id=run.map,scene=(run.temple?TEMPLE_SCENES:SCENES)[id],state=run.states[id];
   if(!scene||!state||mode==='scene')return;
   run.goal=null;
   menuFrom='';
   const speakers={
     hero:['Узник',run.hero.worn.helm?'p0':'prisoner'],
-    ally:['Друг','p1'],voice:['Голос из камня','p0'],ghost:['Глеб','p0']
+    ally:['Друг','p1'],voice:['Голос из камня','p0'],ghost:[run.temple?'Звонарь':'Глеб','p0']
   };
   const wing='<svg aria-hidden="true"><use href="#wing"/></svg>';
   show('scene',scene.title,
@@ -102,8 +144,8 @@ function openScene(){
       controls=scene.choices.map((c,i)=>{
         const locked=c.cost!=null&&run.hero.hp<=c.cost;
         const icon=c.item?'<canvas width="144" height="144"></canvas>':'<i class="pic p'+c.pic+'"></i>';
-        const fallback=id==='archive'&&i===0&&run.locks.every(lock=>lock.open);
-        const hint=fallback?'Все тайники открыты. Забрать рапиру.':
+        const fallback=!run.temple&&id==='archive'&&i===0&&run.locks.every(lock=>lock.open);
+        const hint=run.temple&&id==='crypt'&&!i&&run.hasKey?'Получить 8 единиц похвалы.':fallback?'Все тайники открыты. Забрать рапиру.':
           locked?'Для клятвы Узнику нужно больше '+c.cost+' здоровья.':c.hint;
         return '<button class="story-option" data-index="'+i+'" '+(locked?'disabled':'')+'>'+
           icon+'<span><b>'+c.name+'</b>'+hint+'</span><kbd>'+(i+1)+'</kbd></button>';

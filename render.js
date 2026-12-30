@@ -46,7 +46,7 @@ const FX={
   dots:[],waves:[],words:[],marks:[],shake:0,red:0,freeze:0,
   reset(){
     for(const k of ['dots','waves','words','marks'])this[k]=[];
-    this.red=this.shake=this.freeze=0;
+    this.thread=null;this.flash=this.red=this.shake=this.freeze=0;
   },
   burst(a,color,n=15,spd=220,z=52){
     for(let i=0;i<n;i++){
@@ -70,6 +70,8 @@ const FX={
     this.words.push({x:a.x+rand(-19,19),y:a.y-109,c:color,v:value,t:.84,size});
   },
   update(dt){
+    if(this.flash)this.flash=Math.max(0,this.flash-dt);
+    if(this.thread&&(this.thread.life-=dt)<=0)this.thread=null;
     this.shake=Math.max(0,this.shake-dt*47);this.red=Math.max(0,this.red-dt*1.6);
     this.dots=this.dots.filter(p=>{
       p.x+=dt*p.dx; p.y+=dt*p.dy;p.z+=dt*p.dz;p.dz-=dt*800;
@@ -100,7 +102,7 @@ function sector(a,progress,r,cone,col){
   g.save();g.translate(a.x,a.y);g.scale(1,ISO);g.rotate(a.dir);
   g.beginPath();g.moveTo(0,0);g.arc(0,0,r,-cone,cone);g.closePath();
   g.fillStyle=col;g.globalAlpha=.13;g.fill();g.strokeStyle=col;g.lineWidth=2;g.globalAlpha=.72;g.stroke();
-  g.beginPath();g.moveTo(0,0);g.arc(0,0,r*progress,-cone,cone);g.closePath();
+  g.beginPath();g.moveTo(0,0);g.arc(0,0,r*clamp(progress,0,1),-cone,cone);g.closePath();
   g.globalAlpha=.28;g.fill();g.restore();
 }
 function ground(a,t){
@@ -228,12 +230,15 @@ function actor(a,t){
       g.fillStyle=blood;g.fillRect(a.x-w/2,y,w*a.hp/a.max,5);
     }
     if(a.wind||a.swing&&a.swing<.4){
-      const remaining=a.wind+(.4-a.swing)*(boss?.78:.64);
+      const remaining=(a.wind+(.4-a.swing)*(boss?.78:.64))/(a.attackRate||1);
       const ready=remaining<=.22&&a.kind!=='archer'&&!a.salvo;
       const col=ready?'#aeffff':'#ffb451';
       diamond(a.x,y-24,18,'#211613',col);label('!',a.x,y-15,col,25);
       if(ready)glow(a.x,y-23,57,'#78eaff',.5);
     }
+    if(a.order&&!boss&&!a.wind&&!a.stun&&(!a.swing||a.swing>=.4))
+      label(a.name,a.x,y-8,a.attackRate<1?'#e79a7b':'#e0caba',Math.max(14,10/view.s));
+    if(a.attackRate<1)label('↓',a.x+42,y+5,'#ff9947',18);
     if(a.stun)label('✦',a.x,y-6,'#fff2a1',24);
     if(a.dazed)for(let i=0;i<3;i++)diamond(a.x+Math.cos(i*TAU/3+t*6)*22,y-12+Math.sin(i*TAU/3+t*6)*5,4,'#e1c4ff');
     if(a.bleed)for(let i=0;i<3;i++)oval(a.x+Math.sin(i*14)*13,a.y-52+((t+i*.3)%1)*43,2.2,4.2,'#be3a37');
@@ -244,6 +249,25 @@ function label(value,x,y,color,size){
   g.save();g.font='600 '+size+'px Spectral, serif';g.textAlign='center';
   g.strokeStyle='#120906cc';g.lineWidth=3.5;g.strokeText(value,x,y);
   g.fillStyle=color;g.fillText(value,x,y);g.restore();
+}
+function scorchedStep(p,t){
+  const age=1.55-p.t,fade=Math.min(1,p.t*2);
+  g.save();g.translate(p.x,p.y);g.scale(1,ISO);g.rotate(p.dir);
+  g.globalAlpha=fade;
+  oval(-2,0,20,11,'#1b100dbd');
+  for(const s of [-1,1]){
+    oval(1,5*s,14,4.7,'#090605ed');
+    if(age<.71){
+      g.globalAlpha=(1-age/.71)*fade;
+      line(-12,5*s,9,7*s,'#ed5f18',2);line(9,7*s,13,3*s,'#fff08c',2);
+    }
+  }
+  g.restore();
+  for(let i=0;i<3;i++){
+    const r=5+age*7;
+    g.save();g.globalAlpha=fade*(.21-age*.07);
+    oval(p.x+Math.sin(4*t+i*.93)*age*11,p.y-7-age*(25+8*i),r,r*1.17,'#918d8c');g.restore();
+  }
 }
 function render(run,t){
   const v=view;
@@ -258,7 +282,16 @@ function render(run,t){
   landscape(run);
   for(const p of props)if(['bones','trap','debris'].includes(p.kind))drawProp(g,p,t);
   for(const [x,y,r] of run.marks)oval(x,y,r,r*.49,'#490709aa');
+  for(const foot of run.steps)scorchedStep(foot,t);
   for(const trap of run.hazards){
+    if(trap.seal){
+      const frac=1-trap.t/trap.life;
+      g.save();g.translate(trap.x,trap.y);g.scale(1,ISO);g.rotate(.26*t);
+      oval(0,0,trap.r,trap.r,'#9329ef35','#efc2ff',3);
+      oval(0,0,trap.r*frac,trap.r*frac,'#b44aed55','#ffd4ff',1.8);
+      for(let j=0;j<8;j++){g.rotate(Math.PI/4);line(0,-trap.r,trap.r*.72,trap.r*.72,'#e5b3ff9c',2);}
+      g.restore();continue;
+    }
     oval(trap.x,trap.y,trap.r,trap.r*ISO,'#ff351929','#ff5e29',2);
     const r=trap.r*clamp(1-trap.t/1.28,0,1);
     oval(trap.x,trap.y,r,r*ISO,'#ff752977');
@@ -281,6 +314,22 @@ function render(run,t){
     g.restore();
   }
   illuminance(run,t,lights);
+  if(FX.flash){
+    const h=run.hero,f=FX.flash/.37,r=1-f;
+    glow(h.x,h.y-14,280+160*r,'#ffef9f',f*.88);
+    glow(h.x,h.y-26,130,'#fffbea',f);
+    g.save();g.translate(h.x,h.y-26);g.globalAlpha=f;
+    for(let i=0;i<16;i++){
+      g.rotate(Math.PI/8);
+      line(24,0,(i%2?108:192)*(1+r),0,'#fffcdd',2.7*f);
+    }
+    g.restore();
+  }
+  if(FX.thread){
+    const {from,to,life}=FX.thread;
+    g.save();g.globalAlpha=life/.45;
+    line(from.x,from.y-61,to.x,to.y-50,'#c4fff3',3);glow(to.x,to.y-53,89,'#7effda',.6);g.restore();
+  }
   for(const d of doors)threshold(d,t,run);
   for(const d of run.points)if(onScreen(d)&&(d.hidden||shown(d)))pointOfInterest(d,t,run);
   for(const d of run.drops)if(onScreen(d))treasure(d,t,run);
@@ -338,7 +387,7 @@ function render(run,t){
 // World interaction targets are rendered at their actual walkable positions.
 // Text floats above the marker. It stays out of the way until pointed at.
 function gateName(d){
-  return d.exit?'На свободу':d.open?'Закрыть решётку':'Открыть решётку';
+  return d.exit?(run.temple?'Покинуть храм':'В Тёмный храм'):d.open?'Закрыть решётку':'Открыть решётку';
 }
 function threshold(d,t,run){
   const active=run.hover===d||run.goal===d||run.showNames;
@@ -348,7 +397,7 @@ function threshold(d,t,run){
   const god=DEITIES[dest],color=god?.color||(run.visited.has(dest)?'#9ed9e7':'#ffd78d');
   if(!active&&!forward&&!d.exit)return;
   const top=y-174+Math.sin(t*2.7)*3;
-  const title=d.exit?(run.hasKey?'Выход':'Нужен ключ'):god?'Алтарь · '+god.side:run.rooms[dest].short;
+  const title=d.exit?(run.hasKey?gateName(d):run.temple?'Нужна печать':'Нужен ключ'):god?'Алтарь · '+god.side:run.rooms[dest].short;
   glow(x,top,53,color,.24);
   diamond(x,top,14,'#211711',color);
   diamond(x,top,6,d.open?color:'#d8a56064',color);
@@ -383,7 +432,7 @@ function treasure(d,t,run){
   if(active)label(shortName(item),x,y-58,color,Math.max(20,13/view.s));
 }
 function shortName(item){
-  const name=({hellfire:'Огонь преисподней',angelLight:'Свет ангелов'})[item.id]||item.name;
+  const name=({horsemen:'Копыта всадников',angelStep:'Поступь ангела',hellfire:'Огонь преисподней',angelLight:'Свет ангелов'})[item.id]||item.name;
   return name+(item.rank?' +'+item.rank:'');
 }
 function targetAt(pos){

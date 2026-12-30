@@ -201,3 +201,26 @@
 @media(max-height:370px) and (orientation:landscape){
   #panel.gifts .close{top:.38rem;right:.5rem}
 }
+
+.pic:is(.p0,.prisoner),.pic.p1{
+  background-image:var(--hero-face);background-position:center;background-size:cover;
+}
+.pic.p1{background-image:var(--friend-face)}
+#panel:is(.chapter,.report,.fault){width:min(30rem,94vw);padding:1.55rem 1.65rem}
+#panel:is(.chapter,.report,.fault) p{font-size:max(13px,1rem);margin:.76rem auto}
+#panel:is(.chapter,.report,.fault) h2{font-size:1.78rem}
+#panel:is(.chapter,.report,.fault) .menu button{padding:.52rem .6rem;font-size:max(13px,.96rem)}
+#panel.chapter{background:radial-gradient(ellipse at 50% 0%,#35273f,#181421 45%,#100e14);border-color:#a591ae}
+#panel.chapter .sub{color:#d7bddf;letter-spacing:.1em}
+.temple #chapter,.temple #location svg{color:#d5b9e8}
+#panel.pause .menu{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:0}
+#panel.pause :is(#resume,#log-menu,#again,#act-two){grid-column:1/-1}
+#panel.pause #log-menu{color:#efcc8d}
+#panel.pause #again{color:#d39c88}
+#panel.pause #act-two{background:linear-gradient(#352837,#1a141c);color:#e4c9f8}
+#panel #last-report{margin-top:.7rem;font-size:.95rem}
+@media (max-height:510px) and (orientation:landscape){
+ #panel.pause .menu{margin-top:.42rem}
+ #panel.pause .menu button{grid-column:auto}
+ #panel.pause>.ornament{display:none}
+}

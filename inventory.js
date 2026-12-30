@@ -41,7 +41,7 @@ function inventoryView(initialTab) {
     if(Object.values(run.hero.worn).some(i=>i?.id===item.id))return 'На Узнике';
     if(Object.values(run.ally.worn).some(i=>i?.id===item.id))return 'На Друге';
     if(run.bag.some(i=>i.id===item.id))return 'В рюкзаке';
-    if(run.drops?.some(drop=>drop.item.id===item.id))return 'На полу в тюрьме';
+    if(run.drops?.some(drop=>drop.item.id===item.id))return 'На полу';
     return found(item)?'Найдено':'Не найдено';
   };
   const itemType=item=>item.slot==='main'?(item.twoHanded?'Двуручное оружие':'Одноручное оружие'):
@@ -60,9 +60,12 @@ function inventoryView(initialTab) {
     const model=createModel(display);
     model.dir+=facing[tab]*Math.PI/8;
     const ctx=$('#tryon').getContext('2d');
-    ctx.setTransform(2,0,0,2,220,220);
-    ctx.clearRect(-110,-110,220,220);
-    drawModel(ctx,model,.2,205);
+    // Keep the origin between the feet. Fitting the entire silhouette would
+    // shrink the body whenever the player turned a polearm towards the camera.
+    ctx.resetTransform();
+    ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    ctx.setTransform(2.5,0,0,2.5,280,490);
+    drawModel(ctx,model,.2,0);
   }
   function arrow(step){
     const text=step<0?'Повернуть влево':'Повернуть вправо';
@@ -123,7 +126,7 @@ function inventoryView(initialTab) {
     return '<div class="inv-person"><div class="inv-outfit">'+
       '<div class="inv-rack">'+['helm','chest','legs','boots'].map(wornSlot).join('')+'</div>'+
       '<div class="inv-stage"><div class="inv-figure">'+symbol('sun')+
-      '<canvas id="tryon" width="440" height="440" aria-label="'+(tab==='hero'?'Узник':'Друг')+'"></canvas>'+arrow(-2)+arrow(2)+'</div>'+
+      '<canvas id="tryon" width="560" height="560" aria-label="'+(tab==='hero'?'Узник':'Друг')+'"></canvas>'+arrow(-2)+arrow(2)+'</div>'+
       '<div class="inv-hands">'+wornSlot('main')+wornSlot('off')+'</div></div>'+
       '<div class="inv-rack">'+['back','arms','gloves'].map(wornSlot).join('')+'</div></div>'+
       '<dl class="inv-stats">'+metrics+'</dl></div>';
@@ -142,10 +145,13 @@ function inventoryView(initialTab) {
     cells+='<i class="socket blank" aria-hidden="true"></i>'.repeat(Math.max(0,30-run.bag.length));
     const hint=run.drops.some(drop=>!drop.auto)?'Нажмите на выложенный предмет, чтобы забрать его.':
       'Подойдите к добыче, чтобы забрать её.';
+    const bulkTitle='Утилизировать всё из рюкзака, кроме легендарных вещей';
     return '<section class="inv-storage"><div class="inv-line"><h3>Рюкзак</h3><span>'+run.bag.length+'</span>'+
+      '<button data-recycle-all aria-label="'+bulkTitle+'" title="'+bulkTitle+'"'+
+      (run.recyclable().length?'':' disabled')+'>Утилизировать всё</button>'+
       '<strong title="Утилизируйте ненужные вещи и тратьте похвалу на благословения.">'+symbol('sun')+'Похвала <b>'+run.praise+'</b></strong></div>'+
       '<div class="inv-pack">'+cells+(run.bag.length?'':'<span class="inv-empty">'+hint+'</span>')+'</div>'+
-      (run.bag.length?'<div class="inv-hint" aria-live="polite">'+dragHint()+'</div>':'')+'</section>';
+      '<div class="inv-hint" aria-live="polite">'+(run.bag.length?dragHint():'Утилизируйте ненужные вещи, чтобы получить похвалу.')+'</div></section>';
   }
   function codex(){
     const filters=Object.entries(categories).map(([id,[name]])=>
@@ -183,16 +189,51 @@ function inventoryView(initialTab) {
       '<div class="inv-gain"><strong>Высший ранг</strong></div>';
     return '<div class="inv-forge">'+preview+((blessing||salvage)?'<div class="inv-tools">'+blessing+salvage+'</div>':'')+'</div>';
   }
-  function promptRecycle(item){
-    confirming=item;
-    const gain=run.recycleValue(item);
-    const area=$('.inv-controls');
-    area.innerHTML='<div class="inv-check" role="alert"><strong>Утилизировать «'+item.name+'»?</strong>'+
-      '<p>Вещь исчезнет навсегда. Похвала '+run.praise+' → <b>'+(run.praise+gain)+'</b></p>'+
-      '<div class="inv-tools"><button data-cancel>Отмена</button>'+
-      '<button class="primary" data-confirm>Получить '+symbol('sun')+'+'+gain+'</button></div></div>';
-    area.scrollIntoView({block:'nearest'});
-    area.querySelector('[data-cancel]').focus({preventScroll:true});
+  function recycleOffer(all){
+    if(tab!=='hero'||(!all&&selection.bag==null))return null;
+    const items=all?[...new Set(run.recyclable())]:[current()];
+    const worn=[...Object.values(run.hero.worn),...Object.values(run.ally.worn)];
+    if(!items.length||items.some(item=>!item||!run.bag.includes(item)||worn.includes(item)||
+      item.ally||(all&&item.rarity===3)))return null;
+    return {all,items,gain:items.reduce((sum,i)=>sum+run.recycleValue(i),0)};
+  }
+  function promptRecycle(all){
+    const offer=recycleOffer(all);
+    if(!offer)return;
+    confirming=offer;
+    const {items,gain}=offer,n=items.length;
+    const word=n%100>=11&&n%100<=14?'вещей':n%10===1?'вещь':n%10>=2&&n%10<=4?'вещи':'вещей';
+    const title=all?n+' '+word+' из рюкзака':'«'+items[0].name+'»';
+    const warning=all?'Все вещи в рюкзаке, кроме легендарных, исчезнут навсегда. Надетые вещи сохранятся.':
+      (items[0].rarity===3?'Легендарная вещь':'Вещь')+' исчезнет навсегда.';
+    const dialog=$('#inv-confirm');
+    dialog.innerHTML=symbol('sun')+'<h3 id="inv-question">Утилизировать '+title+'?</h3>'+
+      '<p>'+warning+'</p><strong>Похвала '+run.praise+' → '+(run.praise+gain)+'</strong>'+
+      '<div class="inv-tools"><button data-cancel autofocus>Отмена</button>'+
+      '<button class="primary" data-confirm'+(all?' data-confirm-all':'')+'>Утилизировать '+symbol('sun')+'+'+gain+'</button></div>';
+    dialog.showModal();
+  }
+  function cancelRecycle(){
+    confirming=null;
+    $('#inv-confirm').close();
+  }
+  function confirmRecycle(){
+    if(!confirming)return;
+    const previous=confirming,offer=recycleOffer(previous.all);
+    cancelRecycle();
+    // Compare item identities, not their base ids. Equipping a copy of the
+    // same design or changing the grade invalidates the old confirmation.
+    if(!offer||offer.gain!==previous.gain||offer.items.length!==previous.items.length||
+      offer.items.some((item,index)=>item!==previous.items[index])){
+      build(null,true);
+      return;
+    }
+    const selected=current();
+    if(!(offer.all?run.recycleAll():run.recycle(offer.items[0])))return;
+    const index=run.bag.indexOf(selected);
+    const next=selection.slot?selection:index>=0?{bag:index}:
+      run.bag.length?{bag:Math.min(selection.bag,run.bag.length-1)}:null;
+    build(next,true);
   }
   function actions(item){
     if(tab!=='hero'||!item)return '';
@@ -247,8 +288,7 @@ function inventoryView(initialTab) {
       el.className=change>0?'higher':change<0?'lower':'';
     });
   }
-  function inspect(next,reveal=false){
-    confirming=null;
+  function inspect(next){
     selection=next;
     const item=current();
     for(const node of root.querySelectorAll('[data-slot],[data-bag],[data-catalog]')){
@@ -266,7 +306,7 @@ function inventoryView(initialTab) {
       btn.onpointerleave=e=>{if(e.pointerType==='mouse')compare(null);};
     }
     paint(detail);
-    if(reveal)detail.scrollIntoView({block:'nearest'});
+    detail.scrollTop=0;
   }
   function resetSelection(){
     if(tab==='book')return {catalog:catalog.find(categories[category][1])?.id};
@@ -296,6 +336,7 @@ function inventoryView(initialTab) {
     }
     paint($('#inv-main'));
     inspect(next||resetSelection());
+    window.paintFaces?.(root);
     if(bagScroll&&$('.inv-pack'))$('.inv-pack').scrollTop=bagScroll;
     panel.scrollTop=scroll;
   }
@@ -308,12 +349,11 @@ function inventoryView(initialTab) {
   function mutate(action){
     const item=current();
     if(!item||tab!=='hero')return;
+    const keepCostVisible=action.bless!=null&&$('#inv-detail').scrollTop>0;
     if(action.remove)run.unequip(action.remove);
     else if(action.equip)run.equip(item,action.equip);
     else if(action.bless!=null){
       if(!run.bless(item))return;
-    }else if(action.confirm!=null){
-      if(item!==confirming||selection.bag==null||!run.recycle(item))return;
     }else if(action.drop!=null)run.drop(item);
     else return;
     const same=other=>other===item||item.uid!=null&&other?.uid===item.uid;
@@ -324,7 +364,14 @@ function inventoryView(initialTab) {
     else if(index>=0)next={bag:index};
     else if(run.bag.length)next={bag:Math.min(selection.bag,run.bag.length-1)};
     build(next,true);
-    if(index>=0)root.querySelector('[data-bag="'+index+'"]').scrollIntoView({block:'nearest'});
+    if(keepCostVisible)$('#inv-detail').scrollTop=$('#inv-detail').scrollHeight;
+    if(index>=0){
+      // Reveal returned gear inside the pack without scrolling the whole panel.
+      const button=root.querySelector('[data-bag="'+index+'"]'),pack=button.parentNode;
+      if(button.offsetTop<pack.scrollTop)pack.scrollTop=button.offsetTop;
+      else if(button.offsetTop+button.offsetHeight>pack.scrollTop+pack.clientHeight)
+        pack.scrollTop=button.offsetTop+button.offsetHeight-pack.clientHeight;
+    }
   }
   function dragHint(){
     return matchMedia('(pointer:coarse)').matches?'Удержите вещь и перенесите на Узника или в ячейку.':
@@ -440,39 +487,47 @@ function inventoryView(initialTab) {
     '<button id="erik" data-person="hero"><i class="pic p0"></i>Узник<small>Ур. '+run.hero.level+'</small></button>'+
     '<button id="mira" data-person="ally"><i class="pic p1"></i>Друг<small>Ур. '+run.ally.level+'</small></button>'+
     '<button data-person="book"><i class="pic p7"></i>Кодекс</button></nav>'+
-    '<div id="inv-main"></div><footer><div id="inv-notes"></div><button id="done">Готово</button></footer></div>');
+    '<div id="inv-main"></div><footer><div id="inv-notes"></div><button id="done">Готово</button></footer>'+
+    '<dialog id="inv-confirm" aria-labelledby="inv-question"></dialog></div>');
   panel.classList.add('arsenal');
   const root=$('#inventory');
   root.onpointerdown=startDrag;
   root.onpointermove=moveDrag;
   root.onpointerup=root.onpointercancel=root.onlostpointercapture=finishDrag;
   root.onkeydown=e=>{
-    if(e.key==='Escape'&&confirming){
-      e.stopPropagation();inspect(selection);
-    }
+    if(!confirming)return;
+    // Let the dialog handle Tab and Space instead of triggering game hotkeys.
+    e.stopPropagation();
+    if(e.key==='Escape'){e.preventDefault();cancelRecycle();}
   };
+  $('#inv-confirm').oncancel=()=>{confirming=null;};
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button||drag)return;
     const data=button.dataset;
+    if(confirming){
+      if(data.cancel!=null)cancelRecycle();
+      else if(data.confirm!=null)confirmRecycle();
+      return;
+    }
     if(button.id==='done')back();
     else if(button.id==='inv-claim')reward();
     else if(data.person)change(data.person);
     else if(data.turn)turn(Number(data.turn));
     else if(data.kind){category=data.kind;build();}
-    else if(data.slot)inspect({slot:data.slot},true);
-    else if(data.bag!=null)inspect({bag:Number(data.bag)},true);
-    else if(data.catalog)inspect({catalog:data.catalog},true);
-    else if(data.recycle!=null)promptRecycle(current());
-    else if(data.cancel!=null)inspect(selection,true);
+    else if(data.slot)inspect({slot:data.slot});
+    else if(data.bag!=null)inspect({bag:Number(data.bag)});
+    else if(data.catalog)inspect({catalog:data.catalog});
+    else if(data.recycle!=null)promptRecycle(false);
+    else if(data.recycleAll!=null)promptRecycle(true);
     else if(data.talent){
       confirming=null;
       for(const selected of $('#inv-main').querySelectorAll('[aria-pressed=true]'))selected.setAttribute('aria-pressed','false');
       for(const slot of $('#inv-main').querySelectorAll('.fits'))slot.classList.remove('fits');
       const [,name,desc,pic]=learned().find(([key])=>key===data.talent);
       $('#inv-detail').innerHTML='<div class="inv-item"><i class="pic p'+pic+'"></i><div><small>Талант Узника</small><h3>'+name+'</h3></div></div><p>'+desc+'</p>';
-      $('#inv-detail').scrollIntoView({block:'nearest'});
-    }else if(data.equip||data.remove||data.drop!=null||data.bless!=null||data.confirm!=null)mutate(data);
+      $('#inv-detail').scrollTop=0;
+    }else if(data.equip||data.remove||data.drop!=null||data.bless!=null)mutate(data);
   };
   change(initialTab);
 }
