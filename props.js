@@ -133,7 +133,7 @@ window.drawProp=(()=>{
   const gold=['#251309','#553117','#985723','#c2883c','#edbd64','#fff1b6'];
   const stone=['#0c0b0b','#282628','#464344','#605b54','#8e887a','#afa58e'];
   let oxide;
-  function grain(c,x,y,w,h,strength=.65){
+  function grain(c,x,y,w,h,strength=.21){
     // Share one fine grain map between all the metal parts.
     if(!oxide){
       const rnd=dice(1587);
@@ -346,7 +346,7 @@ window.drawProp=(()=>{
       oval(c,x,y,7.4,4.6,'#070607','#241c16',1.3);
       oval(c,x,y-.9,5.8,2.4,'#0f0c0b');
     }
-    grain(c,-96,-62,192,124,.57);
+    grain(c,-96,-62,192,124,.19);
   }
   function trapHeat(c){
     c.save();c.transform(1,iso,-1,iso,0,-2);

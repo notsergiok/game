@@ -21,7 +21,7 @@ b{font-weight:400}
 i{font-style:normal}
 [hidden]{display:none!important}
 #world,#hud,#shade{position:fixed;inset:0;width:100%;height:100%}
-#world{cursor:crosshair}
+#world{cursor:crosshair;filter:saturate(.82) contrast(.965)}
 #hud{pointer-events:none;background:
  linear-gradient(180deg,#040405ce,#05050940 12%,transparent 23%,transparent 74%,#05040640 86%,#030302c9 100%),
  radial-gradient(ellipse at 50% 53%,transparent 52%,#04030545 78%,#030205b5 101%);

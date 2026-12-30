@@ -83,7 +83,7 @@ function ring(a,t,isHero){
   const radius=isHero?48:36, col=isHero?'#ffd780':'#74e6e5';
   g.save();g.translate(a.x,a.y); g.scale(1,.51);
   g.globalCompositeOperation='lighter';
-  g.globalAlpha=isHero?.84:.58;
+  g.globalAlpha=isHero?.68:.5;
   g.beginPath(); g.arc(0,0,radius,0,TAU);
   g.strokeStyle=col;g.shadowColor=col;g.shadowBlur=6;g.lineWidth=1.65;g.stroke();
   g.shadowBlur=0;g.globalAlpha*=.78;
@@ -131,16 +131,52 @@ function ground(a,t){
   oval(0,0,r*1.45,r*1.45,grad);
   g.restore();
 }
+const magicColors={fire:'#ff8648',venom:'#a5dc74',frost:'#8adff0',lightning:'#b0bdff',siphon:'#fd8280'};
+function thrustFX(a,p,col){
+  const s=a.strike;
+  const extend=1-(1-clamp((p-.16)/.24,0,1))**2;
+  const opacity=clamp((.81-p)/.36,0,1);
+  const reach=s.range;
+  const end={x:a.x+Math.cos(a.dir)*reach,y:a.y+Math.sin(a.dir)*reach*ISO};
+  const obstacle=run.terrain.ray(a,end);
+  const length=obstacle?distance(a,obstacle):reach;
+  const tip=length*extend;
+  if(tip<15)return;
+  g.save();g.translate(a.x,a.y);g.scale(1,ISO);g.rotate(a.dir);
+  // A narrow footprint on the ground, with the same width as the hit test.
+  const w=s.width;
+  g.globalAlpha=opacity*.54;
+  const ground=g.createLinearGradient(0,0,length,0);
+  ground.addColorStop(0,col+'00');ground.addColorStop(.8,col+'50');ground.addColorStop(1,col+'92');
+  g.fillStyle=ground;g.fillRect(0,-w,tip,w*2);
+  for(const sign of [-1,1])line(tip*.54,sign*w,tip,sign*w,col,1.8);
+  line(tip,-w,tip,w,col,2);
+  g.restore();
+  const origin=thrustOrigin(a);
+  g.save();g.translate(origin.x,origin.y);g.scale(1,ISO);g.rotate(a.dir);
+  g.globalCompositeOperation='lighter';
+  const trail=g.createLinearGradient(0,0,tip,0);
+  trail.addColorStop(0,col+'00');trail.addColorStop(.65,col+'66');trail.addColorStop(1,'#fff5d5');
+  for(const offset of w>=32&&['trident','pitchfork'].includes(s.id)?[-17,0,17]:[0]){
+    const x=tip-(offset?13:0);
+    g.globalAlpha=opacity*(offset ? .67 : 1);
+    line(tip*.15,offset,x,offset,trail,offset?4:6);
+    g.beginPath();g.moveTo(x,offset);g.lineTo(x-32,offset-6);g.lineTo(x-23,offset);g.lineTo(x-32,offset+6);
+    g.closePath();g.fillStyle=col;g.fill();
+  }
+  g.globalAlpha=opacity;glow(tip,0,34,col,.51);g.restore();
+}
 function swingFX(a){
   const p=a.swing;
   if(a.salvo||p<.19||p>.82||a.kind==='ally'||a.kind==='archer')return;
   const isHero=a.kind==='hero', heavy=a.combo===2;
   const r=isHero?(a.strike?.range||a.stats.range):a.reach;
-  const col=isHero?(a.strike?.style==='hell'?'#d935eb':a.strike?.style==='light'?'#fffbd9':heavy?'#ffb236':'#ffdd8e'):'#ff6638';
+  const col=isHero?magicColors[a.strike?.effect]||(a.strike?.style==='hell'?'#d935eb':a.strike?.style==='light'?'#fffbd9':heavy?'#ffb236':'#ffdd8e'):'#ff6638';
+  if(isHero&&a.strike?.style==='thrust'){thrustFX(a,p,col);return;}
   g.save();g.translate(a.x,a.y-36);g.scale(1,ISO);
   g.rotate(a.dir);if(a.combo===1)g.scale(1,-1);
   const part=(p-.19)/.63;
-  const arc=isHero && p>=.4 && a.arc?a.arc:heavy?(a.spin||a.perks.has('reach')?Math.PI:1.83):1.41;
+  const arc=isHero&&a.strike?a.strike.arc:heavy?(a.spin||a.perks.has('reach')?Math.PI:1.83):1.41;
   const start=-arc+2*arc*Math.max(0,part*1.52-.52), end=-arc+2*arc*Math.min(1,part*1.52);
   g.globalAlpha=Math.sin(part*Math.PI)*.82;
   g.globalCompositeOperation='lighter';
@@ -175,14 +211,14 @@ function actor(a,t){
   if(a.hurt)glow(0,-54,76,hero?'#ff3e1a':'#fff3d4',.63*a.hurt);
   if(a.slow)glow(0,-34,56,'#67d3ff',.37);
   if(a.burn)glow(0,-29,66,'#ff4400',.63);
-  if(a.poison)glow(0,-45,60,'#a4df36',.34);
+  if(a.venom||a.poison)glow(0,-45,60,'#a4df36',.34);
   g.restore();
   swingFX(a);
   if(hero&&a.counter)label('Ответный удар',a.x,a.y-145,'#b3fffe',22);
   if(!friend){
     const y=a.y-(boss?181:a.kind==='brute'?141:124);
     if(!boss){
-      const w=a.kind==='brute'?78:64;
+      const w=a.kind==='brute'?63:51;
       g.shadowColor='#080504';g.shadowBlur=4;
       g.fillStyle='#160d0a';g.fillRect(a.x-w/2-2,y-2,w+4,9);
       g.shadowBlur=0;
@@ -199,6 +235,9 @@ function actor(a,t){
       if(ready)glow(a.x,y-23,57,'#78eaff',.5);
     }
     if(a.stun)label('✦',a.x,y-6,'#fff2a1',24);
+    if(a.dazed)for(let i=0;i<3;i++)diamond(a.x+Math.cos(i*TAU/3+t*6)*22,y-12+Math.sin(i*TAU/3+t*6)*5,4,'#e1c4ff');
+    if(a.bleed)for(let i=0;i<3;i++)oval(a.x+Math.sin(i*14)*13,a.y-52+((t+i*.3)%1)*43,2.2,4.2,'#be3a37');
+    if(a.fatigue)label('↓',a.x-44,y+6,'#ecd194',19);
   }
 }
 function label(value,x,y,color,size){
@@ -252,6 +291,14 @@ function render(run,t){
     line(s.x,y,s.x-dx*46,y-dy*46,col,2.4);
     glow(s.x,y,17,col,.8);
     diamond(s.x,y,4,'#fff9e9');
+  }
+  if(run.arcEnd&&run.arcUntil>t){
+    const from=run.arcFrom,to=run.arcEnd;
+    let x=from.x,y=from.y-61;
+    for(let i=1;i<=8;i++){
+      const u=from.x+(to.x-from.x)*i/8,v=from.y-61+(to.y-from.y)*i/8+(i<8?Math.sin(i*78)*14:0);
+      line(x,y,u,v,'#8ba4fb70',9);line(x,y,u,v,'#d7eaff',2.4);x=u;y=v;
+    }
   }
   if(run.boltTime>0 && run.bolt){
     const from=run.hero,to=run.bolt;
@@ -307,7 +354,7 @@ function threshold(d,t,run){
   diamond(x,top,6,d.open?color:'#d8a56064',color);
   if(active||d.exit||forward){
     const high=top<view.y+view.h/view.s*.24;
-    label(title,x,high?y+42:top-22,color,Math.max(22,13/view.s));
+    label(title,x,high?y+42:top-22,color,Math.max(17,11/view.s));
   }
 }
 const treasureArt=new Map();
@@ -331,14 +378,13 @@ function treasure(d,t,run){
     drawLootIcon(ctx,item);treasureArt.set(item.id,c);
   }
   g.shadowColor='#100802';g.shadowBlur=6;
-  g.drawImage(treasureArt.get(item.id),x-24,y-47+rise,48,48);
+  g.drawImage(treasureArt.get(item.id),x-19,y-38+rise,38,38);
   g.restore();
   if(active)label(shortName(item),x,y-58,color,Math.max(20,13/view.s));
 }
 function shortName(item){
-  if(item.id==='hellfire')return 'Огонь преисподней';
-  if(item.id==='angelLight')return 'Свет ангелов';
-  return item.name;
+  const name=({hellfire:'Огонь преисподней',angelLight:'Свет ангелов'})[item.id]||item.name;
+  return name+(item.rank?' +'+item.rank:'');
 }
 function targetAt(pos){
   if(run.foes.some(e=>Math.abs(e.x-pos.x)<48&&pos.y>e.y-131&&pos.y<e.y+12))return null;
@@ -389,7 +435,7 @@ function pointOfInterest(d,t,run){
   g.globalAlpha=1;
   if(!done||selected||near||run.showNames){
     const top=y-(secret?67:DEITIES[d.room]?248:188);
-    label(pointLabel(d,run),x,top,c,Math.max(23,14/view.s));
+    label(pointLabel(d,run),x,top,c,Math.max(18,11/view.s));
   }
   g.restore();
 }

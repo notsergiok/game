@@ -1,0 +1,203 @@
+/* Compact in-game controls. Text and touch hit areas have their own minima. */
+#hud,#panel:not(.arsenal,.scene){
+  --gold:#c2aa84;--bright:#e2d2b5;--paper:#e5d9c6;
+  --metal:linear-gradient(145deg,#d6c299,#92785b 16%,#68533e 34%,#cfb488 51%,#796145 73%,#544331 84%,#ae956c);
+}
+#hud{
+  --pad:max(11px,1.16rem);--body:max(11px,.8rem);--caption:max(10px,.66rem);
+  --edge:#a18966;--tool:max(24px,1.68rem);
+  display:flex;flex-direction:column;align-items:flex-end;
+  text-shadow:0 1px 2px #070606,0 0 5px #080605c9;
+  background:linear-gradient(#0404059c,transparent 16% 84%,#03030288),
+    radial-gradient(ellipse at 50% 51%,transparent 63%,#04030529 85%,#03020592);
+}
+#hud button:hover,#panel:not(.arsenal,.scene) button:hover:not(:disabled){filter:brightness(1.17)}
+#hud .pic{filter:saturate(.8) contrast(.93)}
+#hud #party{top:var(--pad);gap:max(10px,.84rem);transform:none}
+#hero .portrait{width:3.36rem;height:3.36rem}
+#ally .portrait{width:2.68rem;height:2.68rem}
+#hud .portrait{padding:.14rem;box-shadow:0 0 0 1px #120e0b,0 0 0 2px #8674548a,0 2px 6px #050405b8}
+#hud .portrait .pic{border-width:1px}
+#hud .portrait b{
+  width:max(14px,1.08rem);height:max(14px,1.08rem);bottom:-.34rem;
+  font-size:var(--caption);border-color:var(--edge);box-shadow:0 0 0 1px #17120d,0 0 0 2px #6b5641;
+}
+#hud #hero .vitals{width:8.74rem}
+#hud #ally .vitals{width:7.22rem}
+#hud .vitals{gap:.17rem;margin-left:-.32rem;top:-.15rem}
+#hud .vitals strong{font-size:max(12px,.92rem);color:#ebdfcc;padding-left:.74rem}
+#hud #ally strong{font-size:max(11px,.82rem)}
+#hud .bar{
+  height:max(12px,.8rem);box-shadow:0 0 0 1px #100d0b,inset 0 0 0 1px #211817;
+  border-color:#a18b69;
+}
+#hud .bar i{inset:0;filter:saturate(.81)}
+#hud .bar b{
+  display:grid;place-items:center;font:400 var(--caption)/1 PT,sans-serif;
+  color:#fff1e4;text-shadow:0 1px 1px #100b08,0 0 3px #100b08;
+}
+#hud .bar:after{width:.23rem;height:.23rem;right:-.2rem;border-color:var(--edge)}
+#hud #energy{height:max(5px,.37rem);margin-top:.03rem}
+#hud #energy:after{display:none}
+#hud #ally{margin-left:.27rem}
+#hud #location{top:.78rem}
+#hud .ornament{font-size:var(--caption);gap:.46rem;letter-spacing:.16em}
+#hud .ornament svg{width:3.4rem;height:.89rem}
+#hud h1{font-size:max(15px,1.18rem);color:#ebdeca;letter-spacing:.02em}
+#hud #mapBtn{gap:.35rem;padding:.21rem 1.14rem;font-size:var(--body)}
+#hud #mapBtn b{font-size:var(--body);color:#deceba}
+#hud #mapBtn svg{width:.81rem;height:.81rem}
+#hud kbd{
+  font-size:var(--caption);min-width:.98rem;padding:0 .23rem;line-height:max(12px,.85rem);
+  color:#e4d3b9;border-color:#887356;
+}
+#hud #tools{top:var(--pad);gap:max(6px,.51rem)}
+#hud .tool{
+  width:var(--tool);height:var(--tool);border-color:#938269;color:#cdb590;
+  box-shadow:0 0 0 1px #130e0c,0 0 0 2px #71604167,inset 0 0 0 1px #171514,0 2px 4px #000a;
+}
+#hud .tool svg{width:59%;height:59%}
+/* Both stay in flow, so a two-line objective pushes the medals down. */
+#hud #quest,#hud #blessings{position:relative;right:auto;top:auto;margin-right:var(--pad)}
+#hud #quest,#hud #quest[hidden]~#blessings{margin-top:calc(var(--pad) + var(--tool) + .78rem)}
+#hud #quest{
+  padding:.29rem .51rem .32rem .92rem;
+  border-right:1px solid var(--edge);font-size:var(--body);
+}
+#hud #objective{text-align:right}
+#quest #score:empty{display:none}
+#hud #quest strong{font-size:max(12px,.86rem);gap:.35rem;margin-bottom:.16rem}
+#hud #quest svg{color:#cfad76;width:.86rem;height:.86rem}
+#hud #blessings{margin-top:max(6px,.43rem);gap:.49rem;padding:0;flex-direction:row}
+#hud #blessings i.evo-mark{width:max(22px,1.6rem);height:max(22px,1.6rem)}
+#hud .evo-mark b{
+  width:auto;min-width:max(12px,.82rem);height:max(12px,.82rem);border-radius:1rem;
+  padding-inline:.11rem;font:400 max(9px,.62rem)/1 PT,sans-serif;bottom:-.23rem;
+}
+#hud #blessings:after{font-size:var(--caption);padding:0 .24rem}
+#hud #boss{top:max(66px,5.45rem);width:min(50vw,16rem);font-size:max(13px,.89rem)}
+#hud #boss .bar{height:.52rem}
+#hud #actions{bottom:max(20px,1.54rem);gap:max(8px,.68rem)}
+#actions .left-wing,#actions .right-wing{width:3.81rem;height:1.05rem;color:#ac8d65}
+#hud #actions:before{inset:-.32rem -.68rem;border-color:#776146}
+#hud .skill{
+  width:max(29px,2.65rem);height:max(29px,2.65rem);padding:.14rem;
+  box-shadow:0 0 0 1px #130e0c,0 0 0 2px #705837,0 2px 5px #0d0a08;
+}
+#hud .skill.active{box-shadow:0 0 0 1px #eddaa8,0 0 .78rem #efb86573}
+#hud .skill .pic{border-width:1px}
+#hud .skill b{font-size:max(12px,.84rem);right:.19rem;bottom:.22rem}
+#hud .skill kbd{bottom:max(-13px,-.81rem);padding-inline:.23rem}
+#hud #equipment,#hud #controls{font-size:var(--body);gap:.63rem;bottom:max(19px,1.49rem)}
+#hud #equipment .skill{width:max(27px,2.33rem);height:max(27px,2.33rem)}
+#hud .keys{gap:.14rem}
+#hud .keys kbd{width:max(14px,1.02rem);height:max(14px,1.02rem);padding:0;line-height:max(12px,.89rem)}
+#hud .question{
+  height:max(15px,1rem);width:max(15px,1rem);font-size:var(--body);line-height:1;
+  display:grid;place-items:center;
+}
+#hud #levelBtn,#hud #useBtn{
+  padding:.34rem .59rem;gap:.4rem;border-color:#b7996e;color:#e7d3ad;font-size:var(--body);
+  box-shadow:0 0 0 1px #110d09,0 2px 5px #0e0c0988;
+}
+#hud #levelBtn{top:max(95px,9.03rem);box-shadow:inset 0 0 .64rem #f3d58425,0 0 .46rem #d9a1545c}
+#hud #levelBtn svg{width:.9rem;height:.9rem;color:#d4b17a}
+#hud #useBtn{bottom:max(64px,5.62rem)}
+#hud #feed{bottom:max(60px,5.21rem);gap:.18rem}
+#hud #feed div{font-size:var(--body);padding:.16rem 1.24rem .19rem .4rem;max-width:36vw}
+#hud #speech{font-size:max(13px,.94rem);bottom:max(68px,5.66rem);padding:.38rem 2.4rem}
+#hud #useBtn:not([hidden])~#speech{bottom:max(97px,7.87rem)}
+#hud #stick{scale:.72;transform-origin:0 0}
+/* Leave a larger transparent target around the reduced touch artwork. */
+.touch #hud{--tool:max(25px,1.99rem)}
+.touch #hud #actions{right:var(--pad);bottom:var(--pad);gap:max(10px,.8rem)}
+.touch #hud .skill{width:clamp(34px,4.35vw,55px);height:clamp(34px,4.35vw,55px)}
+.touch #hud #equipment{left:calc(var(--pad) + 37px);bottom:var(--pad)}
+.touch #hud #equipment .skill{width:max(30px,2.33rem);height:max(30px,2.33rem)}
+.touch #hud #controls{bottom:var(--pad)}
+.touch #hud .question{width:24px;height:24px;font-size:14px}
+.touch #hud :is(.tool,#mapBtn){position:relative}
+.touch #hud :is(.tool,.skill,.member,#levelBtn,#useBtn,#blessings,#controls,#mapBtn)::after{
+  content:"";position:absolute;inset:-4px;border:0;background:none;
+}
+.touch #hud #blessings::after{display:block}
+.touch #hud #mapBtn{min-height:24px}
+.touch #hud #speech{left:50%;max-width:90vw}
+@media(max-width:950px){
+  #hud{--pad:10px}
+  #hud .vitals{gap:2px}
+  #hud #location{top:8px}
+  #hud .bar b{font-size:10px}
+  #hud .bar{height:12px}
+  #hud #ally .vitals{width:max(85px,7.2rem)}
+}
+@media(max-width:690px){
+  #hud #party{gap:7px}
+  #hud #hero .portrait{width:31px;height:31px}
+  #hud #ally .portrait{width:26px;height:26px}
+  #hud .portrait b{min-width:12px;width:12px;height:12px;font-size:9px}
+  #hud #hero .vitals{width:min(21vw,84px)}
+  #hud #ally .vitals{width:min(21vw,74px)}
+  #hud #hero .vitals strong,#hud #ally .vitals strong{font-size:11px;line-height:1}
+  #hud #ally .bar b{font-size:9px;white-space:nowrap}
+  #hud #tools{gap:7px}
+  #hud #levelBtn{top:91px;font-size:11px}
+  #hud #quest{padding-left:7px}
+  #hud #quest strong{font-size:11px}
+  #hud .ornament svg{width:2.3rem}
+  #hud #speech{max-width:94vw;padding-inline:1rem}
+  #hud #feed{bottom:99px}
+  #hud #feed div{max-width:62vw}
+}
+@media(max-width:500px){
+  #hud #location{top:9px;max-width:34vw;white-space:normal;text-wrap:balance}
+  #hud #location .ornament{display:none}
+  #hud h1{font-size:13px;line-height:1.08}
+  #hud #mapBtn{padding-inline:4px;margin-top:1px}
+  #hud #quest{max-width:32vw;line-height:1.09}
+  #hud #boss{top:79px;width:37vw;font-size:12px}
+  #hud #speech{max-width:90vw}
+}
+@media(max-width:360px){
+  #hud #location{left:51.2%;max-width:29vw}
+  #hud h1{font-size:12px}
+  #hud #quest strong svg{display:none}
+  #hud #mapBtn svg{display:none}
+  #hud #boss{width:28vw;font-size:11px}
+}
+/* System panels keep the same artwork and dialogue type. */
+#panel:not(.arsenal,.scene){
+  border-color:#ad936e;outline-color:#776249;
+  box-shadow:0 14px 45px #040302a3,inset 0 0 0 3px #13100d,inset 0 0 0 4px #624d37;
+}
+#panel:not(.arsenal,.scene) .close{width:max(25px,1.72rem);height:max(25px,1.72rem);right:.93rem;top:.93rem;border-color:#937d5b;color:#d4bd97}
+#panel:not(.arsenal,.scene) .close svg{width:.89rem;height:.89rem}
+#panel:not(.arsenal,.scene) button.primary{
+  color:#f4e4c9;border-color:#b89766;
+  background:linear-gradient(#74382a,#501f18 69%,#59251a);
+  box-shadow:inset 0 0 0 2px #351b14,inset 0 0 0 3px #b6834c17,0 2px 4px #0005;
+}
+#panel:is(.pause,.win,.lose,.confirm,.help){width:min(30rem,93vw);padding:1.36rem 1.92rem 1.6rem}
+#panel.help{width:min(48rem,93vw)}
+#panel:is(.pause,.confirm,.win,.lose,.help,.map)>h2{font-size:1.75rem;color:#e9d6bc;margin:.34rem auto .61rem}
+#panel:is(.pause,.confirm,.win,.lose,.help,.map)>.ornament svg{width:3.92rem;height:.98rem}
+#panel:is(.pause,.confirm,.win,.lose,.help,.map)>.ornament .sun{width:1.51rem;height:1.51rem}
+#panel:is(.pause,.confirm,.win,.lose,.help,.map)>p,#panel .instructions{font-size:max(12px,.91rem);line-height:1.36}
+#panel:is(.pause,.confirm,.win,.lose,.help) button:not(.tool){font-size:max(13px,.93rem);padding:.57rem .83rem}
+#panel .menu{gap:.42rem;margin:.94rem 1.32rem 0}
+#panel .instructions{gap:.45rem;margin:.8rem auto;padding:.61rem 0}
+#panel .instructions b,#panel .stats b{color:var(--gold)}
+#panel .stats b{font-size:1.34rem}
+#panel.map .pin{width:.82rem;height:.82rem;box-shadow:0 0 0 1px #18130f,0 0 5px #07050699}
+#panel.map #dungeon button.place,#panel.map #dungeon .place{font-size:max(10px,.94rem)}
+#panel.map .map-key{font-size:max(11px,.88rem);color:var(--gold)}
+@media(max-width:690px),(max-height:500px){
+  #panel:is(.pause,.win,.lose,.confirm,.help){padding:1.27rem 1.42rem}
+  #panel:is(.pause,.confirm,.win,.lose,.help,.map)>h2{font-size:1.63rem}
+  #panel .instructions div{grid-template-columns:8rem 1fr;gap:.67rem}
+  #panel .menu{margin:.6rem .94rem 0}
+  #panel:not(.arsenal,.scene) .close{width:28px;height:28px}
+}
+@media(max-height:370px) and (orientation:landscape){
+  #panel.gifts .close{top:.38rem;right:.5rem}
+}

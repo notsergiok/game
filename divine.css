@@ -1,16 +1,17 @@
 /* Sanctuaries share one frame. The light, seal and inlays follow the deity. */
 #panel.shrine{
-  width:min(66rem,95vw);padding:.32rem;max-height:94dvh;
+  width:min(56rem,95vw);padding:.32rem;max-height:94dvh;
   background:#110e0c;
 }
 #panel.shrine>.ornament{display:none}
 #panel.shrine>.close{z-index:3;width:2.24rem;height:2.24rem}
 .vow{
+  --hue:color-mix(in srgb,var(--light) 77%,#c1ad99);
   --glow:color-mix(in srgb,var(--hue) 24%,transparent);
   --mist:color-mix(in srgb,var(--hue) 9%,transparent);
   --ink:#120f0d;
   display:grid;grid-template-columns:46% minmax(0,1fr);
-  min-height:min(41rem,83dvh);isolation:isolate;position:relative;
+  min-height:min(36rem,83dvh);isolation:isolate;position:relative;
   background:radial-gradient(ellipse at 75% 0,var(--mist),transparent 41%),var(--ink);
   outline:none;
 }
@@ -39,12 +40,12 @@
   animation:vow-flicker 6s ease-in-out infinite alternate;
 }
 .vow-vision canvas{
-  position:absolute;display:block;top:62%;left:48%;height:55%;width:92%;
+  position:absolute;display:block;top:59%;left:48%;height:54%;width:92%;
   transform:translate(-50%,-50%);object-fit:contain;
   filter:drop-shadow(0 0 .33rem var(--glow)) drop-shadow(.18rem .38rem .24rem #000a);
 }
 .vow-seal{
-  position:absolute;top:81%;left:48%;transform:translate(-50%,-50%);
+  position:absolute;top:77%;left:48%;transform:translate(-50%,-50%);
   width:57%;height:13%;border-radius:50%;
   background:radial-gradient(ellipse,#060407dc 17%,transparent 51%),
     repeating-conic-gradient(transparent 0deg 8deg,var(--glow) 9deg,transparent 10deg 15deg),var(--mist);
@@ -68,27 +69,32 @@
   100%{transform:translate(.18rem,-8rem)}
 }
 .vow-look{
-  position:absolute;bottom:4%;left:5%;width:86%;display:flex;
-  justify-content:center;align-items:center;gap:.82rem;
-  color:#f8e7ca;text-shadow:0 .12rem .24rem #000;font:600 1.12rem/1.15 Spectral,serif;
+  position:absolute;bottom:3.5%;left:3%;width:90%;
+  color:#eedec4;text-shadow:0 .12rem .24rem #000;
+  font:400 max(11px,.92rem)/1.2 PT,sans-serif;
 }
-.vow-look::before,.vow-look::after{
-  content:"";width:.36rem;height:.36rem;transform:rotate(45deg);
+.vow-look strong{
+  display:flex;justify-content:center;align-items:center;gap:.82rem;
+  font:600 max(13px,1.12rem)/1.16 Spectral,serif;color:var(--hue);
+  margin-bottom:.21rem;
+}
+.vow-look strong::before,.vow-look strong::after{
+  content:"";width:.31rem;height:.31rem;transform:rotate(45deg);
   background:var(--hue);outline:1px solid var(--glow);outline-offset:2px;
 }
 .vow-rite{
   display:flex;flex-direction:column;justify-content:space-evenly;
-  gap:1.45rem;min-width:0;padding:1.9rem 2.5rem 2rem 1.05rem;
+  gap:1.13rem;min-width:0;padding:1.56rem 1.84rem 1.62rem .89rem;
 }
-#panel .vow .ornament{display:flex;gap:1rem;font-size:.96rem;color:var(--hue)}
-#panel .vow h2{font-size:3.2rem;line-height:1.04;margin:.65rem auto .15rem;color:#fff1d0;text-shadow:0 .07rem .13rem #070403,0 0 1.18rem var(--glow)}
-.vow-title{font:600 1.18rem/1.25 Spectral,serif;color:var(--hue);letter-spacing:.04em}
-.vow blockquote{margin:1.06rem auto 0;max-width:27rem;font:italic 1.13rem/1.32 PT,sans-serif;color:#e4d3b9;text-wrap:balance}
-.vow-list{display:grid;gap:.88rem;grid-template-rows:1fr 1fr}
+#panel .vow .ornament{display:flex;gap:1rem;font-size:.84rem;color:var(--hue)}
+#panel .vow h2{font-size:2.56rem;line-height:1.04;margin:.44rem auto .11rem;color:#eedcbc;text-shadow:0 .07rem .13rem #070403,0 0 1.18rem var(--glow)}
+.vow-title{font:600 1.06rem/1.25 Spectral,serif;color:var(--hue);letter-spacing:.04em}
+.vow blockquote{margin:.89rem auto 0;max-width:25rem;font:italic max(12px,.99rem)/1.32 PT,sans-serif;color:#e4d3b9;text-wrap:balance}
+.vow-list{display:grid;gap:.71rem;grid-template-rows:1fr 1fr}
 #panel .vow button[data-vow]{
-  display:grid;grid-template-columns:4.4rem minmax(0,1fr) .72rem;
-  gap:1rem;align-items:center;text-align:left;font:400 1rem/1.2 PT,sans-serif;
-  padding:.95rem 1.08rem .95rem .81rem;border-color:#866948;
+  display:grid;grid-template-columns:3.32rem minmax(0,1fr) .59rem;
+  gap:.74rem;align-items:center;text-align:left;font:400 max(12px,.9rem)/1.23 PT,sans-serif;
+  padding:.79rem .89rem .79rem .68rem;border-color:#765e44;
   background:linear-gradient(105deg,#2d231a91,#0d0b0a 73%);
   box-shadow:inset 0 0 0 2px #0f0a08,0 .14rem .22rem #0009;
 }
@@ -99,7 +105,7 @@
   box-shadow:0 0 .89rem var(--mist),inset 0 0 0 2px #100b08,inset 0 0 0 3px var(--glow);
 }
 .vow [aria-pressed=true] .vow-mark{color:var(--hue);filter:drop-shadow(0 0 .38rem var(--glow))}
-.vow-list strong{display:block;font-size:1.33rem;color:#ffe7bf;line-height:1.16;margin-bottom:.4rem}
+.vow-list strong{display:block;font-size:1.16rem;color:#eddbbf;line-height:1.16;margin-bottom:.4rem}
 .vow-gain,.vow-loss{display:block;padding-left:1.07rem;position:relative}
 .vow-gain{color:#c6e4cb}
 .vow-loss{margin-top:.25rem;color:#f4aaa0}
@@ -107,7 +113,7 @@
 .vow-gain::before{content:"+";color:#8cd69f}
 .vow-loss::before{content:"−";color:#ff8d74}
 .vow-list button i{
-  width:.64rem;height:.64rem;background:#0e0b08;transform:rotate(45deg);
+  width:.51rem;height:.51rem;background:#0e0b08;transform:rotate(45deg);
   border:1px solid #b29060;box-shadow:0 0 0 2px #0e0b08;
 }
 .vow-list [aria-pressed=true] i{
@@ -115,8 +121,8 @@
   box-shadow:0 0 0 2px #271c11,0 0 0 3px var(--hue),0 0 .9rem var(--hue);
 }
 .vow footer{display:grid;grid-template-columns:1fr 1.7fr;gap:.94rem}
-#panel .vow footer button{display:flex;justify-content:center;align-items:center;gap:.63rem;font-size:1.16rem;min-height:3.18rem}
-.vow footer svg{color:#ffdd88;flex-shrink:0;width:1.28em;height:1.28em}
+#panel .vow footer button{display:flex;justify-content:center;align-items:center;gap:.51rem;font-size:max(12px,1rem);min-height:2.68rem;padding:.51rem}
+.vow footer svg{color:#d8bf90;flex-shrink:0;width:1.15em;height:1.15em}
 @media(max-width:980px),(max-height:600px){
   .vow{grid-template-columns:42% 1fr}
   .vow-rite{padding:1.48rem 1.78rem 1.48rem .68rem;gap:1.26rem}
@@ -128,9 +134,9 @@
   .vow-vision{
     height:clamp(17rem,34dvh,31rem);mask-image:none;
   }
-  .vow-vision canvas{height:57%;top:59%;left:50%}
-  .vow-look{left:7%;bottom:1%}
-  .vow-seal{left:50%;top:77%;width:43%}
+  .vow-vision canvas{height:53%;top:55%;left:50%}
+  .vow-look{left:5%;bottom:1.65%}
+  .vow-seal{left:50%;top:72%;width:43%}
   .vow-rite{padding:1.2rem 1.4rem 1.5rem;gap:1.12rem}
   #panel .vow .ornament{font-size:.9rem}
   #panel .vow h2{font-size:2.54rem;margin-top:.4rem}
@@ -154,6 +160,8 @@
 }
 @media(max-width:660px) and (orientation:portrait) and (max-height:716px){
   .vow-vision{height:clamp(14rem,calc(89dvh - 31rem),30dvh)}
+  .vow-vision canvas{height:52%;top:51%}
+  .vow-seal{top:68%}
   .vow-rite{padding:.96rem 1rem 1.14rem;gap:.8rem}
   #panel .vow h2,.vow-title{display:inline-block;vertical-align:middle}
   #panel .vow h2{font-size:2rem;margin:.35rem .65rem .25rem 0}

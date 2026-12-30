@@ -5,9 +5,72 @@ const SLOTS = {
   main:'Правая рука',off:'Левая рука',helm:'Голова',chest:'Торс',
   legs:'Ноги',boots:'Ступни',arms:'Руки',gloves:'Перчатки',back:'Плащ'
 };
-const CATALOG = {};
+const CATALOG={}, blueprints={};
+const effectNames={
+  fire:'Пламя', venom:'Яд', frost:'Иней', siphon:'Жатва', lightning:'Гроза',
+  refuge:'Обет', vigor:'Живица', thorns:'Тернии', haste:'Попутный ветер'
+};
+const physicalNotes={
+  blunt:'Шанс травмы 42%.',pierce:'Игнорирует броню.',cut:'Кровотечение на 3 с.',arcane:''
+};
+const enchantments={
+  fire:n=>'Поджог на 2 с, '+n+' урона/с.',
+  venom:n=>'Отравление на 4 с, '+n+' урона/с.',
+  frost:n=>'Замедление на 45% на '+n+' с.',
+  siphon:n=>'Удар возвращает '+n+' здоровья.',
+  lightning:n=>'Молния бьёт соседа на '+n+' или саму цель вполсилы.',
+  refuge:n=>'Парирование лечит на '+n+'.',
+  vigor:n=>'После победы восстанавливает '+n+' здоровья.',
+  thorns:n=>'Возвращает '+n+' урона в ближнем бою.',
+  haste:n=>'Рывок возвращает '+n+' выносливости.'
+};
+// A catalogue entry is the starting grade for that design. Individual copies
+// can roll a higher grade or be blessed, without ever modifying the blueprint.
+function craftItem(id,rarity=blueprints[id].rarity,rank=0){
+  const b=blueprints[id], item={...b,rarity,rank};
+  const legendary=rarity===3;
+  let effect='',power=0;
+  if(b.weapon){
+    const type=b.ally||b.style==='thrust'?'pierce':
+      ['hell','light'].includes(b.style)?'arcane':
+      ['crush','chain','burn'].includes(b.style)&&!['halberd','bronzeAxe'].includes(id)?'blunt':'cut';
+    item.damageType=type;
+    item.damage=Math.round(b.damage*(1+.075*rarity+.065*rank));
+    item.interval=+(b.interval/(1+.055*rarity+.027*rank)).toFixed(3);
+    const defensive=type==='blunt'||['rapier','sabre','shashka','katana','yataghan','broadsword','bastard','falchion','flamberge','claymore'].includes(id);
+    if(defensive){
+      item.guard=2*rarity+rank;
+      item.armor=rarity+rank;
+    }
+    if(rarity>=2&&type!=='arcane'){
+      if(['flamberge','broadsword','halberd','bardiche','torch','ebonyBow','sabre'].includes(id))effect='fire';
+      else if(['katana','rapier','sickleSword','pitchfork','shashka','kisten','falchion'].includes(id))effect='venom';
+      else if(['trident','pike','naginata','glaive','lucerne'].includes(id))effect='frost';
+      else if(['warhammer','morningstar','flail','club','starBow'].includes(id))effect='lightning';
+      else effect='siphon';
+      power=({fire:8,venom:5,frost:2,siphon:3,lightning:22})[effect];
+    }
+    if(b.style==='light')effect='siphon',power=3;
+    if(b.style==='hell')effect='lightning',power=18;
+  }else{
+    item.armor=(b.armor||0)+Math.max(0,rarity-b.rarity)+rank;
+    if(b.shield)item.block=Math.max(5,b.block-rank-Math.max(0,rarity-b.rarity));
+    if(rarity>=2){
+      effect=({off:'refuge',arms:'refuge',chest:'thorns',boots:'haste',legs:'haste',helm:'vigor',gloves:'vigor',back:'vigor'})[b.slot];
+      power=({refuge:4,vigor:3,thorns:12,haste:4})[effect];
+    }
+  }
+  item.effect=effect;
+  item.power=legendary?Math.ceil(power*1.5):power;
+  item.effectText=[physicalNotes[item.damageType],effect&&effectNames[effect]+' · '+enchantments[effect](item.power)].filter(Boolean).join(' ');
+  return item;
+}
 function registerItem(id,name,slot,rarity,props){
-  CATALOG[id]=Object.freeze({id,name,slot,rarity,origin:'Тюремный арсенал',desc:'',...props});
+  blueprints[id]=Object.freeze({id,name,slot,rarity,origin:'Тюремный арсенал',desc:'',...props});
+  CATALOG[id]=Object.freeze(craftItem(id));
+}
+function effectPower(actor,effect){
+  return Object.values(actor.worn||{}).reduce((n,i)=>n+(i?.effect===effect?i.power:0),0);
 }
 // id, label, hands, damage, reach, seconds per swing, rarity, attack style
 const weaponData=[
@@ -48,7 +111,7 @@ const techniques={
   crush:'Сильнее отбрасывает врагов. Третий удар ненадолго оглушает.',
   sweep:'Широкий взмах задевает и врагов сбоку.',
   edge:'Третий удар серии наносит двойной урон.',
-  thrust:'Узкий сектор атаки. Дальний конец оружия наносит на 40% больше урона.',
+  thrust:'Прямой выпад. Последняя треть длины даёт +40% к урону.',
   chain:'Груз на гибкой связке. Удар замедляет врага на секунду.',
   burn:'Поджигает цель на 2 секунды. Огонь наносит 5 урона в секунду.',
   hell:'Круговой удар чёрным пламенем. Ожог наносит 14 урона в секунду.',
@@ -64,7 +127,7 @@ for(const [id,name,rarity,damage,interval] of [
   ['ebonyBow','Тисовый лук',2,19,.75],['starBow','Лук закатной звезды',3,22,.69]
 ]){
   registerItem(id,name,'main',rarity,{weapon:'bow',twoHanded:true,damage,interval:interval*1.65,range:815,ally:true,
-    origin:'Снаряжение Друга',desc:'Друг сам выбирает лук и ведёт огонь.'});
+    origin:'Снаряжение Друга',desc:'Друг сама выбирает лук и ведёт огонь.'});
 }
 for(const [id,name,shield,block,rarity] of [
   ['buckler','Круглый щит','round',19,0],['kite','Каплевидный щит','heater',14,1],
@@ -154,9 +217,11 @@ function calcStats(a){
   damage*=factors.force*(has('power')?1.45:1)*(has('pierce')?1.15:1);
   range*=factors.reach;
   interval*=(has('haste')?.8:1)/(has('pace')?1.4:1);
-  const armor=Math.round(100-(100-Math.min(50,sum('armor')))*(has('armor')?.72:1));
+  // Preserve armour gains past 40% with diminishing returns.
+  const plates=sum('armor'),defense=plates<=40?plates:40+(plates-40)*.35;
+  const armor=Math.round(100-(100-Math.min(68,defense))*(has('armor')?.72:1));
   return {damage:Math.round(damage),range:Math.round(range),interval:+interval.toFixed(3),
-    speed:Math.round((100+sum('speed'))*(hasGift(a,'marble')?.85:1)-100),armor,block:w.off?.block||(off?30:main.twoHanded?29:34)};
+    speed:Math.round((100+sum('speed'))*(hasGift(a,'marble')?.85:1)-100),armor,block:Math.max(4,(w.off?.block||(off?30:main.twoHanded?29:34))-sum('guard'))};
 }
 function drawLootIcon(ctx,item){
   if(!item)return;

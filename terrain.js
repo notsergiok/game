@@ -166,11 +166,6 @@ class Terrain {
       }
     return false;
   }
-  onTrapLine(a,b){
-    const count=Math.ceil(distance(a,b)/55);
-    for(let i=1;i<count;i++)if(this.at(a.x+(b.x-a.x)*i/count,a.y+(b.y-a.y)*i/count)?.trap)return true;
-    return false;
-  }
   constrain(a){
     // Circle against the four faces and corners of every nearby solid cell.
     let x=a.x/200+a.y/124,y=a.y/124-a.x/200;
@@ -187,7 +182,7 @@ class Terrain {
     a.x=100*(x-y);a.y=62*(x+y);
   }
   // Cardinal A* keeps wide actors out of diagonal cracks. End next to a solid
-  // target instead of routing onto it. Avoid live traps unless no bypass exists.
+  // target instead of routing onto it. Dormant traps are ordinary floor.
   path(a,b,doors=false){
     const start=this.at(a.x,a.y),end=this.at(b.x,b.y);if(!start||!end)return [];
     const estimate=t=>Math.abs(t.i-end.i)+Math.abs(t.j-end.j);
@@ -205,7 +200,7 @@ class Terrain {
       for(const [i,j] of axes){
         const next=this.tile(t.i+i,t.j+j);
         if(this.blocked(next,doors))continue;
-        const cost=node.cost+(next.trap?8:1);
+        const cost=node.cost+1;
         if(cost>=(best.get(next)??Infinity))continue;
         best.set(next,cost);open.push({tile:next,cost,f:cost+estimate(next),prev:node});
       }

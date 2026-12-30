@@ -75,12 +75,22 @@ function event(name,a,n,dir){
     case 'drop': FX.burst(a,ratingColors[n.rarity],8,120,4);break;
     case 'collect':feed('+ '+shortName(n),ratingColors[n.rarity]);sound('click',a);break;
     case 'allyItem':feed('Друг · '+shortName(n),'#86d4d1');break;
-    case 'talent':feed('Друг изучил «'+n[1]+'»','#86d4d1');sound('level');break;
+    case 'talent':feed('Друг изучила «'+n[1]+'»','#86d4d1');sound('level');break;
     case 'clear':if(!run.hasKey)say('Путь свободен. Осмотрите добычу.',2);break;
     case 'key':say('Ключ у вас. Теперь можно выйти на свободу.',3);sound('bell');break;
     case 'travel':roomUI();if(n)say('<b>Друг</b> · '+run.area.text,2.7);break;
     case 'gate':sound('gate',a);break;
-    case 'spike':sound('sword',a,.52);break;
+    case 'recycle':feed('Похвала +'+run.recycleValue(n),'#f1cb87');sound('click',a);break;
+    case 'bless':feed('Благословение · '+shortName(n),'#ffe0a6');sound('bell',a,.68);break;
+    case 'transform':
+      showMedals();feed(DEITIES[n].side+' '+a.devotion[n]+' · '+MUTATIONS[n][a.devotion[n]-1],DEITIES[n].color);
+      FX.wave(a,DEITIES[n].color,146);break;
+    case 'bleed':case 'arc':
+      FX.text(a,n,name==='arc'?'#d7eaff':'#f69784',19);
+      FX.burst(a,name==='arc'?'#bbceff':'#ac2420',6,80);break;
+    case 'lightning':run.arcFrom=a;run.arcEnd=n;run.arcUntil=time+.17;sound('bow',a,.52);break;
+    case 'injury':
+      FX.text({...a,y:a.y-39},({slow:'Хромота',fatigue:'Слабость',dazed:'Смятение',stun:'Оглушение'})[n],'#f4dbb1',21);break;
     case 'smash':FX.burst(a,'#cb914a',26,211,42);sound('heavy',a);break;
     case 'impact':FX.burst(a,'#f1bc72',7,94,50);sound('block',a,.4);break;
     case 'burn':FX.burst(a,'#fb5832',12);FX.text(a,n,'#ff9348');break;
@@ -110,7 +120,7 @@ function event(name,a,n,dir){
       if(name==='parry'){FX.freeze=.08;FX.wave(a,'#9ccfff',147);}
       sound(name,a);break;
     case 'heal':FX.text(a,'+'+n,'#83ec9d');FX.burst(a,'#89df93',16,150);break;
-    case 'down':say('Друг ранен. Он вернётся в бой через 9 секунд.');break;
+    case 'down':say('Друг ранена. Она вернётся в бой через 9 секунд.');break;
     case 'rage':say('Ярость надзирателя');sound('bell');break;
     case 'hint':say(n,1.08);break;
 
@@ -218,7 +228,7 @@ function pause(){
 function help(){
   menuFrom=mode;
   show('help','Управление',
-    '<p>Узник очнулся в темнице. Кто-то в капюшоне протягивает руку. «Зови меня Друг».  Выберите свой путь к Варгу и отберите ключ.</p>'+
+    '<p>Узник очнулся в темнице. Лучница с серебряной прядью протягивает руку. «Зови меня Друг».  Выберите свой путь к Варгу и отберите ключ.</p>'+
     '<div class="instructions">'+[
       ['WASD · Стрелки','Бег. Мышь задаёт направление удара и блока.'],
       ['ЛКМ · J','Удар стоит 11 выносливости. J нацеливается на врага или ящик. Третий удар усилен.'],
@@ -226,16 +236,17 @@ function help(){
       ['Замах врага','Стальная дуга спереди поглощает 68% урона оружия. Обойдите врага или парируйте. Попадание во время вашего удара прервёт серию и нанесёт в полтора раза больше урона.'],
       ['Пробел','Рывок в сторону движения. На мгновение вы неуязвимы. Расход выносливости — '+dashCost(run.hero)+'.'],
       ['Q','Выпить зелье и вернуть '+potionPower(run.hero)+' здоровья.'],
-      ['I · Tab','Сменить экипировку и проверить улучшения.'],
+      ['I · Tab','Перетащите вещь на Узника или на ячейку. Утилизируйте лишнее и тратьте похвалу на благословения.'],
       ['E · Щелчок','Открыть или закрыть решётку, осмотреть находку. Щелчок по метке подводит к ней.'],
-      ['Укрытие','Колонны, решётки и ящики останавливают стрелы. Ящики и бочки можно разбить. Шипы мигают перед ударом.'],
-      ['G','Преображения. Таланты и молитвы меняют тело. У каждого алтаря можно принять один дар.'],
+      ['Оружие','Выпад бьёт по прямой и пробивает броню. Лезвия вызывают кровотечение, дробящие удары могут травмировать.'],
+      ['Укрытие','Колонны, решётки и ящики останавливают стрелы. Ящики и бочки можно разбить. Шипы пока обезврежены.'],
+      ['G','Преображения. Талант даёт 1 ступень, молитва даёт 3. Нажмите на портрет Друга, чтобы увидеть её изменения.'],
       ['Тайники','Ищите трещины с бирюзовыми искрами. Подойдите и нажмите E.'],
       ['M · Alt','Карта тюрьмы. Удерживайте Alt, чтобы увидеть добычу и трещины.'],
-      ['U','Изучить талант Узника. Друг развивается сам.'],
+      ['U','Изучить талант Узника. Друг развивается сама.'],
       ['Esc · N · F','Пауза, звук и полный экран.']
     ].map(([label,txt])=>'<div><b>'+label+'</b><span>'+txt+'</span></div>').join('')+
-    '</div><p>Золотая полоса показывает запас выносливости. Друг стреляет сам. Если он падёт, он вернётся через 9 секунд.</p>'+
+    '</div><p>Золотая полоса показывает запас выносливости. Друг стреляет сама. Если она падёт, то вернётся через 9 секунд.</p>'+
     '<p>На сенсорном экране ведите пальцем слева для бега. Кнопки справа выбирают цель автоматически.</p><button id="understood" class="primary">Понятно</button>');
   $('#understood').onclick=back;
 }
@@ -244,7 +255,7 @@ function equipment(tab){
 }
 function createModel(a){
   const m=createActor(a.kind,0,0);
-  m.dir=a.kind==='hero'?.94:.48;m.gear=a.gear;
+  m.dir=a.kind==='hero' ? .94 : 1.35;m.gear=a.gear;
   return m;
 }
 function atlas(){
@@ -308,9 +319,9 @@ function formatTime(seconds){
 function finish(result){
   let record=0;
   try{
-    record=Number(localStorage.getItem('blackSunEscape4'))||0;
+    record=Number(localStorage.getItem('blackSunEscape5'))||0;
     if(result==='win' && (!record||run.elapsed<record)){
-      record=run.elapsed;localStorage.setItem('blackSunEscape4',String(record));
+      record=run.elapsed;localStorage.setItem('blackSunEscape5',String(record));
     }
   }catch{}
   show(result,result==='win'?'На свободе':'Вы пали',

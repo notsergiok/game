@@ -108,23 +108,19 @@ test('Pits stop bodies but not arrows. Melee can destroy wooden cover but not st
   }
 });
 
-test('Spike traps deal damage once per cycle and cannot be parried',()=>{
-  const game=new Run(()=>{},77), h=game.hero;
-  const trap=game.terrain.traps.find(t=>t.room==='cell');
-  placeActor(h,trap);
-  game.player(dt,{...idle,guard:true,aim:trap});
-  const pulse=phase=>{
-    game.elapsed=7.2+phase-trap.offset;
-    h.inv=0;
-    game.worldStep(0);
-  };
-  pulse(2.2);
-  assert.equal(h.hp,h.max);
-  pulse(3.4);pulse(3.45);
-  assert.equal(h.hp,h.max-30);
-  pulse(.1);pulse(3.3);
-  assert.equal(h.hp,h.max-60);
-  assert.equal(game.parries,0);
+test('Dormant traps stay on the map without pulse, damage, path penalty or ambient fire',()=>{
+  const game=new Run(()=>{},77),h=game.hero,terrain=game.terrain;
+  game.foes=[];game.awake=true;
+  const trap=terrain.traps.find(t=>t.room==='cell');
+  assert.ok(trap);
+  assert.ok(!terrain.blocked(terrain.grid[trap.id]));
+  for(const name of ['cell','forge','court']){
+    stand(game,name,name==='cell'?trap:game.rooms[name]);
+    simulate(game,8);
+    assert.ok(terrain.traps.every(t=>!t.phase));
+    assert.equal(game.hazards.length,0);
+    assert.equal(h.hp,h.max);
+  }
 });
 
 test('A perfect parry stuns, restores stamina, retaliates and empowers just the next swing',()=>{
@@ -381,7 +377,7 @@ test('Distinct copies can be paired, stowed or swapped without losing or duplica
   assert.equal(h.worn.main,first);
   assert.equal(h.worn.off,shield);
   assert.ok(game.bag.includes(second));
-  assert.equal(h.stats.block,19);
+  assert.equal(h.stats.block,19-first.guard);
   assert.ok(game.equip(two));
   assert.equal(h.gear.shield,'none');
   assert.equal(game.equip(game.bag.find(i=>i.id==='buckler'),'main'),false);
@@ -467,10 +463,10 @@ test('The Friend picks separate loot and talents. Offers are stable, diverse and
   assert.equal(new Run(()=>{},77).hero.perks.size,0);
 });
 
-test('Each school has three stages. Talents work before prayer, and gifts respect the cap',()=>{
+test('Each school has eighteen stages. Talents work before prayer, and gifts respect the cap',()=>{
   for(const [school,god] of Object.entries(DEITIES)){
     const game=new Run(()=>{},77),h=game.hero;
-    assert.equal(MUTATIONS[school].length,3);
+    assert.equal(MUTATIONS[school].length,18);
     assert.equal(h.gear.devotion[school],0);
     for(const e of game.foes.slice(0,LEVEL_AT[2]))game.hit(e,h,9999);
     assert.equal(game.pending.length,3);
@@ -483,10 +479,14 @@ test('Each school has three stages. Talents work before prayer, and gifts respec
       assert.equal(h.gifts.length,0);
     }
     pray(game,school,god.gifts[0]);
-    assert.equal(h.devotion[school],3);
+    assert.equal(h.devotion[school],6);
     assert.ok(!game.pray(god.gifts[1]));
     give(game,'hauberk');
-    assert.equal(h.gear.devotion[school],3);
+    assert.equal(h.gear.devotion[school],6);
+    for(let i=0;i<36;i++)game.schoolExperience();
+    assert.equal(h.devotion[school],18);
+    assert.equal(game.ally.gear.devotion[school],18);
+    assert.equal(game.ally.gear.gifts.length,0);
     assert.equal(h.gear.gifts.length,1);
   }
 });
@@ -648,7 +648,7 @@ function pray(game,god,id){
   const stage=game.hero.devotion[god];
   assert.ok(game.pray(id));
   assert.ok(game.hero.gear.gifts.includes(id));
-  assert.equal(game.hero.gear.devotion[god],Math.min(3,stage+1));
+  assert.equal(game.hero.gear.devotion[god],Math.min(18,stage+3));
 }
 
 test('Only prayer at an altar awards a gift. Equipment, revisits and secondary prayers preserve it',()=>{

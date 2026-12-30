@@ -8,19 +8,21 @@ class Expedition {
     this.rooms=floor.rooms;this.locks=floor.locks;
     this.roomCount=Object.keys(this.rooms).length;
     this.event=event;
-    this.serial=0;this.found=new Set();this.bag=[];this.visited=new Set();this.discovered=new Set();
+    this.serial=0;this.praise=0;this.broken={barrel:0,crate:0};this.found=new Set();this.bag=[];this.visited=new Set();this.discovered=new Set();
     this.states={};this.elapsed=0;this.kills=0;this.parries=0;this.potions=3;
     this.pending=[];this.talentChoices=[];this.hasKey=false;this.ended=false;
     const base=this.rooms.cell;
     this.terrain=new Terrain(floor,this.seed);
     this.doors=this.terrain.doors;this.points=this.terrain.points;
     this.shots=[];this.drops=[];this.marks=[];this.hazards=[];this.foes=[];
-    this.hazardCD=2.7;this.familiarCD=2;this.inHall=false;this.age=0;this.awake=false;this.goal=null;
+    this.familiarCD=2;this.inHall=false;this.age=0;this.awake=false;this.goal=null;
     this.hero=createActor('hero',base.x,base.y+62);
     this.hero.dir=-.28;
     this.hero.devotion={solace:0,ruin:0,spiral:0};
     this.ally=createActor('ally',base.x-162,base.y+90);
     this.ally.dir=.38;
+    this.hero.schoolPoints={solace:0,ruin:0,spiral:0};
+    this.ally.devotion=this.hero.devotion;
     this.hero.gifts=[];this.hero.ward=0;this.hero.graceTick=1;
     for(const a of [this.hero,this.ally]){
       a.worn={};
@@ -36,7 +38,53 @@ class Expedition {
     }
     this.visit('cell');
   }
-  copyItem(id){return {...CATALOG[id],uid:++this.serial};}
+  copyItem(id,quality=CATALOG[id].rarity){
+    return {...craftItem(id,quality),uid:++this.serial};
+  }
+  recycleValue(item){return item?[1,2,4,7][item.rarity]:0;}
+  recycle(item){
+    const index=this.bag.indexOf(item);
+    if(this.ended||index<0||item.ally)return false;
+    this.bag.splice(index,1);
+    this.praise+=this.recycleValue(item);
+    this.event('recycle',this.hero,item);
+    return true;
+  }
+  blessCost(item){
+    return !item||item.ally?null:[2,3,5,8,12][item.rank]??null;
+  }
+  blessPreview(item){
+    if(this.blessCost(item)===null)return null;
+    const rank=item.rank+1,quality=Math.max(item.rarity,[0,0,1,1,2,3][rank]);
+    return {...craftItem(item.id,quality,rank),uid:item.uid};
+  }
+  bless(item){
+    const cost=this.blessCost(item);
+    if(this.ended||cost===null||cost>this.praise||
+        !(this.bag.includes(item)||Object.values(this.hero.worn).includes(item)))return false;
+    const improved=this.blessPreview(item);
+    Object.assign(item,improved);
+    this.praise-=cost;syncGear(this.hero);
+    this.event('bless',this.hero,item);
+    return true;
+  }
+  // An active school grows through first visits and kills. The companion
+  // shares its visual state, but retains her own skills and equipment.
+  raiseSchool(key,amount=1){
+    const h=this.hero;
+    h.devotion=raisedDevotion(h,key,amount);
+    this.ally.gear.devotion=this.ally.devotion=h.gear.devotion=h.devotion;
+  }
+  schoolExperience(){
+    for(const key of Object.keys(DEITIES)){
+      const h=this.hero;
+      if(!h.devotion[key]||h.devotion[key]>=18)continue;
+      if(++h.schoolPoints[key]<schoolXP(h,key).next)continue;
+      h.schoolPoints[key]=0;
+      this.raiseSchool(key);
+      this.event('transform',h,key);
+    }
+  }
   // Preview and actual equipping share the same displacement rules.
   preview(item,slot=item?.slot){
     if(!this.bag.includes(item) || item.ally || !(item.slot===slot || (slot==='off' && item.slot==='main' && !item.twoHanded)))return null;
@@ -129,7 +177,8 @@ class Expedition {
       const weapon=Math.random()<.45;
       choice=loot(i=>(i.slot==='main')===weapon && i.rarity===rare)||loot(i=>i.rarity===rare);
     }
-    this.place(this.copyItem(choice.id),e);
+    const quality=choice.weapon&&this.kills>2?Math.max(choice.rarity,this.rollQuality(tier)):choice.rarity;
+    this.place(this.copyItem(choice.id,quality),e);
     if(e.kind==='brute' || this.kills===1 || this.kills%4===0){
       const extra=this.kills===1?CATALOG.hide:loot(i=>i.slot!=='main' && i.rarity<3);
       this.place(this.copyItem(extra.id),e);
@@ -156,7 +205,7 @@ class Expedition {
   }
   learn(id){
     if(!this.offers().some(row=>row[0]===id))return false;
-    const h=this.hero; h.perks.add(id);h.devotion=raisedDevotion(h,SCHOOLS[id]);
+    const h=this.hero; h.perks.add(id);this.raiseSchool(SCHOOLS[id]);
     if(id==='heart'){h.max+=40;h.hp=h.max;}
     syncGear(h);this.pending.shift();this.talentChoices=[];return true;
   }
@@ -178,6 +227,7 @@ class Expedition {
   visit(name){
     this.map=name;this.area=this.rooms[name];this.age=0;
     this.fresh=!this.visited.has(name);
+    if(this.fresh&&name!=='cell')this.schoolExperience();
     this.visited.add(name);this.discovered.add(name);
     for(const dest in this.area.doors)if(this.rooms[dest]&&this.passageOpen(name,dest))this.discovered.add(dest);
   }
@@ -199,7 +249,7 @@ class Expedition {
     const god=DEITIES[this.map],h=this.hero,state=this.states[this.map];
     if(!god||!god.gifts.includes(id)||state.gift||this.ended||
       !this.points.some(p=>p.action==='shrine'&&p.room===this.map&&distance(h,p)<=165))return false;
-    state.gift=id;h.gifts.push(id);h.devotion=raisedDevotion(h,this.map);
+    state.gift=id;h.gifts.push(id);this.raiseSchool(this.map,3);
     if(id==='horns'){h.max-=30;h.hp=Math.min(h.hp,h.max);}
     if(id==='marble')h.ward=0;
     if(id==='grace')h.graceTick=1;
@@ -254,10 +304,23 @@ class Expedition {
     if(target.action)return this.examine(target);
     return target.to?this.toggle(target):this.collect(target);
   }
+  rollQuality(tier){
+    const roll=Math.random();
+    return roll<.01*tier?3:roll<.08+.05*tier?2:roll<.38+.065*tier?1:0;
+  }
   smash(p){
+    if(!['barrel','crate'].includes(p.kind)||this.terrain.grid[p.id]?.block!==p)return false;
+    const kind=p.kind,first=!this.broken[kind]++;
     this.terrain.grid[p.id].block=null;
+    this.terrain.revision++;
     p.kind='debris';this.event('smash',p);
-    if(Math.random()<.25)this.place(this.copyItem(pick(['shovel','flail','rapier','mitts','boots','sabre'])),p);
+    const tier=this.rooms[p.room].tier;
+    const pool=Object.values(CATALOG).filter(i=>!i.ally&&i.id!=='rags'&&i.rarity<=Math.min(2,tier+1));
+    // The first cache of each type lets players try different techniques early.
+    const id=first?pick(kind==='crate'?['pike','trident']:['rapier','sabre','warhammer']):pick(pool).id;
+    const quality=Math.max(CATALOG[id].rarity,this.rollQuality(tier));
+    this.place(this.copyItem(id,quality),p);
+    return true;
   }
   clearRoom(name){
     this.states[name].cleared=true;
@@ -291,15 +354,6 @@ class Expedition {
       if(d.progress===Number(d.open))continue;
       if(!d.open&&[h,this.ally,...this.foes].some(a=>distance(a,d)<147))d.open=true;
       d.progress=clamp(d.progress+dt*(d.open?2.2:-2.2),0,1);
-    }
-    for(const p of this.terrain.traps){
-      const cycle=(this.elapsed+p.offset)%3.6;
-      p.phase=clamp((cycle-2.1)/1.5,0,1);
-      if(p.phase<.74){p.hit=false;continue;}
-      if(p.hit)continue;
-      p.hit=true;
-      if(distance(p,h)<640)this.event('spike',p);
-      for(const a of [h,this.ally,...this.foes])if(a.hp&&distance(p,a)<97)this.hit(a,p,30,75,'fire');
     }
     for(const drop of [...this.drops]){
       drop.delay=Math.max(0,drop.delay-dt);

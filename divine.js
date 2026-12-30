@@ -30,7 +30,9 @@ function giftEmblem(id){
 }
 
 function openShrine(){
-  const god=DEITIES[run.map];
+  const key=run.map,god=DEITIES[key],before=run.hero.devotion[key];
+  const devotion=raisedDevotion(run.hero,key,3),after=devotion[key];
+  const change=after>before?before+' → '+after+' · '+MUTATIONS[key][after-1]:after+' · Высшая ступень';
   const wing='<svg aria-hidden="true"><use href="#wing"/></svg>';
   const gifts=god.gifts.map(id=>{
     const item=GIFTS[id];
@@ -46,7 +48,7 @@ function openShrine(){
     `<i style="left:${7+i*19%87}%;bottom:${i*23%66}%;animation-delay:-${i*29%83/10}s;animation-duration:${3+i%6}s"></i>`
   ).join('');
   const quote=god.quote.startsWith('«')?god.quote:'«'+god.quote+'»';
-  show('shrine',god.name,`<div class="vow" style="--hue:${god.color}">
+  show('shrine',god.name,`<div class="vow" style="--light:${god.color}">
     <div class="vow-vision">
       <img alt="">
       <div class="vow-rays"></div>
@@ -79,10 +81,10 @@ function openShrine(){
     if(selected)sound('click');
     selected=id;
     for(const option of choices)option.setAttribute('aria-pressed',String(option===button));
-    root.querySelector('.vow-look').textContent=GIFTS[id].look+(run.hero.devotion[run.map]<3?' · '+MUTATIONS[run.map][run.hero.devotion[run.map]]:'');
+    root.querySelector('.vow-look').innerHTML=`<strong>${GIFTS[id].look}</strong><span>${god.side} · ${change}</span>`;
     // Preview the active loadout plus one prospective gift, without mutating it.
     const model=createModel(run.hero);
-    model.gear={...model.gear,gifts:[...(model.gear.gifts||[]),id],devotion:raisedDevotion(run.hero,run.map)};
+    model.gear={...model.gear,gifts:[...run.hero.gifts,id],devotion};
     context.setTransform(2,0,0,2,320,320);
     context.clearRect(-160,-160,320,320);
     drawModel(context,model,.2,286);

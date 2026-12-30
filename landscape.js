@@ -107,7 +107,7 @@ function landscape(run){
     masonry.width=Math.ceil(w*scale);masonry.height=Math.ceil(h*scale);
     const c=masonry.getContext('2d',{alpha:false});
     c.setTransform(scale,0,0,scale,-x*scale,-y*scale);
-    c.fillStyle='#10121b';c.fillRect(x,y,w+2,h+2);
+    c.fillStyle='#090c12';c.fillRect(x,y,w+2,h+2);
     const cells=f.tiles.filter(t=>t.x>x-180&&t.x<x+w+180&&t.y>y-140&&t.y<y+h+270&&visibleTile(run,t)).sort((a,b)=>a.y-b.y);
     const edges=[],pits=[];
     c.save();c.transform(1,ISO,-1,ISO,0,0);
@@ -134,8 +134,8 @@ function landscape(run){
         c.fillStyle=t.variant%8?'#23181014':'#16151912';c.fillRect(u-50,v-50,100,100);
       }
       if(t.variant%3===1){
-        c.fillStyle='#170f0b52';
-        for(let i=1;i<=13;i++){
+        c.fillStyle='#211c181c';
+        for(let i=1;i<=6;i++){
           const r=1+(i*t.variant)%4;
           c.fillRect(u-40+t.variant*i*7%83,v-40+t.variant*i*13%81,r,r*.75);
         }
@@ -174,6 +174,8 @@ function landscape(run){
       c.fillStyle=shade;c.beginPath();c.ellipse(len*.43,0,len*.66,column?57:39,0,0,TAU);c.fill();c.restore();
     }
     for(const [t,side] of edges)wall(c,t,side);
+    // Soften the local stone texture before dynamic shadows and light pools.
+    c.fillStyle='#847f791d';c.fillRect(x,y,w,h);
     scenery.scale=scale;
   }
   const {x,y,scale}=scenery;
@@ -184,7 +186,7 @@ function illuminance(run,t,lights){
   const w=Math.ceil(v.w*.32),height=Math.ceil(v.h*.32);
   if(lightMap.width!==w||lightMap.height!==height){lightMap.width=w;lightMap.height=height;}
   const c=lightMap.getContext('2d');
-  c.resetTransform();c.fillStyle='#4f5775';c.fillRect(0,0,w,height);
+  c.resetTransform();c.fillStyle='#4b546b';c.fillRect(0,0,w,height);
   c.setTransform(k,0,0,k,-v.x*k,-v.y*k);c.globalCompositeOperation='lighter';
   function pool(x,y,r,col,a){
     c.save();c.translate(x,y);c.scale(1,.74);
@@ -205,18 +207,17 @@ function illuminance(run,t,lights){
   pool(run.ally.x,run.ally.y-38,258,'#72d5ec',.33);
   for(const p of lights){
     const torch=p.kind==='torch';
-    const color=torch?'#ff9b43':DEITIES[p.room]?.color||(p.room==='well'?'#86f9ff':'#ffb858');
+    const color=torch?'#ffb567':DEITIES[p.room]?.color||(p.room==='well'?'#86f9ff':'#ffb858');
     pool(p.x,p.y-52,torch?525+Math.sin(t*9+p.y)*23:415,color,.92);
   }
   for(const u of run.foes)if(u.wind||u.swing)pool(u.x,u.y-55,181,'#ffb06e',.38);
-  for(const u of f.traps)if(u.phase&&distance(h,u)<1280&&visibleTile(run,f.grid[u.id]))pool(u.x,u.y,144,'#ff5631',u.phase);
   c.globalCompositeOperation='source-over';
   g.save();g.resetTransform();g.globalCompositeOperation='multiply';
   g.drawImage(lightMap,0,0,canvas.width,canvas.height);g.restore();
   for(const p of lights){
     if(p.kind==='torch'){
-      glow(p.x,p.y-97,195,'#ff630d',.32+.04*Math.sin(t*18+p.x));
-      glow(p.x,p.y-95,84,'#ff8622',.4);
+      glow(p.x,p.y-97,190,'#ff842f',.255+.04*Math.sin(t*18+p.x));
+      glow(p.x,p.y-95,81,'#ffa35c',.32);
       for(let n=0;n<8;n++){
         const life=(t*.45+n/8)%1;
         const x=p.x+Math.sin(n*7+t*2+life)*life*44;

@@ -69,10 +69,10 @@ test('Stepping behind a braced guard bypasses the frontal defence. Trading blows
   e.x=h.x+100;e.y=h.y;e.dir=Math.PI;e.wind=.57;
   game.player(dt,{x:0,y:0,attack:true,aim:e});
   game.attack(h);
-  assert.equal(e.hp,e.max-Math.round(h.strike.damage*.32));
+  assert.equal(e.hp,e.max-Math.round(h.strike.damage*(1-e.armor/100)*.32));
   const hp=e.hp;
   e.dir=0;game.attack(h);
-  assert.equal(e.hp,hp-h.strike.damage);
+  assert.equal(e.hp,hp-Math.round(h.strike.damage*(1-e.armor/100)));
   const energy=h.energy;
   game.hit(h,e,20);
   assert.equal(h.max-h.hp,30);

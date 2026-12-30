@@ -26,15 +26,16 @@ function showMedals(){
   marks.innerHTML=keys.map(key=>{
     const id=schoolGift(key),god=DEITIES[key],level=run.hero.devotion[key];
     const icon=id?giftEmblem(id).replaceAll('inlay-','medal-'):schoolSigil(key);
-    const info=god.side+' · '+level+' из 3'+(id?' · '+GIFTS[id].name:'');
+    const info=god.side+' · '+level+' из '+MUTATIONS[key].length+(id?' · '+GIFTS[id].name:'');
     return `<i class="evo-mark" style="color:${god.color}" title="${info}">
       <span class="${id||key}">${icon}</span><b>${level}</b></i>`;
   }).join('');
 }
 
-function schoolSteps(level,advance=false){
-  const gems=[1,2,3].map(i=>'<i class="'+(i<=level?'lit':i===level+1&&advance?'next':'')+'"></i>');
-  return '<span class="ev-steps" aria-label="Ступень '+Math.min(level+Number(advance),3)+' из 3">'+gems.join('')+'</span>';
+function schoolSteps(key,advance=false){
+  const rank=run.hero.devotion[key],max=MUTATIONS[key].length;
+  const steps=advance&&rank<max?rank+' → '+raisedDevotion(run.hero,key)[key]:rank+' / '+max;
+  return '<span class="ev-steps">'+steps+'</span>';
 }
 
 // The same model and camera angle are used for both sides of a comparison.
@@ -58,6 +59,8 @@ function evolutionScreen(type,title,heading,content){
         ${circle}<canvas width="720" height="720" aria-label="Облик Узника"></canvas>
         ${turn(-1)}${turn(1)}
       </div>
+      ${type==='gifts'?'<button class="ev-swap" title="Показать изменения Друга"><i class="pic p1"></i><span>Друг</span></button>':''}
+      <div class="ev-track" role="group" aria-label="Примерка ступеней"></div>
       <div class="ev-caption" aria-live="polite"></div>
       <div class="ev-compare">
         <button data-present>Сейчас</button>
@@ -73,29 +76,38 @@ function evolutionScreen(type,title,heading,content){
   root.querySelector('header').append(panel.querySelector('h2'));
   const portrait=root.querySelector('canvas'),ctx=portrait.getContext('2d');
   const now=root.querySelector('[data-present]'),after=root.querySelector('[data-preview]');
-  const caption=root.querySelector('.ev-caption');
+  const caption=root.querySelector('.ev-caption'),track=root.querySelector('.ev-track');
   const actor=run.hero,model=createModel(actor);
-  let key,rank,preview,startX;
+  const swap=root.querySelector('.ev-swap'),friend=swap?createModel(run.ally):null;
+  let key,stage,target,startX,showFriend=false;
   function paint(){
-    const stage=preview?rank:actor.devotion[key];
-    model.gear={...actor.gear,devotion:{...actor.devotion,[key]:stage}};
+    const display=showFriend?friend:model;
+    display.gear={...(showFriend?run.ally:actor).gear,devotion:{...actor.devotion,[key]:stage}};
     ctx.setTransform(2,0,0,2,360,360);
     ctx.clearRect(-180,-180,360,360);
-    drawModel(ctx,model,.2,314);
+    drawModel(ctx,display,.2,314);
   }
-  function compare(proposed){
-    preview=proposed;
-    const actual=actor.devotion[key],stage=preview?rank:actual;
-    const label=stage?MUTATIONS[key][stage-1]:'Школа не изучена';
-    caption.innerHTML=`<span>${DEITIES[key].side} · ${stage} / 3</span><strong>${label}</strong>`;
-    now.setAttribute('aria-pressed',String(!preview));
-    after.setAttribute('aria-pressed',String(preview));
-    after.disabled=rank===actual;
-    if(type==='gifts'){
-      after.textContent='Ступень '+rank;
-      for(const option of root.querySelectorAll('[data-rank]')){
-        option.setAttribute('aria-pressed',String(preview&&+option.dataset.rank===stage));
-      }
+  function compare(value){
+    stage=value;
+    const actual=actor.devotion[key],max=MUTATIONS[key].length;
+    if(type==='gifts'&&stage!==actual)target=stage;
+    const preview=stage!==actual&&(type==='gifts'||stage!==target);
+    const echo={solace:'Золото полумесяца',ruin:'Уголь на шарфе',spiral:'Искры в косе'};
+    const label=showFriend?(stage?echo[key]:'Друг'):stage?MUTATIONS[key][stage-1]:'Школа не изучена';
+    caption.innerHTML=`<span>${preview?'Примерка · ':''}${DEITIES[key].side} · ${stage} / ${max}</span><strong>${label}</strong>`;
+    now.setAttribute('aria-pressed',String(stage===actual));
+    after.setAttribute('aria-pressed',String(stage===target&&target!==actual));
+    after.disabled=target===actual;
+    if(type==='gifts')after.textContent='Ступень '+target;
+    if(type==='reward')root.querySelector('#learn').textContent=
+      preview&&target!==actual?'Изучить · '+DEITIES[key].side+' '+target:'Изучить талант';
+    for(const option of track.children){
+      const rank=+option.dataset.rank;
+      option.tabIndex=rank===(stage||1)?0:-1;
+      option.setAttribute('aria-pressed',String(rank===stage));
+    }
+    for(const option of root.querySelectorAll('[data-milestone]')){
+      option.setAttribute('aria-pressed',String(+option.dataset.milestone===stage));
     }
     paint();
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -103,11 +115,35 @@ function evolutionScreen(type,title,heading,content){
     }
   }
   function turnModel(steps){
-    model.dir+=steps*Math.PI/8;
+    (showFriend?friend:model).dir+=steps*Math.PI/8;
     paint();
   }
-  now.onclick=()=>compare(false);
-  after.onclick=()=>compare(true);
+  if(swap)swap.onclick=()=>{
+    showFriend=!showFriend;
+    swap.title=showFriend?'Показать Узника':'Показать изменения Друга';
+    swap.querySelector('i').className=showFriend?'pic p0':'pic p1';
+    swap.querySelector('span').textContent=showFriend?'Узник':'Друг';
+    portrait.setAttribute('aria-label',showFriend?'Облик Друга':'Облик Узника');
+    compare(stage);
+  };
+  now.onclick=()=>compare(actor.devotion[key]);
+  after.onclick=()=>compare(target);
+  // Drag across the whole track to try even the small intermediate stages.
+  track.onpointerdown=e=>{
+    if(e.button!==0||!e.target.matches('button'))return;
+    track.setPointerCapture(e.pointerId);
+    compare(+e.target.dataset.rank);
+  };
+  track.onpointermove=e=>{
+    if(!track.hasPointerCapture(e.pointerId))return;
+    const rect=track.getBoundingClientRect(),count=track.childElementCount;
+    const rank=Math.max(1,Math.min(count,1+Math.floor((e.clientX-rect.left)*count/rect.width)));
+    if(rank!==stage)compare(rank);
+  };
+  track.onclick=e=>{
+    const button=e.target.closest('[data-rank]');
+    if(button&&+button.dataset.rank!==stage)compare(+button.dataset.rank);
+  };
   for(const arrow of root.querySelectorAll('[data-turn]'))arrow.onclick=()=>turnModel(+arrow.dataset.turn*2);
   portrait.onpointerdown=e=>{
     if(e.button!==0)return;
@@ -126,13 +162,20 @@ function evolutionScreen(type,title,heading,content){
     if(e.code==='Space'&&e.target.matches('button,summary'))e.stopPropagation();
     if(e.key==='Tab'){
       e.preventDefault();e.stopPropagation();
-      const buttons=[...panel.querySelectorAll('button:enabled,summary')];
+      const buttons=[...panel.querySelectorAll('button:enabled:not([tabindex="-1"]),summary')]
+        .filter(button=>button.getClientRects().length);
       const n=buttons.length,from=buttons.indexOf(document.activeElement);
       buttons[from<0?(e.shiftKey?n-1:1):(from+(e.shiftKey?-1:1)+n)%n].focus();
     }else if(e.key.startsWith('Arrow')){
       e.preventDefault();e.stopPropagation();
-      if(e.repeat)return;
       const direction=['ArrowUp','ArrowLeft'].includes(e.key)?-1:1;
+      if(track.contains(e.target)){
+        const rank=Math.max(1,Math.min(track.childElementCount,stage+direction));
+        compare(rank);
+        track.children[rank-1].focus();
+        return;
+      }
+      if(e.repeat)return;
       const options=[...root.querySelectorAll('[data-school]')];
       const i=options.findIndex(b=>b.getAttribute('aria-pressed')==='true');
       const button=options[(i+direction+options.length)%options.length];
@@ -142,15 +185,10 @@ function evolutionScreen(type,title,heading,content){
   panel.querySelector('.close').onkeydown=root.onkeydown=navigate;
   if(type==='gifts'){
     root.querySelector('.ev-record').onclick=e=>{
-      const row=e.target.closest('[data-rank]');
+      const row=e.target.closest('[data-milestone]');
       if(!row)return;
-      const value=+row.dataset.rank;
-      if(value===actor.devotion[key] || preview&&rank===value){
-        compare(false);
-      }else{
-        rank=value;
-        compare(true);
-      }
+      const value=+row.dataset.milestone;
+      compare(value===stage?actor.devotion[key]:value);
     };
   }
   return function select(button){
@@ -159,13 +197,17 @@ function evolutionScreen(type,title,heading,content){
     if(current){current.setAttribute('aria-pressed','false');sound('click');}
     button.setAttribute('aria-pressed','true');
     key=button.dataset.school;
-    rank=raisedDevotion(actor,key)[key];
+    const actual=actor.devotion[key];
+    target=raisedDevotion(actor,key)[key];
     root.querySelector('.ev-preview img').src=maps[key].src;
-    root.style.setProperty('--school',DEITIES[key].color);
-    // At the cap all three stages are already visible. The codex can still
-    // compare the result with the preceding stage.
-    if(type==='gifts'&&actor.devotion[key]===3)rank=2;
-    compare(type==='reward'&&rank>actor.devotion[key]);
+    root.style.setProperty('--hue',DEITIES[key].color);
+    if(type==='gifts'&&actual===target)target=actual-1;
+    track.innerHTML=MUTATIONS[key].map((name,i)=>{
+      const rank=i+1,tip='Ступень '+rank+' · '+name;
+      return `<button data-rank="${rank}" class="${rank<=actual?'lit':''}" title="${tip}"
+        aria-label="${tip}">${rank%3===0?rank:''}</button>`;
+    }).join('');
+    compare(type==='reward'?target:actual);
   };
 }
 
@@ -179,10 +221,10 @@ function reward(){
   const cards=run.offers().map(([id,title,desc,pic])=>{
     const key=SCHOOLS[id],school=DEITIES[key],rank=run.hero.devotion[key];
     const change=MUTATIONS[key][rank]||'Высшая ступень';
-    return `<button class="choice" data-key="${id}" data-school="${key}" style="--ink:${school.color}" aria-pressed="false">
+    return `<button class="choice" data-key="${id}" data-school="${key}" style="--tint:${school.color}" aria-pressed="false">
       <i class="pic p${pic}"></i>
       <span><strong>${title}</strong><span class="ev-desc">${desc}</span>
-        <span class="ev-effect">${school.side}${schoolSteps(rank,true)}<span>${change}</span></span>
+        <span class="ev-effect">${school.side}${schoolSteps(key,true)}<span>${change}</span></span>
       </span>
     </button>`;
   }).join('');
@@ -208,8 +250,8 @@ function showBlessings(){
   const initial=DEITIES[run.map]?run.map:schools.find(schoolGift)||schools.find(k=>hero.devotion[k])||schools[0];
   const tabs=schools.map(key=>{
     const god=DEITIES[key];
-    return `<button data-school="${key}" style="--ink:${god.color}" aria-pressed="false">
-      ${schoolSigil(key)}<span>${god.side}${schoolSteps(hero.devotion[key])}</span></button>`;
+    return `<button data-school="${key}" style="--tint:${god.color}" aria-pressed="false">
+      ${schoolSigil(key)}<span>${god.side}${schoolSteps(key)}</span></button>`;
   }).join('');
   const select=evolutionScreen('gifts','Преображения','Узник · Уровень '+hero.level,
     `<div class="ev-schools" role="group" aria-label="Школы">${tabs}</div>
@@ -219,20 +261,23 @@ function showBlessings(){
     if(button.getAttribute('aria-pressed')==='true')return;
     const key=button.dataset.school,rank=hero.devotion[key];
     const god=DEITIES[key],id=schoolGift(key),gift=GIFTS[id];
-    const changes=MUTATIONS[key].map((text,i)=>
-      `<li class="${i<rank?'active':''}"><button data-rank="${i+1}" title="Показать ступень ${i+1}">
-        <span>${['I','II','III'][i]}</span>${text}
-        <svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-          <path d="M1 10Q12 -4 23 10Q12 24 1 10Z"/><circle cx="12" cy="10" r="4"/>
-        </svg></button></li>`).join('');
+    const changes=MUTATIONS[key].map((text,i)=>(i+1)%3?'':`
+      <li class="${i<rank?'active':''}"><button data-milestone="${i+1}" title="Показать ступень ${i+1}">
+        <span>${i+1}</span>${text}</button></li>`).join('');
+    const xp=schoolXP(hero,key),max=rank===MUTATIONS[key].length;
+    const progress=max?'Высшая ступень':rank?'Опыт '+xp.current+' / '+xp.next:'Школа не изучена';
+    const hint=rank?'Победа или новый зал дают 1 очко опыта каждой открытой школе.':
+      'Чтобы получать опыт, изучите талант или примите дар.';
     const perks=growth.hero.filter(([code])=>SCHOOLS[code]===key&&hero.perks.has(code));
     const talents=perks.length?
       `<details class="ev-history"><summary>Изучено · ${perks.map(([,name])=>name).join(' · ')}</summary>
        ${perks.map(([,name,text])=>'<p><b>'+name+'</b> · '+text+'</p>').join('')}</details>`:
-      '<p class="ev-history">Каждый талант этой школы и дар божества дают по одной ступени.</p>';
+      '';
     const altar=run.visited.has(key)?'Алтарь ждёт вашей молитвы.':'Найдите алтарь в тюрьме.';
     panel.querySelector('.ev-record').innerHTML=
-      `<ol>${changes}</ol>
+      `<div class="ev-xp"><b>${progress}</b><span>Талант +1 · Молитва +3</span></div>
+       <ol>${changes}</ol>
+       <div class="ev-guide">${hint}</div>
        ${talents}
        <div class="ev-gift" title="${gift?gift.look:god.title}">
          ${id?giftEmblem(id):schoolSigil(key)}
