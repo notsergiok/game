@@ -117,7 +117,7 @@ function templeRooms(floor){
 
 // A seed describes the floor plan only. The order of combat rolls cannot
 // change either room locations or links when the player returns to a room.
-function buildDungeon(seed){
+function buildDungeon(seed,firstAltar=null){
   let state=seed>>>0;
   const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
   const any=arr=>arr[Math.floor(random()*arr.length)];
@@ -172,6 +172,8 @@ function buildDungeon(seed){
     const names=[];
     names[start]='cell';names[end]='court';
     const altars=mix(['ruin','solace','spiral']);
+    // An optional chapter preset puts its matching shrine next to the entrance.
+    if(altars.includes(firstAltar))altars.push(...altars.splice(altars.indexOf(firstAltar),1));
     names[any(graph[start])]=altars.pop();
     const available=mix(ordinary.filter(i=>!names[i]&&depth[i]>1&&i!==last));
     if(available.length<4)return;

@@ -64,7 +64,8 @@ function inventoryView(initialTab) {
     // shrink the body whenever the player turned a polearm towards the camera.
     ctx.resetTransform();
     ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
-    ctx.setTransform(2.5,0,0,2.5,280,490);
+    const zoom=hasGift(actor,'tentacles')?2.16:2.5;
+    ctx.setTransform(zoom,0,0,zoom,280,hasGift(actor,'tentacles')?454:490);
     drawModel(ctx,model,.2,0);
   }
   function arrow(step){
@@ -110,7 +111,7 @@ function inventoryView(initialTab) {
     }
   }
   function wornSlot(slot){
-    const locked=slot==='off' && actor.worn.main?.twoHanded;
+    const locked=slot==='off' && needsBoth(actor,actor.worn.main);
     const item=actor.worn[locked?'main':slot];
     const name=locked?'Обе руки':SLOTS[slot];
     const title=SLOTS[slot]+' · '+(locked?'Занято · ':'')+(item?.name||'Свободно');
@@ -164,7 +165,7 @@ function inventoryView(initialTab) {
   }
   function current(){
     if(selection.slot){
-      const slot=selection.slot==='off' && actor.worn.main?.twoHanded?'main':selection.slot;
+      const slot=selection.slot==='off' && needsBoth(actor,actor.worn.main)?'main':selection.slot;
       return actor.worn[slot];
     }
     if(selection.bag!=null)return run.bag[selection.bag];
@@ -239,10 +240,10 @@ function inventoryView(initialTab) {
     if(tab!=='hero'||!item)return '';
     let buttons='';
     if(selection.slot){
-      const slot=selection.slot==='off'&&item.twoHanded?'main':selection.slot;
+      const slot=selection.slot==='off'&&needsBoth(actor,item)?'main':selection.slot;
       buttons='<button class="primary" data-remove="'+slot+'">Снять</button>';
     }else{
-      if(item.slot==='main'&&!item.twoHanded){
+      if(item.slot==='main'&&!needsBoth(actor,item)){
         buttons='<button class="primary" data-equip="main">В правую руку</button>';
         if(fits(item,'off'))buttons+='<button data-equip="off">В левую руку</button>';
       }else{
@@ -269,6 +270,7 @@ function inventoryView(initialTab) {
       '<small>'+rarity[item.rarity||0]+rank+' · '+status+'</small><h3>'+item.name+'</h3>'+
       '<span>'+itemType(item)+(item.ally?' · Для Друга':'')+(damage?' · '+damage+' урон':'')+'</span></div></div>'+
       (stats?'<div class="inv-attributes">'+stats+'</div>':'')+
+      (tab==='hero'&&item.weapon&&hasGift(actor,'tentacles')?'<p class="inv-effect">Спрут Ирра · Урон оружия −45%. Любое оружие занимает одну руку.</p>':'')+
       (item.effectText?'<p class="inv-effect">'+symbol('sun')+item.effectText+'</p>':'')+
       (item.desc?'<p>'+item.desc+'</p>':'')+
       (tab==='book'&&item.origin?'<div class="inv-origin">'+symbol('sun')+item.origin+
@@ -276,7 +278,7 @@ function inventoryView(initialTab) {
   }
   function compare(worn){
     if(tab!=='hero')return;
-    const preview=worn?{...actor,worn,gear:{...gearFromSlots(worn),gifts:actor.gifts,devotion:actor.devotion}}:actor;
+    const preview=worn?{...actor,worn,gear:actorGear(actor,worn)}:actor;
     const next=calcStats(preview);
     turn(0,preview);
     root.querySelector('.inv-outfit').classList.toggle('trying',!!worn);

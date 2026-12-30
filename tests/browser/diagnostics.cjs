@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs/promises');
-const file=path.resolve(process.argv[2]||'../BlackSun-6.html');
+const file=path.resolve(process.argv[2]||'../BlackSun-7.html');
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});

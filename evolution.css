@@ -315,3 +315,13 @@
   #panel .ev-field button:first-of-type{left:13%}
   #panel .ev-field button:last-of-type{right:13%}
 }
+.ev-power,.ev-patron{font:600 max(12px,.93rem)/1.25 Spectral,serif;color:var(--school)}
+.ev-pledges{display:grid;gap:.45rem}
+.ev-pledges .ev-gift{min-height:0;padding:.48rem .6rem;gap:.6rem;grid-template-columns:2.65rem 1fr}
+#panel.gifts .ev-record{align-content:start}
+#panel.gifts .ev-body{gap:.82rem}
+#panel.gifts .ev-record [data-milestone]{padding:.32rem .24rem}
+#panel .ev-track button:nth-child(3n){font-variant-numeric:tabular-nums}
+@media(min-width:666px) and (max-height:740px), (orientation:landscape) and (max-height:510px){
+  #panel.gifts .ev-record{overflow:auto;max-height:calc(94dvh - 15.2rem);padding:0 .4rem;scrollbar-color:#917656 #130e0c}
+}

@@ -3,6 +3,12 @@
 // Engraved emblems share a coloured inlay, with a different silhouette per gift.
 function giftEmblem(id){
   const marks={
+    tentacles:`<path fill="none" stroke-width="4" d="M32 57C19 49 24 31 16 26S2 36 11 36q5 0 3-4M32 57C45 49 40 31 48 26S62 36 53 36q-5 0-3-4M32 46C34 24 21 21 20 12M32 46C30 24 43 21 44 12"/><path d="M32 3l5 11-5 8-5-8zM25 51l7 3 7-3-7 10z"/>`,
+    chorus:`<g fill="none" stroke-width="2.8"><ellipse cx="32" cy="33" rx="26" ry="10"/><ellipse cx="32" cy="33" rx="26" ry="10" transform="rotate(58 32 33)"/><ellipse cx="32" cy="33" rx="26" ry="10" transform="rotate(-58 32 33)"/></g><path d="m32 26 5 7-5 7-5-7z"/>`,
+    mirror:`<path fill-opacity=".12" stroke-width="2" d="M32 4 9 14l4 24 19 21 19-21 4-24z"/><path d="m32 8 3 18 15 3-15 3-3 19-3-19-15-3 15-3zM43 12l2 5 4 1-4 1-2 5-1-5-4-1 4-1z"/>`,
+    cinders:`<path d="M32 59C2 45 12 35 13 18q3 10 8 12C26 19 34 15 29 3q17 11 14 27l9-10Q59 46 32 59Z" fill-opacity=".23"/><path d="M32 55Q17 44 25 36q-1 5 4 6l6-19q3 13 8 17l-3 8z"/>`,
+    bloodbond:`<path d="M31 4Q17 29 17 38q3 18 15 18t15-18Q47 29 31 4Z" fill-opacity=".28"/><path d="m32 26 5 15-5 7-5-7z"/><path d="M7 32Q39 50 54 28M10 44Q31 55 54 37" stroke-width="3" fill="none"/>`,
+    rift:`<path d="m27 4-7 19 7 11-15 26 6-24-7-11zm10 0 7 19-7 11 15 26-6-24 7-11zM32 19l3 11-3 17-3-17z"/><ellipse cx="32" cy="32" rx="29" ry="9" fill="none" transform="rotate(-19 32 32)"/>`,
     grace:`<ellipse cx="32" cy="34" rx="26" ry="10" fill="none" stroke-width="3"/>
       <path d="m32 4 3 13-3 5-3-5zM15 11l8 7-1 4-4-2zm34 0-8 7 1 4 4-2zM32 23l3 9 8 2-8 2-3 9-3-9-8-2 8-2zM13 46l12 4-2 3zm38 0-12 4 2 3zM32 48l3 4-3 8-3-8z"/>`,
     marble:`<path d="m10 15 13-7 9 7 9-7 13 7-6 12-2 19-14 11-14-11-2-19z" fill-opacity=".2"/>
@@ -34,7 +40,8 @@ function openShrine(){
   const devotion=raisedDevotion(run.hero,key,3),after=devotion[key];
   const change=after>before?before+' → '+after+' · '+MUTATIONS[key][after-1]:after+' · Высшая ступень';
   const wing='<svg aria-hidden="true"><use href="#wing"/></svg>';
-  const gifts=god.gifts.map(id=>{
+  const prior=schoolGifts(run.hero,key)[0];
+  const gifts=prayerChoices(run.hero,key).map(id=>{
     const item=GIFTS[id];
     return `<button data-vow="${id}" aria-pressed="false">
       ${giftEmblem(id)}
@@ -47,7 +54,11 @@ function openShrine(){
   const dust=Array.from({length:42},(_,i)=>
     `<i style="left:${7+i*19%87}%;bottom:${i*23%66}%;animation-delay:-${i*29%83/10}s;animation-duration:${3+i%6}s"></i>`
   ).join('');
-  const quote=god.quote.startsWith('«')?god.quote:'«'+god.quote+'»';
+  const quote=prior?{
+    spiral:prior==='longarms'?'Ты уже дотянулся до свободы. Тебе всё ещё нужны пальцы?':'Сделай ещё шаг. Я согну для тебя камень и небо.',
+    solace:'Ты принёс мой свет в эту тьму. Поделишься им?',
+    ruin:'Я помню вкус твоей крови. Поговорим о новой цене?'
+  }[key]:god.quote;
   show('shrine',god.name,`<div class="vow" style="--light:${god.color}">
     <div class="vow-vision">
       <img alt="">
@@ -59,9 +70,10 @@ function openShrine(){
     </div>
     <div class="vow-rite">
       <header>
-        <div class="ornament">${wing}${god.side}${wing}</div>
+        <div class="ornament">${wing}${god.side}${prior?' · Вторая молитва':''}${wing}</div>
         <div class="vow-title">${god.title}</div>
-        <blockquote>${quote}</blockquote>
+        <blockquote>«${quote}»</blockquote>
+        ${prior?`<div class="vow-prior">Первый дар «${GIFTS[prior].name}» сохранится</div>`:''}
       </header>
       <div class="vow-list" role="group" aria-label="Выберите один дар">${gifts}</div>
       <footer><button class="vow-exit">Уйти</button><button class="primary" title="Выбранный дар останется с Узником до конца забега"><svg aria-hidden="true"><use href="#sun"/></svg>Помолиться</button></footer>
@@ -84,7 +96,8 @@ function openShrine(){
     root.querySelector('.vow-look').innerHTML=`<strong>${GIFTS[id].look}</strong><span>${god.side} · ${change}</span>`;
     // Preview the active loadout plus one prospective gift, without mutating it.
     const model=createModel(run.hero);
-    model.gear={...model.gear,gifts:[...run.hero.gifts,id],devotion};
+    if(id==='tentacles')model.dir=1.58;
+    model.gear=actorGear(run.hero,run.hero.worn,[...run.hero.gifts,id],devotion);
     context.setTransform(2,0,0,2,320,320);
     context.clearRect(-160,-160,320,320);
     drawModel(context,model,.2,286);

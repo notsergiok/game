@@ -47,6 +47,15 @@ const traits = {
   brute:  [185,139,31,166,27],
   boss:   [1530,199,43,206,49]
 };
+// Anatomical sides match the rig. The low two bits are arms (left, right),
+// followed by the two legs. Hero and companion are never dismembered.
+const severChance={cut:.30,arcane:.14,blunt:.08,pierce:.05};
+const bossLimbThresholds=[.82,.57,.34,.15];
+function attackStyleFor(e){
+  const arms=e.lost&3;
+  if(arms!==3)return arms?'onehand':null;
+  return !(e.lost&12)&&e.attacks%2===0?'kick':'headbutt';
+}
 function createActor(kind,x,y){
   const [hp,speed,r,radius,damage]=traits[kind];
   const gear={};
@@ -55,11 +64,23 @@ function createActor(kind,x,y){
   return {kind,x,y,r,hp,armor,max:hp,speed,radius,damage,dir:.9,level:1,gear,perks:new Set(),
     stride:0,moving:0,swing:0,combo:0,block:false,dodge:0,hurt:0,stun:0,cd:0,wind:0,
     inv:0,slow:0,poison:0,knockX:0,knockY:0,vx:0,vy:0,attacks:0,shots:0,
-    energy:100,wait:0,chain:0,parry:0,rolling:0,break:0};
+    energy:100,wait:0,chain:0,parry:0,rolling:0,break:0,
+    lost:0,hopPhase:0,attackStyle:null,kickSide:1};
 }
 
 class Run extends Expedition {
   move(a,dir,speed,dt,acc=15){
+    if(a.lost&12){
+      // Sync floor velocity to the rig. Land before winding up a strike.
+      const crawl=(a.lost&12)===12;
+      const cadence=TAU*(crawl?1.32:1.75);
+      if(speed)a.hopPhase=(a.hopPhase+dt*cadence)%TAU;
+      else if(a.hopPhase)a.hopPhase=Math.min(TAU,a.hopPhase+dt*TAU*3.4)%TAU;
+      const push=Math.sin(a.hopPhase*.5);
+      if(crawl)speed*=(.11+.28*push*push)*((a.lost&3)===3?.55:1);
+      else speed*=.84*push;
+      acc=29;
+    }
     const factor=1-Math.exp(-dt*acc);
     a.vx+=(Math.cos(dir)*speed-a.vx)*factor;
     a.vy+=(Math.sin(dir)*speed-a.vy)*factor;
@@ -109,6 +130,8 @@ class Run extends Expedition {
         h.wait=.55; h.inv=.13;
         if(perfect){
           this.parries++;h.counter=1.35;h.cd=0;
+          const light=ascent('solace',h.devotion.solace);
+          if(light){this.heal(h,light);this.heal(buddy,light);this.event('radiance',h);}
           this.heal(h,effectPower(h,'refuge')+effectPower(buddy,'refuge'));
           if(source.hp>0&&type!=='arrow')source.stun=source.kind==='boss'?.88:1.52;
         }
@@ -120,7 +143,13 @@ class Run extends Expedition {
     }
     if(a===h){
       if(hasGift(h,'marble')&&h.ward<=0){
-        h.ward=7;h.inv=.34;this.event('ward',h);return;
+        const mirror=hasGift(h,'mirror');
+        h.ward=mirror?10:7;h.inv=.34;this.event('ward',h);
+        if(mirror&&source.hp>0&&this.foes.includes(source)){
+          this.event('lightning',h,source);
+          this.hit(source,h,Math.min(100,amount*2),100,'arc');
+        }
+        return;
       }
       if(source.order==='eunuch'&&type==='hit'){h.energy=Math.max(0,h.energy-16);h.wait=.85;}
       if(h.swing&&type!=='fire'){
@@ -157,7 +186,7 @@ class Run extends Expedition {
     this.schoolExperience();
   }
   braced(e,attacker){
-    return e.kind!=='archer'&&!e.salvo&&!e.stun&&(e.wind>0||e.swing>0&&e.swing<.4)&&
+    return (e.lost&3)!==3&&e.kind!=='archer'&&!e.salvo&&!e.stun&&(e.wind>0||e.swing>0&&e.swing<.4)&&
       Math.abs(diff(e.dir,angle(e,attacker)))<1.36;
   }
   // Damage geometry and the renderer share a range, arc and thrust width.
@@ -176,6 +205,36 @@ class Run extends Expedition {
     if(injury==='fatigue')e.cd=Math.max(e.cd,.85);
     if(injury==='stun'||injury==='dazed'){e.wind=e.swing=0;e.salvo=false;}
     this.event('injury',e,injury);
+  }
+  sever(e,bit,dir=angle(this.hero,e)){
+    if(e.hp<=0||e.kind==='hero'||e.kind==='ally'||(e.lost&bit)||![1,2,4,8].includes(bit))return false;
+    e.lost|=bit;
+    // Cancel even a released swing that has not reached its contact frame.
+    // Projectiles already in flight and previously summoned seals persist.
+    e.wind=e.swing=e.prep=e.combo=0;
+    e.spin=e.salvo=false;
+    e.stun=Math.max(e.stun,e.kind==='boss'?.17:.32);
+    e.attackStyle=attackStyleFor(e);
+    if(bit&12)e.hopPhase=0;
+    this.event('sever',e,bit,dir);
+    return true;
+  }
+  trySever(e,h,damageType,finisher){
+    const lost=e.lost,base=severChance[damageType];
+    if(!base||lost===15)return;
+    if(e.kind==='boss'){
+      const count=(lost&1)+(lost>>1&1)+(lost>>2&1)+(lost>>3&1);
+      if(e.hp>e.max*bossLimbThresholds[count])return;
+    }
+    // Aim into the exposed side of the defender. A second cut on the
+    // same side can only take a remaining limb.
+    const dir=angle(h,e),side=diff(dir+Math.PI,e.dir);
+    const chance=base*(finisher?1.65:1)*(Math.abs(side)>1.36?1.24:1);
+    if(Math.random()>=chance)return;
+    const left=Math.random()<.5+.45*Math.sin(side);
+    const arm=(lost&12)===12||((lost&3)!==3&&Math.random()<.60);
+    const bit=arm?(left?1:2):(left?4:8);
+    this.sever(e,lost&bit?bit^(arm?3:12):bit,dir);
   }
   enchant(source,target,weapon){
     if(!weapon?.effect)return;
@@ -216,15 +275,25 @@ class Run extends Expedition {
       if(style==='hell'||style==='burn')this.ignite(e,style==='hell'?14:5);
       if(style==='light'&&finisher&&e.hp<e.max*.18)amount=e.hp;
       if(finisher&&hasGift(h,'claws'))this.heal(h,8);
+      if(hasGift(h,'bloodbond')){this.heal(h,4);this.heal(this.ally,4);}
+      const hpBefore=e.hp;
       this.hit(e,h,amount,(finisher?430:145)*(style==='crush'?1.45:1));
       if(e.hp&&damageType==='blunt'&&Math.random()<.42)this.injure(e);
+      if(e.hp&&e.hp<hpBefore)this.trySever(e,h,damageType,finisher);
       if(e.hp&&damageType==='cut'){
         if(!e.bleed)e.bleedTick=.93;
         e.bleed=3.02;e.bleedPower=Math.max(3,Math.round(damage*.12));
       }
       this.enchant(h,e,s);
+      if(e.hp&&hasGift(h,'cinders'))this.ignite(e,Math.max(e.burn?e.firePower:0,12));
     }
     for(const p of barriers)this.smash(p);
+    const fire=landed&&finisher&&ascent('ruin',h.devotion.ruin);
+    if(fire){
+      this.event('pyre',h,240);
+      for(const e of this.foes)if(e.hp&&distance(h,e)<=240+e.r&&!this.terrain.ray(h,e))
+        this.hit(e,h,fire,80,'burn');
+    }
     if(landed&&finisher&&style==='light'){this.heal(h,5);this.heal(this.ally,5);}
     if(style==='hell'||style==='light')this.event(style,h,range);
     this.event(finisher?'heavy':'sword',h);
@@ -253,7 +322,13 @@ class Run extends Expedition {
     const cost=dashCost(h);
     if(dodge && !h.rolling && !h.dodge && h.energy>=cost){
       h.dodge=.001; h.ddir=walking?mdir:aim?looking:h.dir;
-      h.rolling=h.perks.has('dash')?.46:.92;
+      h.rolling=dashDelay(h);
+      if(hasGift(h,'rift')){
+        this.event('blink',h);
+        for(const e of this.foes)if(e.hp&&distance(h,e)<=192+e.r&&!this.terrain.ray(h,e)){
+          e.slow=Math.max(e.slow,2);this.hit(e,h,45,125);
+        }
+      }
       h.energy-=Math.max(1,cost-effectPower(h,'haste')-effectPower(this.ally,'haste'));h.wait=.48;h.block=false;h.swing=0;h.passed=new Set();
       this.event('dash',h);
     }
@@ -267,6 +342,13 @@ class Run extends Expedition {
           if(h.perks.has('dash'))this.hit(e,h,36,200);}
       }
       h.dir=h.ddir;
+      const voidRadius=ascent('spiral',h.devotion.spiral);
+      if(voidRadius&&this.shots.length){
+        this.shots=this.shots.filter(s=>{
+          if(s.ally||distance(h,s)>voidRadius||this.terrain.ray(h,s))return true;
+          this.event('swallow',s);return false;
+        });
+      }
       if(h.dodge>=1){
         h.dodge=0;
         if(h.worn.boots?.id==='angelStep'){
@@ -284,7 +366,7 @@ class Run extends Expedition {
       }
       return;
     }
-    if(!h.wait)h.energy=Math.min(100,h.energy+dt*(h.block?2:24));
+    if(!h.wait)h.energy=Math.min(100,h.energy+dt*(h.block?2:24)*(hasGift(h,'chorus')?.75:1));
     if(guard && !h.break){
       if(!h.block){
         if(h.swing)this.event('cancelStrike',h,h.swing);
@@ -302,7 +384,7 @@ class Run extends Expedition {
     if(!h.swing){
       if(h.block || attack || aim)h.dir=looking;
       else if(walking)h.dir=mdir;
-      if(!h.block && attack && !h.cd && h.energy>=11&&!h.break){
+      if(!h.block && attack && !h.cd && h.energy>=swingCost(h)&&!h.break){
         h.combo=h.chain?(h.combo+1)%3:0;
         const second=h.worn.off?.weapon;
         const weapon=second && h.combo===1?h.worn.off:h.worn.main||naturalAttack;
@@ -316,7 +398,7 @@ class Run extends Expedition {
           damage:weapon.damage*factors.force*(h.counter?1.75:1),range:weapon.range*factors.reach};
         this.event('strikeStart',h,{...h.strike,combo:h.combo,dir:h.dir});
         h.duration=weapon.interval*(second?.76:1)*(h.perks.has('haste')?.80:1)*(h.combo===2?1.31:1);
-        h.counter=0;h.energy-=11;h.wait=.6;
+        h.counter=0;h.energy-=swingCost(h);h.wait=.6;
         h.swing=.001;h.chain=h.duration+.52;h.cd=h.duration+(h.combo===2?.22:0);
       }
     }
@@ -433,7 +515,8 @@ class Run extends Expedition {
       e.dir+=dt*3.1;this.move(e,e.dir,e.speed*.35,dt);return;
     }
     if(e.stun){e.wind=0; e.swing=0;this.move(e,0,0,dt);return;}
-    const h=this.hero, a=this.ally, bow=e.kind==='archer', boss=e.kind==='boss';
+    const arms=e.lost&3,legs=e.lost&12;
+    const h=this.hero, a=this.ally, bow=e.kind==='archer'&&!arms, boss=e.kind==='boss';
     const target=a.hp>0 && !boss&&!this.terrain.ray(e,a) && distance(e,a)<distance(e,h)*(bow?.85:.57)?a:h;
     const d=distance(e,target), dir=angle(e,target);
     const beat=dt*(e.attackRate||1);
@@ -475,10 +558,12 @@ class Run extends Expedition {
           this.event('shock',e);
         }else if(bow)this.shoot(e,e.dir,e.damage);
         else{
-          this.event(e.spin?'heavy':'sword',e);
+          const power=e.attackStyle==='kick'?.68:e.attackStyle==='headbutt'?.55:
+            e.attackStyle==='onehand'?.85:e.spin?1.18:1;
+          this.event(arms===3?e.attackStyle:e.spin?'heavy':'sword',e);
           for(const b of [h,a]){
-            if(distance(b,e)<e.reach+b.r && !this.terrain.ray(b,e) && (e.spin||Math.abs(diff(angle(e,b),e.dir))<1.36))
-              this.hit(b,e,e.damage*(e.spin?1.18:1)*(e.rage?1.2:1),boss?470:185);
+            if(distance(b,e)<e.reach+b.r && !this.terrain.ray(b,e) && (e.spin||Math.abs(diff(angle(e,b),e.dir))<(e.arc??1.36)))
+              this.hit(b,e,e.damage*power*(e.rage?1.2:1),boss?470:185);
           }
           if(e.spin)this.event('shock',e);
         }
@@ -491,17 +576,30 @@ class Run extends Expedition {
     }
     e.dir=dir;
     const clear=!this.terrain.ray(e,target);
-    if(d<=(boss?680:e.radius) && !e.cd&&clear){
+    const style=attackStyleFor(e);
+    // One arm can still grip a weapon. Bow users must draw a short blade
+    // and close the distance instead of retreating to their firing range.
+    const radius=style==='kick'?110:style==='headbutt'?81:
+      style==='onehand'?(e.kind==='archer'?94:e.radius*.84):e.radius;
+    const canVolley=boss&&!arms;
+    if(d<=(canVolley?680:radius) && !e.cd&&clear){
+      e.attackStyle=style;
+      if(style==='kick')e.kickSide=e.attacks&2?-1:1;
       e.attacks++;
-      e.salvo=boss && (d>e.radius || e.attacks%3===0);
-      e.spin=boss && !e.salvo && e.attacks%2===0;
-      e.combo=e.spin?2:0;
-      e.reach=e.radius+(e.spin?66:14);
-      e.wind=e.prep=(e.spin?1.05:e.salvo?.88:bow?.92:e.kind==='brute'?.96:.71)*(e.rage?.78:1)*(e.fatigue?1.5:1);
+      e.salvo=canVolley && (d>radius || e.attacks%3===0);
+      e.spin=boss && !arms && !legs && !e.salvo && e.attacks%2===0;
+      e.combo=e.spin?2:arms===2?1:0;
+      // Short unarmed lunges let the player sidestep once direction locks.
+      // Their trigger distance already includes the edge of the target.
+      e.reach=radius+(arms===3?-13:e.spin?66:14);
+      e.arc=style==='kick'?.68:style==='headbutt'?.55:1.36;
+      const wind=style==='kick'?.58:style==='headbutt'?.51:
+        e.spin?1.05:e.salvo?.88:bow?.92:e.kind==='brute'?.96:.71;
+      e.wind=e.prep=wind*(e.rage?.78:1)*(e.fatigue?1.5:1);
       this.event('warn',e);
     }
     let speed=e.speed*(e.slow?.55:1);
-    const stay=bow?432:e.radius*.7;
+    const stay=bow?432:radius*.7;
     if(clear&&d<stay)speed=bow && d<280?-speed*.6:0;
     if(e.wind)speed=0;
     const bearing=speed>0?this.steer(e,target):dir;
@@ -524,7 +622,11 @@ class Run extends Expedition {
     if(this.ended)return;
     const h=this.hero;
     if(h.ward>0)h.ward=Math.max(0,h.ward-dt);
-    if(hasGift(h,'grace')&&(h.graceTick-=dt)<=0){h.graceTick+=1;this.heal(h,2);}
+    if(hasGift(h,'grace')&&(h.graceTick-=dt)<=0){
+      h.graceTick+=1;
+      const chorus=hasGift(h,'chorus');
+      this.heal(h,chorus?4:2);if(chorus)this.heal(this.ally,2);
+    }
     if(c.x||c.y||c.attack||c.guard||c.dodge)this.goal=null;
     if(c.use){this.goal=null;if(this.interact())return;}
     if(this.goal){

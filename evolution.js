@@ -14,7 +14,7 @@ function schoolSigil(key){
 }
 
 function schoolGift(key){
-  return DEITIES[key].gifts.find(id=>run.hero.gifts.includes(id));
+  return schoolGifts(run.hero,key).at(-1);
 }
 
 function showMedals(){
@@ -26,9 +26,9 @@ function showMedals(){
   marks.innerHTML=keys.map(key=>{
     const id=schoolGift(key),god=DEITIES[key],level=run.hero.devotion[key];
     const icon=id?giftEmblem(id).replaceAll('inlay-','medal-'):schoolSigil(key);
-    const info=god.side+' · '+level+' из '+MUTATIONS[key].length+(id?' · '+GIFTS[id].name:'');
+    const info=[god.side,level+' из '+MUTATIONS[key].length,...schoolGifts(run.hero,key).map(k=>GIFTS[k].name)].join(' · ');
     return `<i class="evo-mark" style="color:${god.color}" title="${info}">
-      <span class="${id||key}">${icon}</span><b>${level}</b></i>`;
+      <span class="${id||key}${schoolGifts(run.hero,key).includes('marble')?' ward-mark':''}">${icon}</span><b>${level}</b></i>`;
   }).join('');
 }
 
@@ -93,6 +93,9 @@ function evolutionScreen(type,title,heading,content){
     if(type==='gifts'&&stage!==actual)target=stage;
     const preview=stage!==actual&&(type==='gifts'||stage!==target);
     const echo={solace:'Золотая искра',ruin:'Уголь на шарфе',spiral:'Искры в косе'};
+    const power=ascentText(key,stage);
+    const note=root.querySelector('.ev-power');
+    if(note)note.textContent=power||'С 21-й ступени · '+ascentText(key,21);
     const label=showFriend?(stage?echo[key]:'Друг'):stage?MUTATIONS[key][stage-1]:'Школа не изучена';
     caption.innerHTML=`<span>${preview?'Примерка · ':''}${DEITIES[key].side} · ${stage} / ${max}</span><strong>${label}</strong>`;
     now.setAttribute('aria-pressed',String(stage===actual));
@@ -260,7 +263,7 @@ function showBlessings(){
   function inspect(button){
     if(button.getAttribute('aria-pressed')==='true')return;
     const key=button.dataset.school,rank=hero.devotion[key];
-    const god=DEITIES[key],id=schoolGift(key),gift=GIFTS[id];
+    const god=DEITIES[key],taken=schoolGifts(hero,key);
     const changes=MUTATIONS[key].map((text,i)=>(i+1)%3?'':`
       <li class="${i<rank?'active':''}"><button data-milestone="${i+1}" title="Показать ступень ${i+1}">
         <span>${i+1}</span>${text}</button></li>`).join('');
@@ -274,17 +277,24 @@ function showBlessings(){
        ${perks.map(([,name,text])=>'<p><b>'+name+'</b> · '+text+'</p>').join('')}</details>`:
       '';
     const altar=run.visited.has(key)?'Алтарь ждёт вашей молитвы.':'Найдите алтарь на карте.';
+    const received=taken.map(id=>{
+      const gift=GIFTS[id];
+      const benefit=id==='grace'&&taken.includes('chorus')?'Сила нимба возросла благодаря Хору рассвета.':
+        id==='marble'&&taken.includes('mirror')?'Раз в 10 секунд поглощает одно попадание.':gift.benefit;
+      return `<div class="ev-gift" title="${gift.look}">${giftEmblem(id)}
+        <div><strong>${gift.name}</strong><span class="vow-gain">${benefit}</span>
+        <span class="vow-loss">${gift.cost}</span></div></div>`;
+    }).join('');
+    const promise=run.states[key].gift?'':taken.length?
+      (run.temple?altar:'В Тёмном храме можно помолиться ещё раз.'):altar+' Одна молитва в каждой главе.';
     panel.querySelector('.ev-record').innerHTML=
       `<div class="ev-xp"><b>${progress}</b><span>Талант +1 · Молитва +3</span></div>
        <ol>${changes}</ol>
-       <div class="ev-guide">${hint}</div>
+       <div class="ev-power"></div>
+       ${max?'':'<div class="ev-guide">'+hint+'</div>'}
        ${talents}
-       <div class="ev-gift" title="${gift?gift.look:god.title}">
-         ${id?giftEmblem(id):schoolSigil(key)}
-         <div><strong>${god.name} · ${gift?gift.name:god.title}</strong>
-         ${gift?`<span class="vow-gain">${gift.benefit}</span><span class="vow-loss">${gift.cost}</span>`
-           :`<span>${altar} За побег можно принять один из двух даров божества.</span>`}</div>
-       </div>`;
+       <div class="ev-pledges"><div class="ev-patron">${god.name} · ${god.title}</div>
+       ${received}${promise?'<div class="ev-guide">'+promise+'</div>':''}</div>`;
     select(button);
   }
   for(const button of panel.querySelectorAll('[data-school]')){

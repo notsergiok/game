@@ -23,7 +23,7 @@ test('Crossing into the temple keeps party progression but ends all prison comba
   assert.equal(game.terrain.temple,true);assert.equal(game.terrain.at(game.hero.x,game.hero.y).room,'cell');
   assert.equal(game.hero.worn.main,nag);assert.equal(nag.rank,1);assert.equal(game.praise,17);
   assert.ok(game.hero.perks.has('reach')&&game.ally.perks.has('frost'));
-  assert.equal(game.ally.gear.devotion.spiral,12);assert.equal(game.states.solace.gift,'grace');
+  assert.equal(game.ally.gear.devotion.spiral,12);assert.equal(game.states.solace.gift,undefined);assert.ok(game.hero.gifts.includes('grace'));
   assert.equal(game.hero.gifts.length,2);assert.equal(game.pending.length,2);
   assert.equal(game.hero.swing+game.shots.length+game.hazards.length+game.steps.length,0);
   assert.equal(game.elapsed,230);assert.equal(game.kills,11);assert.equal(game.parries,7);

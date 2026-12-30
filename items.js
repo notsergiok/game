@@ -211,9 +211,14 @@ function gearFromSlots(w,ally=false){
     styles:Object.fromEntries(Object.entries(w).filter(([,i])=>i).map(([slot,i])=>[slot,i.id])),
     armor:mat('chest'),helm:w.helm?.helm||(ally?'hood':'bare'),plume:false,parts};
 }
+function actorGear(a,worn=a.worn,gifts=a.gifts||[],devotion=a.devotion){
+  const gear=gearFromSlots(worn,a.kind==='ally');
+  gear.gifts=gifts;gear.devotion=devotion;
+  gear.twoHanded=needsBoth(gear,worn.main);
+  return gear;
+}
 function syncGear(a){
-  a.gear=gearFromSlots(a.worn,a.kind==='ally');
-  a.gear.gifts=a.gifts||[];a.gear.devotion=a.devotion;
+  a.gear=actorGear(a);
   a.stats=calcStats(a);
 }
 function calcStats(a){
@@ -234,7 +239,7 @@ function calcStats(a){
   const plates=sum('armor'),defense=plates<=40?plates:40+(plates-40)*.35;
   const armor=Math.round(100-(100-Math.min(68,defense))*(has('armor')?.72:1));
   return {damage:Math.round(damage),range:Math.round(range),interval:+interval.toFixed(3),
-    speed:Math.round((100+sum('speed'))*(hasGift(a,'marble')?.85:1)-100),armor,block:Math.max(4,(w.off?.block||(off?30:main.twoHanded?29:34))-sum('guard'))};
+    speed:Math.round((100+sum('speed'))*(hasGift(a,'marble')?.85:1)-100),armor,block:Math.max(4,(w.off?.block||(off?30:needsBoth(a,main)?29:34))-sum('guard'))};
 }
 function drawLootIcon(ctx,item){
   if(!item)return;

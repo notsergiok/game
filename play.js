@@ -109,6 +109,15 @@ function event(name,a,n,dir){
       FX.text(a,n,name==='arc'?'#d7eaff':'#f69784',19);
       FX.burst(a,name==='arc'?'#bbceff':'#ac2420',6,80);break;
     case 'lightning':run.arcFrom=a;run.arcEnd=n;run.arcUntil=time+.17;sound('bow',a,.52);break;
+    case 'radiance':FX.wave(a,'#ffe7a4',180);FX.burst(run.ally,'#ffecb8',14);break;
+    case 'pyre':FX.wave(a,'#f66034',n);FX.burst(a,'#fb9149',40,310,18);break;
+    case 'swallow':FX.wave(a,'#ca85fa',53);FX.burst(a,'#d7adff',12,145,50);break;
+    case 'sever':{
+      FX.sever(a,n,dir);FX.freeze=.065;
+      const limb={1:'Левая рука',2:'Правая рука',4:'Левая нога',8:'Правая нога'}[n];
+      FX.text({...a,y:a.y-56},'− '+limb,'#ff9b7c',20);
+      sound('heavy',a,.64);break;
+    }
     case 'injury':
       FX.text({...a,y:a.y-39},({slow:'Хромота',fatigue:'Слабость',dazed:'Смятение',stun:'Оглушение'})[n],'#f4dbb1',21);break;
     case 'smash':FX.burst(a,'#cb914a',26,211,42);sound('heavy',a);break;
@@ -192,7 +201,7 @@ function hudUpdate(){
   $('#levelBtn').hidden=run.pending.length===0;
   $('#useBtn').hidden=!near;
   if(near)setText($('#useBtn span'),near.action?pointLabel(near,run):near.to?gateName(near):shortName(near.item));
-  const wardIcon=$('#blessings .marble');
+  const wardIcon=$('#blessings .ward-mark');
   if(wardIcon)wardIcon.style.opacity=h.ward>0?.31:1;
   run.showNames=keys.has('AltLeft')||keys.has('AltRight');
   run.hover=pointer?targetAt(worldPoint(pointer.x,pointer.y)):null;
@@ -201,16 +210,16 @@ function hudUpdate(){
   energy.style.transform='scaleX('+h.energy/100+')';
   $('#strike').classList.toggle('active',!!h.swing);
   $('#guard').classList.toggle('active',h.block);
-  dashBtn.style.setProperty('--cool',h.rolling/(h.perks.has('dash')?.46:.92));
+  dashBtn.style.setProperty('--cool',h.rolling/dashDelay(h));
   drinkBtn.style.setProperty('--cool',run.potions?0:1);
   if(atBoss){
     const boss=run.foes.find(e=>e.kind==='boss');
     $('#boss .bar i').style.transform='scaleX('+(boss?boss.hp/boss.max:0)+')';
   }
 }
-function startRun(chapter=1){
+function startRun(chapter=1,withIrr=false){
   equipTab='hero';$('#feed').replaceChildren();
-  run=chapter===2?Run.templeStart(event):new Run(event);Reports.begin();FX.reset();FX.marks=run.marks;showMedals();roomUI();closePanel();
+  run=chapter===2?Run.templeStart(event,undefined,withIrr):new Run(event);Reports.begin();FX.reset();FX.marks=run.marks;showMedals();roomUI();closePanel();
 }
 function resetInput(){
   keys.clear();holds.clear();taps={};pointer=null;stick=null;$('#stick').hidden=true;
@@ -245,8 +254,8 @@ function pause(){
     '<button id="act-two">Начать с Тёмного храма</button><button id="again">Новый забег</button></div>');
   $('#log-menu').onclick=Reports.menu;
   $('#act-two').onclick=()=>{
-    show('confirm','Начать со второй главы?','<p>Текущий забег завершится. В отдельном забеге Узник начнёт с нагинатой, доспехами и шестью единицами похвалы. Рекорд кампании останется прежним.</p><div class="menu"><button class="primary" id="skip">Войти в храм</button><button id="no">Назад</button></div>');
-    $('#skip').onclick=()=>startRun(2);$('#no').onclick=pause;
+    show('confirm','Начать со второй главы?','<p>Текущий забег завершится. В отдельном забеге Узник начнёт с нагинатой, доспехами и шестью единицами похвалы. Рекорд кампании останется прежним.</p><p>Чтобы опробовать щупальца, возьмите длинные руки и клеймор. Алтарь Хаоса будет в соседнем зале. Примите дар «Спрут Ирра».</p><div class="menu"><button class="primary" id="skip">Войти в храм</button><button id="skip-irr">Войти с даром Ирра</button><button id="no">Назад</button></div>');
+    $('#skip-irr').onclick=()=>startRun(2,true);$('#skip').onclick=()=>startRun(2);$('#no').onclick=pause;
   };
   $('#resume').onclick=closePanel;$('#guide').onclick=help;
   $('#bag').onclick=()=>equipment('hero');$('#route').onclick=atlas;
@@ -262,7 +271,7 @@ function help(){
     '<p>Узник очнулся в темнице. Лучница в потёртом шарфе протягивает руку. «Зови меня Друг».  Выберите свой путь к Риордану и отберите ключ от ворот. Дальше ждёт Тёмный храм.</p>'+
     '<div class="instructions">'+[
       ['WASD · Стрелки','Бег. Мышь задаёт направление удара и блока.'],
-      ['ЛКМ · J','Удар стоит 11 выносливости. J нацеливается на врага или ящик. Третий удар усилен.'],
+      ['ЛКМ · J','Удар стоит '+swingCost(run.hero)+' выносливости. J нацеливается на врага или ящик. Третий удар усилен.'],
       ['ПКМ · K','Развернитесь к врагу. Когда знак ! станет голубым, нажмите блок. Парирование оглушает и усиливает ответный удар на 75%. K выбирает цель.'],
       ['Замах врага','Стальная дуга спереди поглощает 68% урона оружия. Обойдите врага или парируйте. Попадание во время вашего удара прервёт серию и нанесёт в полтора раза больше урона.'],
       ['Пробел','Рывок в сторону движения. На мгновение вы неуязвимы. Расход выносливости — '+dashCost(run.hero)+'.'],
@@ -270,8 +279,9 @@ function help(){
       ['I · Tab','Перетащите вещь на Узника или на ячейку. Утилизируйте лишнее и тратьте похвалу на благословения.'],
       ['E · Щелчок','Открыть или закрыть решётку, осмотреть находку. Щелчок по метке подводит к ней.'],
       ['Оружие','Выпад бьёт по прямой и пробивает броню. Лезвия вызывают кровотечение, дробящие удары могут травмировать.'],
+      ['Ранения','Режущее оружие чаще отсекает конечности. Заходите сбоку. Враг без рук может ударить ногой или головой, лучник с одной рукой переходит на клинок.'],
       ['Укрытие','Колонны, решётки и ящики останавливают стрелы. Ящики и бочки можно разбить. Шипы пока обезврежены.'],
-      ['G','Преображения. Талант даёт 1 ступень, молитва даёт 3. Нажмите на портрет Друга, чтобы увидеть её изменения.'],
+      ['G','Преображения. Талант даёт 1 ступень, молитва даёт 3. Во второй главе помолитесь снова, чтобы усилить первый дар или взять другой.'],
       ['Тайники','Ищите трещины с бирюзовыми искрами. Подойдите и нажмите E.'],
       ['F8','Скачать состояние и журнал боя. Снимок прошлого забега доступен на паузе.'],
       ['M · Alt','Карта уровня. Удерживайте Alt, чтобы увидеть добычу и трещины.'],
@@ -287,7 +297,7 @@ function equipment(tab){
 }
 function createModel(a){
   const m=createActor(a.kind,0,0);
-  m.dir=a.kind==='hero' ? .94 : 1.35;m.gear=a.gear;
+  m.dir=a.kind==='hero'?(hasGift(a,'tentacles')?1.58:.94):1.35;m.gear=a.gear;
   return m;
 }
 function atlas(){
@@ -335,7 +345,7 @@ function atlas(){
   const note=current.sceneResult||(current.gift?'Принят дар «'+GIFTS[current.gift].name+'». '+GIFTS[current.gift].benefit:run.temple?run.area.text:journal[run.map]);
   const secrets=run.locks.filter(s=>s.open).length;
   show('map',run.temple?'Карта храма':'Карта тюрьмы','<div class="sub"><span>Залы '+run.visited.size+' / '+run.roomCount+
-    '</span><span>Тайники '+secrets+' / 2</span><span>Дары '+run.hero.gifts.length+' / 3</span></div>'+
+    '</span><span>Тайники '+secrets+' / 2</span><span>Молитвы '+Object.values(run.states).filter(s=>s.gift).length+' / 3</span></div>'+
     '<div id="dungeon"><svg preserveAspectRatio="none" viewBox="0 0 100 100">'+paths+footprints+'</svg>'+nodes+'</div>'+
     '<div class="map-key"><b>◆ Вы здесь</b> <span>◆ Завершено</span> <em>◇ Не завершено</em> <i>? Неизвестно</i></div>'+
     '<p>Нажмите на соседний зал, чтобы дойти до него. Движение отменит маршрут.</p>'+

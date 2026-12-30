@@ -8,7 +8,8 @@ function faceArt(friend,levels,gifts){
   const p=c.getContext('2d'),size=faceSheet.naturalWidth/2;
   p.scale(2.16,2.16);
   p.drawImage(faceSheet,friend?size:0,0,size,faceSheet.naturalHeight,0,0,100,100);
-  const gold=levels.solace/18,ash=levels.ruin/18,voidEye=levels.spiral/18;
+  const tone=n=>Math.min(1,n/18),late=n=>Math.max(0,(n-18)/12);
+  const gold=tone(levels.solace),ash=tone(levels.ruin),voidEye=tone(levels.spiral);
   const eyes=friend?[[34,38],[53,34]]:[[55,31],[75,35]];
   const aura=(x,y,r,color,strength)=>{
     const g=p.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,color+'00');
@@ -117,6 +118,39 @@ function faceArt(friend,levels,gifts){
         if(voidEye>.67)gem(20+i*4,54-i*7,1.6,'#d487ff');
       }
     }else for(let i=0;i<1+Math.floor(voidEye*3);i++)gem(74+i*3,56+i*6,.85+voidEye*.69,'#c37aff');
+  }
+  // Late features frame the face, leaving the eyes and expression legible
+  // even when a run takes all three paths to their last step.
+  for(const [key,color,pledge] of [['solace','#ffde89','chorus'],['ruin','#ff6f36','cinders'],['spiral','#c68fff','tentacles']]){
+    const f=late(levels[key]);
+    if(!f&&!gifts.includes(pledge))continue;
+    if(friend){
+      const x=key==='solace'?72:key==='ruin'?21:82;
+      gem(x,key==='solace'?53:key==='ruin'?71:49,.68+f*.7,color);
+    }else if(key==='solace'){
+      p.save();p.translate(50,14);p.rotate(.14);
+      for(const s of [-1,1]){
+        p.strokeStyle='#ffcb69';p.lineWidth=.9;
+        p.beginPath();p.ellipse(0,0,42,7+s*2+f*2,s*.23,0,Math.PI*2);p.stroke();
+        for(let i=0;i<Math.ceil(f*6);i++)gem(s*(19+i*4),10-i*.54,1.06,color);
+      }
+      p.restore();
+    }else if(key==='ruin'){
+      for(const x of [26,91]){
+        aura(x,18,14,color,.47+f*.32);
+        curve([x,21,x-6,13,x,9,x+2,5,x,12,x+6,10,x,21],'#ff752e',.82,'#ffc056');
+      }
+      for(let i=0;i<Math.ceil(6*f);i++){
+        const x=32-i*4;
+        path([[x,79+i],[x-11,61+i],[x+5,74+i]],'#60231a',.6,'#c45b33');
+      }
+    }else{
+      const k=12*f;
+      const pathA=[67,99,67,86,93,76,90,58-k,87,44-k,76,64-k,86,62-k];
+      curve(pathA,'#23112e',7);curve(pathA,metal(70,50,12,43,['#ae7abb','#713bb0','#290c3b']),5.8);
+      curve(pathA,'#eeacff99',.63);gem(86,62-k,1.4+f,color);
+      for(let i=0;i<Math.ceil(5*f);i++)gem(88-i*2.7,70+i*4,1.06,color);
+    }
   }
   if(ash||gold||voidEye){
     const color=ash>gold&&ash>=voidEye?'#ff6337':voidEye>gold?'#d296ff':'#ffdd72';

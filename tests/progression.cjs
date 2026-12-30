@@ -153,11 +153,11 @@ test('First visits and kills grow awakened schools. The Friend mirrors the progr
   assert.equal(h.devotion.solace,16);
   const altar=game.points.find(p=>p.room==='solace'&&p.action==='shrine');
   game.visit('solace');h.x=altar.x;h.y=altar.y+76;
-  assert.ok(game.pray('grace'));assert.equal(h.devotion.solace,18);
-  assert.equal(game.ally.gear.devotion.solace,18);
+  assert.ok(game.pray('grace'));assert.equal(h.devotion.solace,19);
+  assert.equal(game.ally.gear.devotion.solace,19);
   assert.equal(game.ally.gear.gifts.length,0);
   assert.equal(h.devotion.spiral+h.devotion.ruin,0);
-  for(const list of Object.values(MUTATIONS))assert.equal(new Set(list).size,18);
+  for(const list of Object.values(MUTATIONS))assert.equal(new Set(list).size,30);
 });
 
 test('Dual wielding keeps reach, effects and damage type tied to the striking hand',()=>{

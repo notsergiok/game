@@ -189,6 +189,11 @@ const windowGlass=[
   ['#561a50','#e93872','#ffb754','#9462ff'],
   ['#343580','#9f77ff','#f1cbff','#328ac1']
 ];
+function choirTrim(fill,levels){
+  for(const y of levels){
+    fill(-1,y,102,8,'#191520');fill(-1,y,102,5,'#554c55');fill(-1,y,102,1.6,'#c3aa7f');
+  }
+}
 function glassBay(index){
   return panelArt('glass'+index,240,500,c=>{
     c.scale(2,2);c.translate(10,246);
@@ -225,9 +230,7 @@ function glassBay(index){
       light.addColorStop(0,glass[1]+'52');light.addColorStop(1,glass[1]+'00');
       fill(0,-208,100,180,light);c.globalCompositeOperation='source-over';
     }
-    for(const y of [-230,-222,-33,-17,-8]){
-      fill(-1,y,102,8,'#191520');fill(-1,y,102,5,'#554c55');fill(-1,y,102,1.6,'#c3aa7f');
-    }
+    choirTrim(fill,[-230,-222,-33,-17,-8]);
     for(const x of [0,100]){
       fill(x-7,-230,14,230,'#100f1d');fill(x-5,-228,10,228,'#403a52');
       fill(x-3,-219,3,199,'#7a7081');fill(x+2,-216,1,201,'#d0b47d');
@@ -238,10 +241,72 @@ function glassBay(index){
   });
 }
 const glassTints={ruin:1,solace:0,spiral:2,court:1,cistern:0,chapel:2};
-function choirWall(c,t,side){
-  const [x,y,skew,back]=[[0,62,-ISO,false],[-100,0,ISO,false],[-100,0,-ISO,true],[0,-62,ISO,true]][side];
+// A gate runs through the centre of its diamond. Its far post stands
+// against masonry. Across the near post the next diamond (+1,+1) shares
+// its screen x, so a tall bay there would hide the open passage.
+function choirFace(run,t,side){
+  if(side<2)return 'parapet';
+  if(t.gate)return t.gate.exit&&side===3?'exit':'jamb';
+  const behind=run.terrain.tile(t.i-1,t.j-1);
+  if(behind?.link&&visibleTile(run,behind))return 'parapet';
+  // A full-height window also reaches the flanks of the hall, where
+  // floor props and feet would otherwise appear to float on the glass.
+  const corner=run.terrain.tile(t.i-1+axes[side][0],t.j-1+axes[side][1]);
+  if(corner?.link&&visibleTile(run,corner))return 'rail';
+  const hall=run.terrain.tile(t.i-2,t.j-2);
+  return hall?.link&&visibleTile(run,hall)?'rail':'glass';
+}
+function chapelRail(){
+  return panelArt('rail',240,212,c=>{
+    c.scale(2,2);c.translate(10,102);
+    const fill=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+    fill(-1,-93,102,94,'#2b283c');
+    for(let n=0;n<3;n++){
+      const x=18+32*n;
+      lancet(c,x,-16,12,59);
+      c.fillStyle='#141120';c.fill();c.strokeStyle='#a6947d';c.lineWidth=1.5;c.stroke();
+      lancet(c,x,-20,9,51);c.strokeStyle='#504859';c.stroke();
+      c.fillStyle='#c19f6b';c.beginPath();c.arc(x,-56,2,0,TAU);c.fill();
+    }
+    choirTrim(fill,[-96,-87,-11]);
+  });
+}
+function gateBay(exit){
+  return panelArt(exit?'portal':'jamb',240,500,c=>{
+    c.scale(2,2);c.translate(10,246);
+    const fill=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+    fill(-1,-230,102,232,'#302b40');
+    c.globalAlpha=.44;c.drawImage(maps.brick,310,80,285,595,0,-229,100,229);c.globalAlpha=1;
+    if(exit){
+      for(const [r,h,width,col] of [[45,208,6,'#161421'],[43,205,3,'#b6905f'],[38,198,5,'#61586a'],[35,193,2,'#bda983']]){
+        lancet(c,50,0,r,h);
+        c.fillStyle='#0a0914';c.fill();c.lineWidth=width;c.strokeStyle=col;c.stroke();
+      }
+      for(let n=0;n<6;n++){
+        fill(15+4*n,-9*n-7,70-8*n,7,'#191725');
+        fill(15+4*n,-9*n-7,70-8*n,1.5,'#605468');
+      }
+    }else{
+      // The portcullis slides against a grooved pier between both halls.
+      for(const x of [0,50,100]){
+        fill(x-9,-219,18,219,'#181725');fill(x-6,-219,12,219,'#403950');
+        fill(x-5,-219,2,219,'#7f7280');fill(x+2,-219,2,219,'#282339');
+        for(const y of [-216,-206,-24,-14]){
+          fill(x-10,y,20,7,'#181625');fill(x-10,y,20,4,'#615767');fill(x-10,y,20,1.5,'#c1a470');
+        }
+      }
+    }
+    choirTrim(fill,[-230,-222]);
+  });
+}
+function choirWall(c,t,side,face){
+  const [x,y,skew]=[[0,62,-ISO],[-100,0,ISO],[-100,0,-ISO],[0,-62,ISO]][side];
   c.save();c.translate(t.x+x,t.y+y);c.transform(1,skew,0,1,0,0);
-  if(back){
+  if(face==='jamb'||face==='exit'){
+    c.drawImage(gateBay(face==='exit'),-10,-246,120,250);
+  }else if(face==='rail'){
+    c.drawImage(chapelRail(),-10,-102,120,106);
+  }else if(face==='glass'){
     const hue=t.variant%4===3?3:glassTints[t.room]??t.variant%3;
     c.drawImage(glassBay(hue),-10,-246,120,250);
     if(hue!==3){
@@ -295,11 +360,14 @@ function paintPage(run,page,ox,oy){
   const {scale,edge,ready,tiles,temple}=scenery,f=run.terrain;
   const x=(ox-4)/scale,y=(oy-4)/scale,w=(edge+8)/scale,h=w;
   const cells=[],edges=[],pits=[];
+  // A secret hall replaces windows up to two diamonds in front of it.
+  // Include their light beams when tracking dependencies across pages.
+  const topMargin=temple?2*124+123:142;
   page.blocks=[];page.secrets=[];
   for(const t of tiles){
-    if(t.x<x-208||t.x>x+w+208||t.y<y-142||t.y>y+h+316)continue;
+    if(t.x<x-208||t.x>x+w+208||t.y<y-topMargin||t.y>y+h+316)continue;
     if(!visibleTile(run,t)){page.secrets.push(t);continue;}
-    cells.push(t);
+    if(t.y>=y-142)cells.push(t);
   }
   if(!cells.length){page.empty=true;return;}
   page.empty=false;
@@ -380,7 +448,7 @@ function paintPage(run,page,ox,oy){
   }
   for(const [t,side] of edges){
     if(t.x<x-116||t.x>x+w+116||t.y<y-123||t.y>y+h+(temple?296:238))continue;
-    if(temple&&ready)choirWall(c,t,side);else wall(c,t,side);
+    if(temple&&ready)choirWall(c,t,side,choirFace(run,t,side));else wall(c,t,side);
   }
   // Soften the local stone texture before dynamic shadows and light pools.
   if(!temple){c.fillStyle='#847f791d';c.fillRect(x,y,w,h);}

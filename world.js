@@ -3,10 +3,10 @@ const STARTING_GEAR={hero:{main:'club',legs:'rags'},ally:{main:'shortBow',chest:
 const LEVEL_AT=[2,5,8,11,14];
 const TEMPLE_LEVELS=[18,22,26,30];
 class Expedition {
-  constructor(event,seed=Math.floor(Math.random()*4294967296),temple=false){
+  constructor(event,seed=Math.floor(Math.random()*4294967296),temple=false,firstAltar=null){
     this.temple=temple;this.chapter=temple?2:1;this.previous=null;
     this.seed=seed>>>0;
-    const floor=buildDungeon(this.seed);
+    const floor=buildDungeon(this.seed,firstAltar);
     if(temple)templeRooms(floor);
     this.rooms=floor.rooms;this.locks=floor.locks;
     this.roomCount=Object.keys(this.rooms).length;
@@ -59,21 +59,22 @@ class Expedition {
       to.hp=Math.min(to.max,from.hp+Math.round(to.max*.35));
       syncGear(to);
     }
-    for(const id of next.hero.gifts){
-      const school=Object.keys(DEITIES).find(k=>DEITIES[k].gifts.includes(id));
-      if(school)next.states[school].gift=id;
-    }
+    // A pledge travels with the hero. Only this floor's prayer consumes its altar.
     this.bolt=this.arcFrom=this.arcEnd=this.hover=this.link=null;
     Object.assign(this,next);
     this.event('temple',this.hero);
     return true;
   }
   // An optional chapter start is independent of the player's normal run.
-  static templeStart(event,seed){
-    const game=new Run(event,seed,true);
+  static templeStart(event,seed,withIrr=false){
+    const game=new Run(event,seed,true,withIrr?'spiral':null);
     game.practice=true;game.kills=0;game.praise=6;game.potions=4;
     for(const id of ['naginata','gothic','greaves','boots','rusHelm']){
       const item=game.copyItem(id);game.hero.worn[item.slot]=item;game.found.add(id);
+    }
+    if(withIrr){
+      game.withIrr=true;game.hero.gifts.push('longarms');game.raiseSchool('spiral',12);
+      game.bag.push(game.copyItem('claymore'));game.found.add('claymore');
     }
     game.ally.worn.main=game.copyItem('hornBow');game.found.add('hornBow');
     for(const u of [game.hero,game.ally])syncGear(u);
@@ -131,7 +132,7 @@ class Expedition {
   schoolExperience(){
     for(const key of Object.keys(DEITIES)){
       const h=this.hero;
-      if(!h.devotion[key]||h.devotion[key]>=18)continue;
+      if(!h.devotion[key]||h.devotion[key]>=MUTATIONS[key].length)continue;
       if(++h.schoolPoints[key]<schoolXP(h,key).next)continue;
       h.schoolPoints[key]=0;
       this.raiseSchool(key);
@@ -140,10 +141,10 @@ class Expedition {
   }
   // Preview and actual equipping share the same displacement rules.
   preview(item,slot=item?.slot){
-    if(!this.bag.includes(item) || item.ally || !(item.slot===slot || (slot==='off' && item.slot==='main' && !item.twoHanded)))return null;
+    if(!this.bag.includes(item) || item.ally || !(item.slot===slot || (slot==='off' && item.slot==='main' && !needsBoth(this.hero,item))))return null;
     const worn={...this.hero.worn};
-    if(item.twoHanded)worn.off=null;
-    if(slot==='off'&&worn.main?.twoHanded)worn.main=null;
+    if(needsBoth(this.hero,item))worn.off=null;
+    if(slot==='off'&&needsBoth(this.hero,worn.main))worn.main=null;
     if(slot==='off'&&item.slot==='main'&&!worn.main)slot='main';
     worn[slot]=item;
     return worn;
@@ -313,10 +314,13 @@ class Expedition {
   }
   pray(id){
     const god=DEITIES[this.map],h=this.hero,state=this.states[this.map];
-    if(!god||!god.gifts.includes(id)||state.gift||this.ended||
+    if(!god||state.gift||this.ended||!prayerChoices(h,this.map).includes(id)||
       !this.points.some(p=>p.action==='shrine'&&p.room===this.map&&distance(h,p)<=165))return false;
     state.gift=id;h.gifts.push(id);this.raiseSchool(this.map,3);
-    if(id==='horns'){h.max-=30;h.hp=Math.min(h.hp,h.max);}
+    if(id==='horns'||id==='bloodbond'){
+      h.max-=id==='horns'?30:20;h.hp=Math.min(h.hp,h.max);
+    }
+    if(id==='tentacles'){h.swing=0;h.chain=0;h.block=false;}
     if(id==='marble')h.ward=0;
     if(id==='grace')h.graceTick=1;
     syncGear(h);

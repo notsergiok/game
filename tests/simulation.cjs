@@ -463,10 +463,10 @@ test('The Friend picks separate loot and talents. Offers are stable, diverse and
   assert.equal(new Run(()=>{},77).hero.perks.size,0);
 });
 
-test('Each school has eighteen stages. Talents work before prayer, and gifts respect the cap',()=>{
+test('Each school has thirty stages. Talents work before prayer, and gifts respect the cap',()=>{
   for(const [school,god] of Object.entries(DEITIES)){
     const game=new Run(()=>{},77),h=game.hero;
-    assert.equal(MUTATIONS[school].length,18);
+    assert.equal(MUTATIONS[school].length,30);
     assert.equal(h.gear.devotion[school],0);
     for(const e of game.foes.slice(0,LEVEL_AT[2]))game.hit(e,h,9999);
     assert.equal(game.pending.length,3);
@@ -483,9 +483,9 @@ test('Each school has eighteen stages. Talents work before prayer, and gifts res
     assert.ok(!game.pray(god.gifts[1]));
     give(game,'hauberk');
     assert.equal(h.gear.devotion[school],6);
-    for(let i=0;i<36;i++)game.schoolExperience();
-    assert.equal(h.devotion[school],18);
-    assert.equal(game.ally.gear.devotion[school],18);
+    for(let i=0;i<60;i++)game.schoolExperience();
+    assert.equal(h.devotion[school],30);
+    assert.equal(game.ally.gear.devotion[school],30);
     assert.equal(game.ally.gear.gifts.length,0);
     assert.equal(h.gear.gifts.length,1);
   }
@@ -657,7 +657,7 @@ function pray(game,god,id){
   const stage=game.hero.devotion[god];
   assert.ok(game.pray(id));
   assert.ok(game.hero.gear.gifts.includes(id));
-  assert.equal(game.hero.gear.devotion[god],Math.min(18,stage+3));
+  assert.equal(game.hero.gear.devotion[god],Math.min(30,stage+3));
 }
 
 test('Only prayer at an altar awards a gift. Equipment, revisits and secondary prayers preserve it',()=>{
@@ -677,7 +677,7 @@ test('Only prayer at an altar awards a gift. Equipment, revisits and secondary p
   assert.equal(h.stats.damage,Math.round(h.worn.main.damage*1.4*.78));
   assert.equal(game.ally.gear.gifts.length,0);
   assert.equal(new Run(()=>{},77).hero.gifts.length,0);
-  assert.equal(Object.keys(GIFTS).length,6);
+  assert.equal(Object.keys(GIFTS).length,12);
 });
 
 test('Long arms increase actual reach, shortening even the shield parry. Grace trades damage for healing',()=>{

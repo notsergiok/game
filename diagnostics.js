@@ -1,7 +1,7 @@
 'use strict';
 // A bounded flight recorder. Never read arbitrary keys, file names or other sites' data.
 const Reports=(()=>{
-  const storageKey='blackSun.report.6';
+  const storageKey='blackSun.report.7';
   const recent=[],limit=280;
   let previous='',active=null,saved=false,lastControl=-1,scheduled=false,deadline=0;
   let sampleCount=0,timeSum=0,slow=0,longest=0,lastSpike=-Infinity,stage='startup';
@@ -30,7 +30,8 @@ const Reports=(()=>{
   function event(name,a,value){
     if(name==='step'||name==='impact')return;
     const source=a?.order||a?.kind||a?.room||a?.item?.id;
-    const detail=name==='strikeStart'?{...value}:value?.uid?item(value):value?.kind||value?.id||value?.to||value;
+    const detail=name==='sever'?{limb:({1:'leftArm',2:'rightArm',4:'leftLeg',8:'rightLeg'})[value],
+      lost:a.lost,attackStyle:a.attackStyle,hp:a.hp}:name==='strikeStart'?{...value}:value?.uid?item(value):value?.kind||value?.id||value?.to||value;
     record(name,{source,detail,room:run.map,health:run.hero.hp,energy:num(run.hero.energy)});
   }
   function actor(u){
@@ -48,11 +49,11 @@ const Reports=(()=>{
   function serialize(game,reason='manual'){
     const r=game||run;
     const snapshot={
-      game:'Black Sun',version:'0.6',format:1,recordedAt:new Date().toISOString(),reason,
+      game:'Black Sun',version:'0.7',format:1,recordedAt:new Date().toISOString(),reason,
       screen:{w:innerWidth,h:innerHeight,dpr:devicePixelRatio,mode,hidden:document.hidden},
       frame:{stage,samples:sampleCount,meanMs:num(timeSum/Math.max(1,sampleCount)),longestMs:num(longest),over100ms:slow},
       error:fault,
-      state:{seed:r.seed,chapter:r.chapter,practice:!!r.practice,previous:r.previous,room:r.map,inHall:r.inHall,
+      state:{seed:r.seed,chapter:r.chapter,practice:!!r.practice,withIrr:!!r.withIrr,previous:r.previous,room:r.map,inHall:r.inHall,
         elapsed:num(r.elapsed),awake:r.awake,ended:r.ended,goal:point(r.goal),kills:r.kills,parries:r.parries,praise:r.praise,
         potions:r.potions,hasKey:r.hasKey,broken:r.broken,pending:r.pending,offered:r.talentChoices.map(v=>v[0]),
         visited:[...r.visited],discovered:[...r.discovered],states:r.states,found:[...r.found],
@@ -89,7 +90,7 @@ const Reports=(()=>{
       if(!payload)return;
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
-      link.download='BlackSun-6-'+(prev?'previous-':'')+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+      link.download='BlackSun-7-'+(prev?'previous-':'')+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }catch{say('Не удалось сохранить отчёт. Разрешите загрузку файлов в браузере.');}
   }
