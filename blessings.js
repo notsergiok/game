@@ -29,3 +29,12 @@ function parryTime(h){
   const windowSize=.22+(h.gear.shield==='round'?.1:0)+(h.perks.has('riposte')?.11:0);
   return windowSize*(hasGift(h,'longarms')?.3:1);
 }
+const SCHOOLS={damage:'ruin',haste:'spiral',drain:'ruin',heart:'solace',riposte:'solace',dash:'spiral',reach:'spiral',armor:'solace',fury:'ruin'};
+const MUTATIONS={
+  solace:['Золотая маска','Лучистый венец','Золотые крылья'],
+  ruin:['Багровая кожа и клыки','Костяные шипы','Хвост с остриём'],
+  spiral:['Глаз на груди','Лиловые щупальца','Щупальца с глазами']
+};
+function raisedDevotion(hero,key){
+  return {...hero.devotion,[key]:Math.min(3,hero.devotion[key]+1)};
+}

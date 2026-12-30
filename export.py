@@ -31,6 +31,8 @@ def pack():
         elif key in html:
             html = html.replace(key, uri)
         elif path.suffix == ".webp":
+            if path.stem not in {'stone','brick','relics','props','solace','ruin','spiral','crypt','archive'}:
+                continue
             levels[path.stem] = uri
         else:
             raise ValueError(f"Unmatched asset: {key}")

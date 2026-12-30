@@ -1,7 +1,6 @@
 'use strict';
-// The coordinates of the floor are in the paintings' native pixels. Distances,
-// headings, and velocities live in the horizontal plane before projection.
-const ISO = .62, WORLD_W = 1672, WORLD_H = 941, TAU = Math.PI * 2;
+// Positions use projected pixels. Angles, velocities and distances use the floor plane.
+const ISO=.62, TAU=Math.PI*2;
 const clamp = (n,l,h) => Math.min(h, Math.max(l,n));
 const rand = (l,h) => l + (h-l)*Math.random();
 const pick = arr => arr[Math.floor(Math.random()*arr.length)];
@@ -19,9 +18,10 @@ const diff = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const closest = (from, list) => list.reduce((best,p) => !best || distance(from,p)<distance(from,best)?p:best,null);
 const growth = {
   hero: [
+    ['fury','Печать палача','Завершающий удар серии сильнее на 35%.',3],
     ['damage','Закалка клинка','Все удары сильнее на 30%.',3],
     ['haste','Буря стали','Серия ударов на 25% быстрее.',3],
-    ['drain','Кровная клятва','Каждая гибель врага даёт Эрику 8 здоровья.',6],
+    ['drain','Кровная клятва','Каждая гибель врага даёт Узнику 8 здоровья.',6],
     ['heart','Второе дыхание','+40 к максимуму здоровья и полное исцеление.',6],
     ['riposte','Возмездие','Успешный блок ранит врага на 32. Парировать легче.',4],
     ['dash','Порыв ветра','Рывок вдвое чаще. При прорыве наносит 36 урона.',5],
@@ -32,7 +32,7 @@ const growth = {
     ['twin','Двойная тетива','Вторая стрела наносит 65% урона.',1],
     ['frost','Ледяное жало','Стрелы замедляют врагов на 45% на 2 секунды.',4],
     ['poison','Змеиный яд','Попадание отравляет цель на 3 секунды. 8 урона в секунду.',6],
-    ['pace','Быстрая рука','Мира стреляет на 40% чаще.',5],
+    ['pace','Быстрая рука','Друг стреляет на 40% чаще.',5],
     ['power','Стальной наконечник','Урон стрел +45%.',3],
     ['salve','Лекарь','Каждая четвёртая попавшая стрела лечит обоих на 6.',6],
     ['pierce','Навылет','Стрелы пробивают всех на пути. Урон +15%.',3],
@@ -42,10 +42,10 @@ const growth = {
 const traits = {
   hero:   [120,365,28,165,27],
   ally:   [85,325,24,810,16],
-  guard:  [81,174,25,123,14],
-  archer: [68,148,23,815,14],
-  brute:  [164,138,31,154,24],
-  boss:   [2290,215,43,206,37]
+  guard:  [108,165,25,138,20],
+  archer: [85,148,23,815,22],
+  brute:  [185,139,31,166,27],
+  boss:   [1530,199,43,206,49]
 };
 function createActor(kind,x,y){
   const [hp,speed,r,radius,damage]=traits[kind];
@@ -89,21 +89,21 @@ class Run extends Expedition {
     const amount=Math.min(n,a.max-a.hp);
     a.hp+=amount;this.event('heal',a,amount);
   }
-  hit(target,source,amount,push=0,type='hit'){
+  hit(target,source,amount,push=0,type='hit',shotDir=null){
     const a=target,h=this.hero,buddy=this.ally;
     if(a.hp<=0||a.inv>0||a.dodge||a.entry>0)return;
-    const dir=angle(source,a);
+    const dir=shotDir??angle(source,a);
     if(a===h && h.block && type!=='fire' && Math.abs(diff(h.dir,dir+Math.PI))<1.6){
       const perfect=h.parry>0, cost=h.stats.block;
       if(perfect || h.energy>=cost){
         h.energy=perfect?Math.min(100,h.energy+23):h.energy-cost;
         h.wait=.55; h.inv=.13;
         if(perfect){
-          this.parries++;
-          if(source.hp>0)source.stun=source.kind==='boss'?.6:1.28;
+          this.parries++;h.counter=1.35;h.cd=0;
+          if(source.hp>0&&type!=='arrow')source.stun=source.kind==='boss'?.88:1.52;
         }
         this.event(perfect?'parry':'block',h);
-        if(h.perks.has('riposte') || perfect)this.hit(source,h,(perfect?18:0)+(h.perks.has('riposte')?32:0),190);
+        if(type!=='arrow'&&(h.perks.has('riposte') || perfect))this.hit(source,h,(perfect?18:0)+(h.perks.has('riposte')?32:0),190);
         return;
       }
       h.break=.65; h.block=false;
@@ -111,6 +111,13 @@ class Run extends Expedition {
     if(a===h){
       if(hasGift(h,'marble')&&h.ward<=0){
         h.ward=7;h.inv=.34;this.event('ward',h);return;
+      }
+      if(h.swing&&type!=='fire'){
+        // A hit during a committed attack breaks the combo. The guard input
+        // can cancel the swing before contact to avoid this penalty.
+        amount*=1.5;h.energy=Math.max(0,h.energy-23);
+        h.swing=0;h.chain=0;h.wait=.85;h.break=.47;
+        this.event('interrupt',h);
       }
       amount*=1-h.stats.armor/100;
       h.inv=.34;
@@ -127,7 +134,12 @@ class Run extends Expedition {
       a.revive=9; a.moving=0;this.event('down',a);return;
     }
     this.kills++;this.event('death',a,0,dir);this.rewardFor(a);
+    if(!this.foes.some(u=>u.home===a.home&&u.hp>0))this.clearRoom(a.home);
     if(h.perks.has('drain'))this.heal(h,8);
+  }
+  braced(e,attacker){
+    return e.kind!=='archer'&&!e.salvo&&!e.stun&&(e.wind>0||e.swing>0&&e.swing<.4)&&
+      Math.abs(diff(e.dir,angle(e,attacker)))<1.36;
   }
   attack(h){
     const finisher=h.combo===2;
@@ -135,13 +147,20 @@ class Run extends Expedition {
     const circle=(finisher&&(h.perks.has('reach')||style==='light'))||style==='hell';
     const arc=circle?Math.PI:(style==='thrust'?.65:style==='sweep'?1.92:1.41)+(finisher?.39:0);
     h.arc=arc;
+    const barriers=this.terrain.props.filter(p=>(p.kind==='crate'||p.kind==='barrel')&&
+      distance(h,p)<=range+p.r&&Math.abs(diff(h.dir,angle(h,p)))<=arc&&!this.terrain.ray(h,p,'shot',0,p));
     let landed=false;
     for(const e of this.foes){
       const d=distance(h,e);
-      if(!e.hp || d>range+e.r || Math.abs(diff(h.dir,angle(h,e)))>arc)continue;
+      if(!e.hp || d>range+e.r || Math.abs(diff(h.dir,angle(h,e)))>arc||this.terrain.ray(h,e))continue;
       landed=true;
-      let amount=damage*(finisher?(style==='edge'?2:1.75):1);
+      let amount=damage*(finisher&&h.perks.has("fury")?1.35:1)*(finisher?(style==='edge'?2:1.75):1);
       if(style==='thrust' && d>range*.65)amount*=1.4;
+      if(this.braced(e,h)){
+        this.event('brace',e);
+        this.hit(e,h,amount*.32);
+        continue;
+      }
       if(style==='chain')e.slow=1;
       if(style==='crush' && finisher && e.kind!=='boss')e.stun=.38;
       if(style==='hell'||style==='burn')this.ignite(e,style==='hell'?14:5);
@@ -149,6 +168,7 @@ class Run extends Expedition {
       if(finisher&&hasGift(h,'claws'))this.heal(h,8);
       this.hit(e,h,amount,(finisher?430:145)*(style==='crush'?1.45:1));
     }
+    for(const p of barriers)this.smash(p);
     if(landed && finisher && style==='light'){this.heal(h,5);this.heal(this.ally,5);}
     if(style==='hell'||style==='light')this.event(style,h,range);
     this.event(finisher?'heavy':'sword',h);
@@ -161,7 +181,13 @@ class Run extends Expedition {
     const h=this.hero;
     const {x,y,aim,guard,attack,dodge,drink}=controls;
     const walking=Math.hypot(x,y)>.01, mdir=walking?Math.atan2(y,x):h.dir;
-    const enemy=closest(h,this.foes);
+    let enemy;
+    if(!aim&&(guard||attack)){
+      enemy=closest(h,this.foes.filter(e=>e.hp&&distance(h,e)<850&&!this.terrain.ray(h,e)));
+      if(attack&&(!enemy||distance(h,enemy)>h.stats.range+50)){
+        enemy=closest(h,this.terrain.props.filter(p=>(p.kind==='barrel'||p.kind==='crate')&&distance(h,p)<h.stats.range+70))||enemy;
+      }
+    }
     const looking=aim?angle(h,aim):enemy?angle(h,enemy):mdir;
     if(drink){
       if(this.potions && h.hp<h.max){
@@ -190,19 +216,20 @@ class Run extends Expedition {
         if(hasGift(h,'blink')){
           this.constrain(h);
           this.event('blink',h);
-          for(const e of this.foes)if(distance(h,e)<=192+e.r)this.hit(e,h,45,210);
+          for(const e of this.foes)if(distance(h,e)<=192+e.r&&!this.terrain.ray(h,e))this.hit(e,h,45,210);
         }
       }
       return;
     }
-    if(!h.wait)h.energy=Math.min(100,h.energy+dt*(h.block?7:29));
+    if(!h.wait)h.energy=Math.min(100,h.energy+dt*(h.block?2:24));
     if(guard && !h.break){
       if(!h.block){
-        h.parry=parryTime(h);
+        h.parry=h.guardCD?0:parryTime(h);
+        h.guardCD=.55;
         h.swing=0;
       }
       h.block=true;
-    }else h.block=false;
+    }else if(!h.parry||attack)h.block=false;
     if(h.swing){
       const before=h.swing; h.swing+=dt/h.duration;
       if(before<.4 && h.swing>=.4)this.attack(h);
@@ -211,24 +238,56 @@ class Run extends Expedition {
     if(!h.swing){
       if(h.block || attack || aim)h.dir=looking;
       else if(walking)h.dir=mdir;
-      if(!h.block && attack && !h.cd){
+      if(!h.block && attack && !h.cd && h.energy>=11&&!h.break){
         h.combo=h.chain?(h.combo+1)%3:0;
         const second=h.worn.off?.weapon;
         const weapon=second && h.combo===1?h.worn.off:h.worn.main||naturalAttack;
         const factors=strikeFactors(h);
-        h.strike={style:weapon.style,damage:weapon.damage*factors.force,range:weapon.range*factors.reach};
+        h.strike={style:weapon.style,damage:weapon.damage*factors.force*(h.counter?1.75:1),range:weapon.range*factors.reach};
         h.duration=weapon.interval*(second?.76:1)*(h.perks.has('haste')?.80:1)*(h.combo===2?1.31:1);
-        h.swing=.001;h.chain=h.duration+.39;h.cd=h.duration*.83;
+        h.counter=0;h.energy-=11;h.wait=.6;
+        h.swing=.001;h.chain=h.duration+.52;h.cd=h.duration+(h.combo===2?.22:0);
       }
     }
     const speed=h.speed*(1+h.stats.speed/100);
-    this.move(h,mdir,walking?speed*(h.block?.57:h.swing?.78:1):0,dt,26);
+    this.move(h,mdir,walking?speed*(h.block?.48:h.swing?.49:1):0,dt,26);
   }
   shoot(a,dir,power){
     const ally=a===this.ally;
     const speed=ally?1030:650;
     this.shots.push({a,x:a.x,y:a.y,dir,power,ally,speed,life:1.56,seen:new Set()});
     this.event('bow',a);
+  }
+  // The hero can unlatch a door while following a marked route. Pursuers must
+  // wait outside a closed gate. All three use the same path and body clearance.
+  steer(a,target,doors=false){
+    const floor=this.terrain,end=floor.at(target.x,target.y);
+    const straight=!floor.ray(a,target,'walk',a.r+3);
+    if(straight&&!floor.onTrapLine(a,target)){a.route=null;return angle(a,target);}
+    if(!a.route||a.endTile!==end||this.elapsed>=a.repath){
+      a.route=floor.path(a,target,doors);a.endTile=end;a.repath=this.elapsed+.47;
+    }
+    const route=a.route;
+    while(route.length&&distance(a,route[0])<27)route.shift();
+    const next=route[0],here=floor.at(a.x,a.y);
+    if(!next){
+      // A blocked goal (an exit, closed gate, altar) ends A* one cell
+      // short. Walk to that cell's centre even from its far corner.
+      if(here&&end&&Math.abs(here.i-end.i)+Math.abs(here.j-end.j)===1&&floor.blocked(end,doors)&&distance(a,here)>12)
+        return angle(a,here);
+      if(straight||end&&distance(a,target)<200)return angle(a,target);
+      return null;
+    }
+    const d=next.gate;
+    if(d&&d.progress<.85){
+      if(doors&&d!==target&&!d.open&&distance(a,d)<199)this.toggle(d);
+      if(distance(a,d)<137)return null;
+    }
+    // A diagonal line to the next centre can be blocked if the actor is
+    // touching a corner. Re-centre first in that case.
+    if(here&&!here.block&&here!==next&&distance(a,here)>24&&floor.ray(a,next,'walk',a.r-1)&&!d)
+      return angle(a,here);
+    return angle(a,next);
   }
   ranger(dt){
     const a=this.ally,h=this.hero;
@@ -237,12 +296,15 @@ class Run extends Expedition {
       if(a.revive<=0){a.hp=Math.round(a.max*.5);a.inv=2;this.event('heal',a,a.hp);}
       return;
     }
-    const e=closest(h,this.foes.filter(u=>u.hp>0 && distance(u,a)<a.radius && !u.entry));
+    const e=closest(h,this.foes.filter(u=>u.hp>0 && distance(u,a)<a.radius && !u.entry&&!this.terrain.ray(a,u)));
     const near=closest(a,this.foes);
     const desired={x:h.x-Math.cos(h.dir)*155, y:h.y-Math.sin(h.dir)*90+52};
     const danger=near&&distance(a,near)<205;
     let dir=angle(a,desired), speed=0;
-    if(distance(a,h)>370) { dir=angle(a,h);speed=a.speed*1.35; }
+    if(distance(a,h)>324||this.terrain.ray(a,h,'walk',a.r)){
+      const bearing=this.steer(a,h);
+      if(bearing!==null){dir=bearing;speed=a.speed*1.37;}
+    }
     else if(danger){dir=angle(near,a)+.55;speed=a.speed*.84;}
     else if(distance(a,desired)>100){ speed=Math.min(a.speed,distance(a,desired)*1.25); }
     this.move(a,dir,speed*(1+a.stats.speed/100),dt,9);
@@ -257,7 +319,7 @@ class Run extends Expedition {
         const power=a.stats.damage;
         this.shoot(a,a.dir,power);
         if(a.perks.has('twin')){
-          const next=closest(a,this.foes.filter(f=>f!==e && f.hp>0 && distance(a,f)<a.radius));
+          const next=closest(a,this.foes.filter(f=>f!==e && f.hp>0 && distance(a,f)<a.radius&&!this.terrain.ray(a,f)));
           this.shoot(a,next?angle(a,next):a.dir+.025,power*.65);
         }
       }
@@ -268,16 +330,19 @@ class Run extends Expedition {
     const a=this.ally;
     for(const s of this.shots){
       s.life-=dt;s.x+=Math.cos(s.dir)*s.speed*dt;s.y+=Math.sin(s.dir)*s.speed*dt*ISO;
+      if(this.terrain.hits(s.x,s.y,false,4)){
+        s.life=0;this.event('impact',s);continue;
+      }
       for(const b of s.ally?this.foes:[this.hero,a]){
         if(b.hp<=0 || s.seen.has(b) || distance(s,b)>b.r+12 || b.entry>0 || b.dodge)continue;
-        s.seen.add(b); this.hit(b,s.a,s.power,50,'arrow');
+        s.seen.add(b);this.hit(b,s.a,s.power,50,'arrow',s.dir);
         if(s.ally){
           if(a.perks.has('frost'))b.slow=2;
           if(a.perks.has('poison')){if(!b.poison)b.tick=.92;b.poison=3.02;}
           if(++a.shots%4===0 && a.perks.has('salve')){this.heal(a,6);this.heal(this.hero,6);}
           if(a.perks.has('blast')){
             this.event('blast',b);
-            for(const other of this.foes) if(other!==b && distance(b,other)<150)this.hit(other,a,14,100);
+            for(const other of this.foes) if(other!==b && distance(b,other)<150&&!this.terrain.ray(b,other))this.hit(other,a,14,100);
           }
           if(a.perks.has('pierce'))continue;
         }
@@ -292,7 +357,7 @@ class Run extends Expedition {
     if(e.hp<=0 || e.entry)return;
     if(e.stun){e.wind=0; e.swing=0;this.move(e,0,0,dt);return;}
     const h=this.hero, a=this.ally, bow=e.kind==='archer', boss=e.kind==='boss';
-    const target=a.hp>0 && !boss && distance(e,a)<distance(e,h)*(bow?.85:.57)?a:h;
+    const target=a.hp>0 && !boss&&!this.terrain.ray(e,a) && distance(e,a)<distance(e,h)*(bow?.85:.57)?a:h;
     const d=distance(e,target), dir=angle(e,target);
     if(boss && e.hp<e.max*.57 && !e.rage){
       e.rage=true; e.speed*=1.22;
@@ -306,7 +371,7 @@ class Run extends Expedition {
       return;
     }
     if(e.swing){
-      const prev=e.swing;e.swing+=dt/(boss?.48:.35);
+      const prev=e.swing;e.swing+=dt/(boss?.78:.64);
       if(prev<.4 && e.swing>=.4){
         if(e.salvo){
           // A fan of iron bolts closes the safe gap outside melee reach.
@@ -316,37 +381,40 @@ class Run extends Expedition {
         else{
           this.event(e.spin?'heavy':'sword',e);
           for(const b of [h,a]){
-            if(distance(b,e)<e.reach+b.r && (e.spin||Math.abs(diff(angle(e,b),e.dir))<1.36))
-              this.hit(b,e,e.damage*(e.spin?1.18:1),boss?470:185);
+            if(distance(b,e)<e.reach+b.r && !this.terrain.ray(b,e) && (e.spin||Math.abs(diff(angle(e,b),e.dir))<1.36))
+              this.hit(b,e,e.damage*(e.spin?1.18:1)*(e.rage?1.2:1),boss?470:185);
           }
           if(e.spin)this.event('shock',e);
         }
       }
       if(e.swing>=1){
-        e.swing=0;e.cd=boss?.34:bow?1.04:rand(.57,.87);
+        e.swing=0;e.cd=boss?.48:bow?1.52:rand(.64,1.04);
         e.salvo=false;
       }
       return;
     }
     e.dir=dir;
-    if(d<=(boss?680:e.radius) && !e.cd){
+    const clear=!this.terrain.ray(e,target);
+    if(d<=(boss?680:e.radius) && !e.cd&&clear){
       e.attacks++;
       e.salvo=boss && (d>e.radius || e.attacks%3===0);
       e.spin=boss && !e.salvo && e.attacks%2===0;
       e.combo=e.spin?2:0;
       e.reach=e.radius+(e.spin?66:14);
-      e.wind=e.prep=(e.spin?.8:e.salvo?.65:bow?.55:e.kind==='brute'?.66:.43)*(e.rage?.78:1);
+      e.wind=e.prep=(e.spin?1.05:e.salvo?.88:bow?.92:e.kind==='brute'?.96:.71)*(e.rage?.78:1);
       this.event('warn',e);
     }
     let speed=e.speed*(e.slow?.55:1);
     const stay=bow?432:e.radius*.7;
-    if(d<stay)speed=bow && d<280?-speed*.6:0;
+    if(clear&&d<stay)speed=bow && d<280?-speed*.6:0;
     if(e.wind)speed=0;
-    this.move(e,dir,speed,dt);
+    const bearing=speed>0?this.steer(e,target):dir;
+    if(bearing!==null&&speed&&!e.wind)e.dir=bearing;
+    this.move(e,bearing??dir,bearing===null?0:speed,dt);
   }
   traps(dt){
     this.hazardCD-=dt;
-    if(this.hazardCD<0 && (this.map==='forge' || this.foes.some(e=>e.kind==='boss'))){
+    if(this.hazardCD<0 && !this.inHall&&(['forge','court'].includes(this.map))&&!this.states[this.map].cleared){
       this.hazardCD=this.map==='court'?1.97:2.72;
       this.hazards.push({x:this.hero.x,y:this.hero.y,r:146,t:1.23});
     }
@@ -366,25 +434,31 @@ class Run extends Expedition {
     if(h.ward>0)h.ward=Math.max(0,h.ward-dt);
     if(hasGift(h,'grace')&&(h.graceTick-=dt)<=0){h.graceTick+=1;this.heal(h,2);}
     if(c.x||c.y||c.attack||c.guard||c.dodge)this.goal=null;
-    if(this.goal && !this.drops.includes(this.goal) && !this.doors.includes(this.goal) && !this.points.includes(this.goal))this.goal=null;
-    if(c.use || (this.goal && distance(this.hero,this.goal)<98)){
-      const target=c.use?this.nearest():this.goal;
-      this.goal=null;
-      if(this.interact(target))return;
-    }
+    if(c.use){this.goal=null;if(this.interact())return;}
     if(this.goal){
-      const dir=angle(this.hero,this.goal);
-      c={...c,x:Math.cos(dir),y:Math.sin(dir),aim:null};
+      const p=this.goal;
+      if(p.item&&!this.drops.includes(p)||p.hidden&&p.lock.open)this.goal=null;
+      else if(distance(h,p)<(p.item?86:p.to&&!p.action?182:p.action?156:65)){
+        this.goal=null;
+        if(!p.key&&this.interact(p))return;
+      }else{
+        const dir=this.steer(h,p,true);
+        if(dir!==null)c={...c,x:Math.cos(dir),y:Math.sin(dir),aim:null};
+        else if(!this.doors.some(d=>d.open&&d.progress<.85)){
+          this.goal=null;this.event('hint',h,'Путь преграждает завал');
+        }
+      }
     }
     if(!this.awake){
-      if(!c.x&&!c.y&&!c.attack&&!c.guard&&!c.dodge&&!c.drink)return;
+      if(!this.goal&&!c.x&&!c.y&&!c.attack&&!c.guard&&!c.dodge&&!c.drink)return;
       this.awake=true;
     }
     if(!this.hero.hp)return;
     this.elapsed+=dt; this.age+=dt;
-    const units=[this.hero,this.ally,...this.foes];
+    const active=this.foes.filter(e=>distance(h,e)<1800||distance(this.ally,e)<950||e.burn||e.poison);
+    const units=[this.hero,this.ally,...active];
     for(const u of units){
-      for(const field of ['cd','parry','inv','rolling','chain','wait','stun','slow','poison','burn','entry','break']){
+      for(const field of ['cd','counter','guardCD','parry','inv','rolling','chain','wait','stun','slow','poison','burn','entry','break']){
         if(u[field]>0)u[field]=Math.max(0,u[field]-dt);
       }
       u.hurt=Math.max(0,u.hurt-dt*5);
@@ -393,14 +467,15 @@ class Run extends Expedition {
     }
     this.player(dt,c);
     this.ranger(dt);
-    for(const e of this.foes)if(e.hp>0)this.enemy(e,dt);
+    for(const e of active)if(e.hp>0){
+      if(this.map===e.home&&!this.inHall||e.hurt||distance(e,h)<850&&!this.terrain.ray(h,e))e.alert=true;
+      if(e.alert)this.enemy(e,dt);
+    }
     this.arrows(dt);
-    if(this.foes.length)this.traps(dt);
+    this.traps(dt);
     this.separate(units);
-    // Retain the identity of this room's array on every tick.
     for(let i=this.foes.length-1;i>=0;i--)if(!this.foes[i].hp)this.foes.splice(i,1);
     if(!this.hero.hp)return;
     this.worldStep(dt);
-    if(this.area.kind==='combat' && !this.foes.length && !this.states[this.map].cleared)this.clearRoom();
   }
 }

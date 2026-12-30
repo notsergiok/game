@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="pilgrimage.css">
 <link rel="stylesheet" href="divine.css">
 <link rel="stylesheet" href="scenes.css">
+<link rel="stylesheet" href="evolution.css">
 </head>
 <body>
 <canvas id="world" aria-label="Чёрное солнце. Бой в темнице"></canvas>
@@ -36,13 +37,13 @@
 </svg>
 <div id="hud">
  <div id="party">
-   <button id="hero" class="member" aria-label="Эрик. Снаряжение">
+   <button id="hero" class="member" aria-label="Узник. Снаряжение">
     <i class="portrait"><i class="pic p0"></i><b>1</b></i>
-    <span class="vitals"><strong>Эрик</strong><span class="bar"><i></i><b>120 / 120</b></span><span id="energy" class="bar"><i></i></span></span>
+    <span class="vitals"><strong>Узник</strong><span class="bar"><i></i><b>120 / 120</b></span><span id="energy" class="bar"><i></i></span></span>
    </button>
-   <button id="ally" class="member" aria-label="Мира. Снаряжение">
+   <button id="ally" class="member" aria-label="Друг. Снаряжение">
     <i class="portrait"><i class="pic p1"></i><b>1</b></i>
-    <span class="vitals"><strong>Мира</strong><span class="bar"><i></i><b>85 / 85</b></span></span>
+    <span class="vitals"><strong>Друг</strong><span class="bar"><i></i><b>85 / 85</b></span></span>
    </button>
  </div>
  <div id="location">
@@ -84,12 +85,16 @@
 <script src="blessings.js"></script>
 <script src="dungeon.js"></script>
 <script src="items.js"></script>
+<script src="terrain.js"></script>
 <script src="world.js"></script>
 <script src="run.js"></script>
+<script src="props.js"></script>
+<script src="landscape.js"></script>
 <script src="render.js"></script>
 <script src="inventory.js"></script>
 <script src="divine.js"></script>
 <script src="scenes.js"></script>
+<script src="evolution.js"></script>
 <script src="play.js"></script>
 </body>
 </html>

@@ -22,7 +22,7 @@ function unlock(){
   if(music.paused){music.volume=mode?.14:.33;music.play().catch(()=>{});}
 }
 function sound(name,actor,vol=1){
-  if(playSound&&!muted) playSound(name,actor?clamp((actor.x-836)/900,-.82,.82):0,vol);
+  if(playSound&&!muted) playSound(name,actor?clamp((actor.x-run.hero.x)/900,-.82,.82):0,vol);
 }
 function toggleSound(){
   muted=!muted;
@@ -58,7 +58,7 @@ function event(name,a,n,dir){
       break;
     case 'spring':
       FX.burst(a,'#75f3e3',62,240,15);FX.wave(a,'#a7fafa',258);sound('potion');
-      say('Источник исцелил вас. Максимум здоровья Эрика вырос на 20.',3);break;
+      say('Источник исцелил вас. Максимум здоровья Узника вырос на 20.',3);break;
     case 'vault':
       FX.burst(a,'#ffd56a',48,282,10);sound('level');say('Замок щёлкнул. Сокровища Варга ваши.',2.6);break;
     case 'gift':{
@@ -74,11 +74,15 @@ function event(name,a,n,dir){
     case 'step': sound('step',a,.73);break;
     case 'drop': FX.burst(a,ratingColors[n.rarity],8,120,4);break;
     case 'collect':feed('+ '+shortName(n),ratingColors[n.rarity]);sound('click',a);break;
-    case 'allyItem':feed('Мира · '+shortName(n),'#86d4d1');break;
-    case 'talent':feed('Мира изучила «'+n[1]+'»','#86d4d1');sound('level');break;
+    case 'allyItem':feed('Друг · '+shortName(n),'#86d4d1');break;
+    case 'talent':feed('Друг изучил «'+n[1]+'»','#86d4d1');sound('level');break;
     case 'clear':if(!run.hasKey)say('Путь свободен. Осмотрите добычу.',2);break;
     case 'key':say('Ключ у вас. Теперь можно выйти на свободу.',3);sound('bell');break;
-    case 'travel':roomUI();sound('gate');break;
+    case 'travel':roomUI();if(n)say('<b>Друг</b> · '+run.area.text,2.7);break;
+    case 'gate':sound('gate',a);break;
+    case 'spike':sound('sword',a,.52);break;
+    case 'smash':FX.burst(a,'#cb914a',26,211,42);sound('heavy',a);break;
+    case 'impact':FX.burst(a,'#f1bc72',7,94,50);sound('block',a,.4);break;
     case 'burn':FX.burst(a,'#fb5832',12);FX.text(a,n,'#ff9348');break;
     case 'hell':case 'light':{
       const color=name==='hell'?'#d335a9':'#fff7b2';
@@ -86,6 +90,8 @@ function event(name,a,n,dir){
     }
     case 'bolt':run.bolt=n;run.boltTime=.14;FX.burst(n,'#ed6135',20);sound('bow',a);break;
     case 'warn':break;
+    case 'brace':FX.burst(a,'#c7deeb',8,130);sound('block',a,.64);break;
+    case 'interrupt':FX.text({...a,y:a.y-39},'Удар сорван','#ffa064',22);break;
     case 'bow':sound('bow',a,.79);break;
     case 'sword':case 'heavy':sound(name,a,hero?1:.66);break;
     case 'death':FX.burst(a,'#aa3926',24);FX.burst(a,'#ffbc5f',10,149);FX.mark(a);sound('death',a);break;
@@ -104,7 +110,7 @@ function event(name,a,n,dir){
       if(name==='parry'){FX.freeze=.08;FX.wave(a,'#9ccfff',147);}
       sound(name,a);break;
     case 'heal':FX.text(a,'+'+n,'#83ec9d');FX.burst(a,'#89df93',16,150);break;
-    case 'down':say('Мира ранена. Она вернётся в бой через 9 секунд.');break;
+    case 'down':say('Друг ранен. Он вернётся в бой через 9 секунд.');break;
     case 'rage':say('Ярость надзирателя');sound('bell');break;
     case 'hint':say(n,1.08);break;
 
@@ -124,13 +130,10 @@ function feed(message,color='#ffe0a6'){
   setTimeout(()=>el.remove(),3600);
 }
 function roomUI(){
-  FX.reset();FX.marks=run.marks;
   spoken=0;$('#speech').classList.remove('show');run.hover=null;run.boltTime=0;
   document.body.dataset.room=run.area.kind;
-  setText($('h1'),run.area.title);
+  setText($('h1'),run.inHall?'Тюремный ход':run.area.title);
   setText($('#mapBtn b'),run.visited.size+' / '+run.roomCount);
-  $('#world').getAnimations().forEach(a=>a.cancel());
-  $('#world').animate([{opacity:.32},{opacity:1}],{duration:380});
   hudUpdate();
 }
 const hpBars=['hero','ally'].map(id=>[$('#'+id+' .bar i'),$('#'+id+' .bar b')]);
@@ -144,17 +147,18 @@ function hudUpdate(){
   });
   const near=run.nearest(),atBoss=run.map==='court'&&!run.hasKey;
   $('#boss').hidden=!atBoss;$('#quest').hidden=atBoss;
-  const task=run.points.find(p=>!p.hidden);
+  const task=run.points.find(p=>!p.hidden&&p.room===run.map&&!run.inHall);
   const local=task&&!run.resolved(run.map);
   $('#objective').disabled=!local;
   setText($('#quest strong span'),local?(DEITIES[run.map]?.title||SCENES[run.map]?.title||'Тайная комната'):'Побег из темницы');
-  setText($('#objective'),local?pointLabel(task,run):run.hasKey?'Откройте ворота во дворе':run.visited.size===1?'Найдите выход из камеры':'Найдите Варга и ключ');
+  const ahead=run.inHall&&run.rooms[run.link.a===run.map?run.link.b:run.link.a];
+  setText($('#objective'),ahead?'Проход · '+ahead.short:local?pointLabel(task,run):run.hasKey?'Откройте ворота во дворе':run.visited.size===1?'Найдите выход из камеры':'Найдите Варга и ключ');
   for(const name of ['hero','ally'])setText($('#'+name+' b'),run[name].level);
   $('#hero .pic').classList.toggle('prisoner',!h.worn.helm);
   setText(count,'');
   $('#levelBtn').hidden=run.pending.length===0;
   $('#useBtn').hidden=!near;
-  if(near)setText($('#useBtn span'),near.action?pointLabel(near,run):near.to?(run.rooms[near.to]?.short||'На свободу'):shortName(near.item));
+  if(near)setText($('#useBtn span'),near.action?pointLabel(near,run):near.to?gateName(near):shortName(near.item));
   const wardIcon=$('#blessings .marble');
   if(wardIcon)wardIcon.style.opacity=h.ward>0?.31:1;
   run.showNames=keys.has('AltLeft')||keys.has('AltRight');
@@ -173,7 +177,7 @@ function hudUpdate(){
 }
 function startRun(){
   equipTab='hero';$('#feed').replaceChildren();
-  run=new Run(event);showMedals();roomUI();closePanel();
+  run=new Run(event);FX.reset();FX.marks=run.marks;showMedals();roomUI();closePanel();
 }
 function resetInput(){
   keys.clear();holds.clear();taps={};pointer=null;stick=null;$('#stick').hidden=true;
@@ -214,22 +218,24 @@ function pause(){
 function help(){
   menuFrom=mode;
   show('help','Управление',
-    '<p>Эрик очнулся в темнице. Мира уже вскрыла замок и стащила у дозорного лук. Выберите свой путь к Варгу и отберите ключ.</p>'+
+    '<p>Узник очнулся в темнице. Кто-то в капюшоне протягивает руку. «Зови меня Друг».  Выберите свой путь к Варгу и отберите ключ.</p>'+
     '<div class="instructions">'+[
       ['WASD · Стрелки','Бег. Мышь задаёт направление удара и блока.'],
-      ['ЛКМ · J','Держите для серии из трёх ударов. Клавиша J нацеливает на ближайшего врага.'],
-      ['ПКМ · K','Блок оружием или щитом. Заблокируйте удар в последний момент, чтобы оглушить врага. K выбирает цель.'],
+      ['ЛКМ · J','Удар стоит 11 выносливости. J нацеливается на врага или ящик. Третий удар усилен.'],
+      ['ПКМ · K','Развернитесь к врагу. Когда знак ! станет голубым, нажмите блок. Парирование оглушает и усиливает ответный удар на 75%. K выбирает цель.'],
+      ['Замах врага','Стальная дуга спереди поглощает 68% урона оружия. Обойдите врага или парируйте. Попадание во время вашего удара прервёт серию и нанесёт в полтора раза больше урона.'],
       ['Пробел','Рывок в сторону движения. На мгновение вы неуязвимы. Расход выносливости — '+dashCost(run.hero)+'.'],
       ['Q','Выпить зелье и вернуть '+potionPower(run.hero)+' здоровья.'],
       ['I · Tab','Сменить экипировку и проверить улучшения.'],
-      ['E · Щелчок','Войти в проход, осмотреть предмет или поговорить. Нажмите на метку, чтобы подойти.'],
-      ['G','Дары богов. За побег можно принять по одному дару у каждого алтаря.'],
+      ['E · Щелчок','Открыть или закрыть решётку, осмотреть находку. Щелчок по метке подводит к ней.'],
+      ['Укрытие','Колонны, решётки и ящики останавливают стрелы. Ящики и бочки можно разбить. Шипы мигают перед ударом.'],
+      ['G','Преображения. Таланты и молитвы меняют тело. У каждого алтаря можно принять один дар.'],
       ['Тайники','Ищите трещины с бирюзовыми искрами. Подойдите и нажмите E.'],
       ['M · Alt','Карта тюрьмы. Удерживайте Alt, чтобы увидеть добычу и трещины.'],
-      ['U','Изучить талант Эрика. Мира развивается сама.'],
+      ['U','Изучить талант Узника. Друг развивается сам.'],
       ['Esc · N · F','Пауза, звук и полный экран.']
     ].map(([label,txt])=>'<div><b>'+label+'</b><span>'+txt+'</span></div>').join('')+
-    '</div><p>Золотая полоса показывает запас выносливости. Мира стреляет сама. Если она падёт, она вернётся через 9 секунд.</p>'+
+    '</div><p>Золотая полоса показывает запас выносливости. Друг стреляет сам. Если он падёт, он вернётся через 9 секунд.</p>'+
     '<p>На сенсорном экране ведите пальцем слева для бега. Кнопки справа выбирают цель автоматически.</p><button id="understood" class="primary">Понятно</button>');
   $('#understood').onclick=back;
 }
@@ -241,28 +247,28 @@ function createModel(a){
   m.dir=a.kind==='hero'?.94:.48;m.gear=a.gear;
   return m;
 }
-function reward(){
-  if(!run.pending.length){say(LEVEL_AT[run.hero.level-1]?'До следующего таланта осталось врагов · '+(LEVEL_AT[run.hero.level-1]-run.kills):'Достигнут максимальный уровень');return;}
-  menuFrom=mode;
-  const body=run.offers().map(([id,title,desc,pic])=>
-    '<button class="choice" data-key="'+id+'"><i class="pic p'+pic+'"></i><span><b>'+title+'</b>'+desc+'</span></button>').join('');
-  show('reward','Талант Эрика','<p>Уровень '+run.pending[0]+' · Выберите одно улучшение</p><div class="talent-list">'+body+'</div>');
-  for(const btn of panel.querySelectorAll('.choice')){
-    btn.onclick=()=>{
-      if(run.learn(btn.dataset.key)){
-        sound('level');closePanel();
-        if(run.pending.length)reward();
-      }
-    };
-  }
-}
 function atlas(){
   menuFrom=mode;
   const rooms=run.rooms;
-  let paths='',nodes='';
+  let paths='',nodes='',footprints='';
+  const unit=25/22;
   for(const name of run.discovered){
     const room=rooms[name],[x,y]=room.pos;
     const here=name===run.map,seen=run.visited.has(name),done=run.resolved(name);
+    if(seen){
+      // Trace only outer edges so the floor plan reads at small sizes.
+      let perimeter='',interior='';
+      for(const t of room.tiles){
+        const i=t.i-.5,j=t.j-.5;
+        interior+='M'+i+' '+j+'h1v1h-1Z';
+        axes.forEach(([di,dj],n)=>{
+          if(run.terrain.tile(t.i+di,t.j+dj)?.room===name)return;
+          perimeter+='M'+(i+(n===0?1:0))+' '+(j+(n===1?1:0))+(n%2?'h1':'v1');
+        });
+      }
+      const col=here?'#ffd27d':done?'#80ccc5':'#e5bf83';
+      footprints+='<g transform="scale('+unit+')" fill="'+col+'"><path d="'+interior+'" opacity=".2"/><path fill="none" stroke="'+col+'" stroke-width=".28" d="'+perimeter+'"/></g>';
+    }
     for(const to in room.doors){
       if(!rooms[to]||!run.passageOpen(name,to))continue;
       const secret=rooms[to].kind==='secret';
@@ -278,18 +284,22 @@ function atlas(){
     const attr='class="'+cn+'" style="--hue:'+(god?.color||'#88eae1')+';left:'+x+'%;top:'+y+'%"';
     nodes+=isNext?'<button '+attr+' data-to="'+name+'">'+el+'</button>':'<div '+attr+'>'+el+'</div>';
   }
+  if(run.inHall){
+    const t=run.terrain.at(run.hero.x,run.hero.y);
+    footprints+='<circle cx="'+t.i*unit+'" cy="'+t.j*unit+'" r="1.25" fill="#ffe5a0" stroke="#351701" stroke-width=".4"/>';
+  }
   const current=run.states[run.map];
   const note=current.sceneResult||(current.gift?'Принят дар «'+GIFTS[current.gift].name+'». '+GIFTS[current.gift].benefit:journal[run.map]);
   const secrets=run.locks.filter(s=>s.open).length;
   show('map','Карта тюрьмы','<div class="sub"><span>Залы '+run.visited.size+' / '+run.roomCount+
     '</span><span>Тайники '+secrets+' / 2</span><span>Дары '+run.hero.gifts.length+' / 3</span></div>'+
-    '<div id="dungeon"><svg preserveAspectRatio="none" viewBox="0 0 100 100">'+paths+'</svg>'+nodes+'</div>'+
+    '<div id="dungeon"><svg preserveAspectRatio="none" viewBox="0 0 100 100">'+paths+footprints+'</svg>'+nodes+'</div>'+
     '<div class="map-key"><b>◆ Вы здесь</b> <span>◆ Завершено</span> <em>◇ Не завершено</em> <i>? Неизвестно</i></div>'+
     '<p>Нажмите на соседний зал, чтобы дойти до него. Движение отменит маршрут.</p>'+
     '<p class="note"><b>'+run.area.title+' · </b>'+note+'</p>');
   for(const btn of panel.querySelectorAll('[data-to]'))btn.onclick=()=>{
     closePanel();
-    run.goal=run.doors.find(d=>d.to===btn.dataset.to);
+    run.goal=rooms[btn.dataset.to];
   };
 }
 function formatTime(seconds){
@@ -298,13 +308,13 @@ function formatTime(seconds){
 function finish(result){
   let record=0;
   try{
-    record=Number(localStorage.getItem('blackSunEscape2'))||0;
+    record=Number(localStorage.getItem('blackSunEscape4'))||0;
     if(result==='win' && (!record||run.elapsed<record)){
-      record=run.elapsed;localStorage.setItem('blackSunEscape2',String(record));
+      record=run.elapsed;localStorage.setItem('blackSunEscape4',String(record));
     }
   }catch{}
   show(result,result==='win'?'На свободе':'Вы пали',
-    '<p>'+(result==='win'?'Ключ повернулся. За стеной тюрьмы мерцают огни города. Мира прячет лук под плащ. «Теперь найдём того, кто нас сюда бросил».':'За спиной сомкнулись ворота. В следующий раз стража пойдёт другим путём.')+'</p>'+
+    '<p>'+(result==='win'?'Ключ повернулся. За стеной тюрьмы мерцают огни города. Ты оборачиваешься. На снегу осталась только одна цепочка следов. Из темноты слышен голос Друга. «Теперь вспомни, за что тебя сюда бросили».':'За спиной сомкнулись ворота. В следующий раз стража пойдёт другим путём.')+'</p>'+
     '<div class="stats"><div>Открыто<b>'+run.visited.size+'/'+run.roomCount+'</b></div><div>Враги убиты<b>'+run.kills+'</b></div><div>Парирования<b>'+run.parries+'</b></div><div>Время<b>'+formatTime(run.elapsed)+'</b></div></div>'+
     '<p>Найдено тайников · '+run.locks.filter(s=>s.open).length+' из 2'+(run.hero.gifts.length?'<br>Дары · '+run.hero.gifts.map(id=>GIFTS[id].name).join(', '):'')+'</p>'+
     (record?'<p>Лучший побег за '+formatTime(record)+'</p>':'')+'<button class="primary" id="retry">Новый забег</button>',false);
@@ -316,7 +326,7 @@ $('#controls').onclick=help;$('#equipment').onclick=()=>equipment('hero');
 $('#hero').onclick=()=>equipment('hero');$('#ally').onclick=()=>equipment('ally');
 $('#pauseBtn').onclick=pause;
 $('#blessings').onclick=showBlessings;$('#levelBtn').onclick=reward;$('#mapBtn').onclick=atlas;
-$('#objective').onclick=()=>{run.goal=run.points.find(p=>!p.hidden)||null;};
+$('#objective').onclick=()=>{run.goal=run.points.find(p=>!p.hidden&&p.room===run.map&&!run.inHall)||null;};
 $('#useBtn').onclick=()=>{taps.use=true;};
 window.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerdown',e=>{
@@ -462,7 +472,7 @@ function frame(stamp){
     while(left>.000001&&!mode){
       const step=Math.min(1/90,left),c=readControls();
       if(!run.awake && run.fresh && (run.goal||c.x||c.y||c.attack||c.guard||c.dodge||c.drink)){
-        say('<b>Мира</b>  ·  '+run.area.text,2.7);
+        say('<b>Друг</b>  ·  '+run.area.text,2.7);
       }
       run.update(step,c);
       left-=step;
@@ -473,27 +483,3 @@ function frame(stamp){
 }
 window.addEventListener('resize',()=>{if(mode)render(run,time);});
 startRun();requestAnimationFrame(frame);
-
-function giftColor(id){return Object.values(DEITIES).find(g=>g.gifts.includes(id)).color;}
-function showMedals(){
-  const marks=$('#blessings');
-  marks.hidden=!run.hero.gifts.length;
-  marks.innerHTML=run.hero.gifts.map(id=>'<i class="'+id+'" style="color:'+giftColor(id)+'">'+
-    giftEmblem(id).replaceAll('inlay-','medal-')+'</i>').join('');
-}
-function showBlessings(){
-  let list='';
-  for(const [key,god] of Object.entries(DEITIES)){
-    const id=run.states[key]?.gift, gift=GIFTS[id];
-    list+='<section style="--hue:'+god.color+'"><div>'+
-      (id?giftEmblem(id):'<svg viewBox="0 0 24 24"><use href="#sun"/></svg>')+
-      '</div><div><h3>'+god.name+' · '+(gift?gift.name:god.title)+'</h3>'+
-      (gift?'<p>'+gift.benefit+'</p><p class="price">'+gift.cost+'</p>':
-        '<p>'+(run.visited.has(key)?'Алтарь ждёт вашей молитвы.':'Найдите алтарь в тюрьме.')+'</p>')+
-      '</div></section>';
-  }
-  show('gifts','Дары богов','<p>Каждому божеству можно помолиться один раз за побег.</p>'+list+
-    '<p>На карте ищите алтари. Бирюзовые искры в камне укажут на тайный ход.</p>'+
-    '<button id="gifts-close" class="primary">Вернуться</button>');
-  $('#gifts-close').onclick=closePanel;
-}

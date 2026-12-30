@@ -4,7 +4,7 @@
 const canvas=document.getElementById('world');
 const g=canvas.getContext('2d',{alpha:false});
 const maps={};
-for(const name of Object.keys(ROOM_ART)){
+for(const name of ['stone','brick','relics','props','solace','ruin','spiral','crypt','archive']){
   maps[name]=new Image();
   maps[name].src='assets/'+name+'.webp';
 }
@@ -14,7 +14,7 @@ function resize(){
   v.dpr=Math.min(window.devicePixelRatio || 1,1.65,2160/innerWidth);
   v.w=innerWidth;v.h=innerHeight;
   canvas.width=Math.round(v.w*v.dpr);canvas.height=Math.round(v.h*v.dpr);
-  v.s=Math.max(Math.min(v.w/WORLD_W,v.h/736),v.h/WORLD_H);
+  v.s=Math.max(.38,Math.min(v.w/2320,v.h/1260),v.h/1910,v.w/3280);
 }
 resize();window.addEventListener('resize',resize);
 function worldPoint(x,y){
@@ -22,10 +22,7 @@ function worldPoint(x,y){
 }
 function camera(hero){
   const v=view,w=v.w/v.s,h=v.h/v.s;
-  const span=WORLD_W-w;
-  const dx=span<0?span/2:clamp(hero.x-w*.5,0,span);
-  const dy=clamp(hero.y-h*.59,0,Math.max(0,WORLD_H-h));
-  v.x=dx;v.y=dy;
+  v.x=hero.x-w*.5;v.y=hero.y-h*.55;
 }
 function oval(x,y,w,h,fill,stroke,width=1){
   g.beginPath();g.ellipse(x,y,w,h,0,0,TAU);
@@ -82,29 +79,6 @@ const FX={
     this.words=this.words.filter(p=>(p.t-=dt)>0);
   }
 };
-const dust=Array.from({length:138},()=>[rand(0,WORLD_W),rand(0,WORLD_H),rand(0,TAU),rand(.35,1.4)]);
-function ambient(run,t){
-  for(const [x,y,size=1] of run.area.fires){
-    const flicker=.54+.15*Math.sin(t*7+x)+.13*Math.sin(t*14.9+y)+.16*Math.sin(t*21-x);
-    glow(x,y-5,107*size,'#f66010',flicker*.44);
-    glow(x,y,29*size,'#ffb22b',flicker*.72);
-    for(let j=0;j<10;j++){
-      const life=(t*(.35+.23*Math.sin(j))+j*.31+x*.1)%1;
-      const px=x+Math.sin(j*23+life*3)*size*(7+life*18);
-      const py=y+10-life*120*size;
-      g.fillStyle='rgba(255,176,54,'+(1-life)+')';
-      g.fillRect(px,py,size*1.45,size*3);
-    }
-  }
-  const snowy=run.map==='court'||run.map==='bridge';
-  for(const [x,y,k,r] of dust){
-    g.fillStyle='rgba('+(snowy?'221,237,254':'255,216,151')+','+(.32+.26*Math.sin(t*1.55+k))+')';
-    const dx=x+Math.sin(k+t*.41)*21;
-    const dy=(y+WORLD_H+(snowy?1:-1)*t*(snowy?58:13)*r%WORLD_H)%WORLD_H;
-    if(snowy)line(dx,dy,dx-2*r,dy+4*r,g.fillStyle,2);
-    else g.fillRect(dx,dy,r*1.55,r*1.55);
-  }
-}
 function ring(a,t,isHero){
   const radius=isHero?48:36, col=isHero?'#ffd780':'#74e6e5';
   g.save();g.translate(a.x,a.y); g.scale(1,.51);
@@ -132,11 +106,17 @@ function sector(a,progress,r,cone,col){
 function ground(a,t){
   if(!a.hp)return;
   const self=a.kind==='hero',ally=a.kind==='ally';
-  if(a.wind){
+  if(a.wind||a.swing&&a.swing<.4&&a.prep){
     const bow=a.kind==='archer';
     if(a.salvo){
       for(let j=-2;j<=2;j++)sector({...a,dir:a.dir+j*.27},1-a.wind/a.prep,860,.023,'#ff6337');
     }else sector(a,1-a.wind/a.prep,bow?840:a.reach,bow?.031:a.spin?Math.PI:1.36,'#ff4829');
+  }
+  if(a.prep&&run.braced(a,run.hero)){
+    g.save();g.translate(a.x,a.y-40);g.scale(1,ISO);g.rotate(a.dir);
+    g.strokeStyle='#120e0a';g.lineWidth=9;
+    g.beginPath();g.arc(0,0,a.r+37,-1.36,1.36);g.stroke();
+    g.strokeStyle='#d5dae7';g.lineWidth=4;g.stroke();g.restore();
   }
   if(a.block)sector(a,1,80,1.6,a.parry?'#fff5b5':'#63bdff');
   if(self||ally){
@@ -198,6 +178,7 @@ function actor(a,t){
   if(a.poison)glow(0,-45,60,'#a4df36',.34);
   g.restore();
   swingFX(a);
+  if(hero&&a.counter)label('Ответный удар',a.x,a.y-145,'#b3fffe',22);
   if(!friend){
     const y=a.y-(boss?181:a.kind==='brute'?141:124);
     if(!boss){
@@ -210,7 +191,13 @@ function actor(a,t){
       blood.addColorStop(0,'#ff7952');blood.addColorStop(.35,'#d63722');blood.addColorStop(1,'#7f1007');
       g.fillStyle=blood;g.fillRect(a.x-w/2,y,w*a.hp/a.max,5);
     }
-    if(a.wind)label('!',a.x,y-6,'#ffc177',28);
+    if(a.wind||a.swing&&a.swing<.4){
+      const remaining=a.wind+(.4-a.swing)*(boss?.78:.64);
+      const ready=remaining<=.22&&a.kind!=='archer'&&!a.salvo;
+      const col=ready?'#aeffff':'#ffb451';
+      diamond(a.x,y-24,18,'#211613',col);label('!',a.x,y-15,col,25);
+      if(ready)glow(a.x,y-23,57,'#78eaff',.5);
+    }
     if(a.stun)label('✦',a.x,y-6,'#fff2a1',24);
   }
 }
@@ -219,47 +206,18 @@ function label(value,x,y,color,size){
   g.strokeStyle='#120906cc';g.lineWidth=3.5;g.strokeText(value,x,y);
   g.fillStyle=color;g.fillText(value,x,y);g.restore();
 }
-// In portrait mode enemies can draw a bow beyond the camera bounds.
-function offscreen(a,v){
-  const px=(a.x-v.x)*v.s, py=(a.y-54-v.y)*v.s;
-  if(px>=0 && px<=v.w) return;
-  const left=px<0;
-  g.save();
-  g.setTransform(v.dpr,0,0,v.dpr,0,0);
-  g.translate(left?14:v.w-14,clamp(py,v.h*.26,v.h*.78));
-  if(left)g.scale(-1,1);
-  const c=a.kind==='ally'?'#65dacf':a.wind?'#ffcd68':'#ff5b36';
-  g.beginPath();g.moveTo(-5,-8);g.lineTo(6,0);g.lineTo(-5,8);g.lineTo(-2,0);g.closePath();
-  g.fillStyle=c;g.strokeStyle='#190902';g.lineWidth=3;g.stroke();g.fill();
-  g.restore();
-}
-// Keep door buttons inside the screen and away from the narrow enemy
-// indicators. Use exactly the same positions for hit testing and rendering.
-function edgeDoors(run,v){
-  const marks=[];
-  if(v.w/v.s>=WORLD_W-80)return marks;
-  for(const door of run.doors){
-    const x=(door.x-v.x)*v.s;
-    if(x>=0&&x<=v.w)continue;
-    const left=x<0;
-    const px=left?44:v.w-44;
-    let py=clamp((door.y-v.y)*v.s,v.h*.29,v.h*.78);
-    const step=py>v.h*.54?-45:45;
-    while(marks.some(m=>m.px===px&&Math.abs(m.py-py)<44))py+=step;
-    marks.push({door,px,py,left});
-  }
-  return marks;
-}
 function render(run,t){
   const v=view;
   camera(run.hero);
   const k=v.dpr*v.s;
   g.setTransform(k,0,0,k,k*(-v.x+rand(-1,1)*FX.shake),k*(-v.y+rand(-1,1)*FX.shake));
-  if(v.x<0 || FX.shake){g.fillStyle='#070606';g.fillRect(v.x-12,-12,v.w/v.s+24,WORLD_H+24);}
-  const map=maps[run.map];
-  if(map.complete && map.naturalWidth)g.drawImage(map,0,0,WORLD_W,WORLD_H);
-  else {g.fillStyle='#121010';g.fillRect(0,0,WORLD_W,WORLD_H);}
-  ambient(run,t);
+  const onScreen=p=>p.x>v.x-145&&p.x<v.x+v.w/v.s+145&&p.y>v.y-150&&p.y<v.y+v.h/v.s+265;
+  const f=run.terrain,shown=p=>visibleTile(run,f.grid[p.id]);
+  const props=f.props.filter(p=>onScreen(p)&&shown(p));
+  const doors=run.doors.filter(d=>onScreen(d)&&shown(d));
+  const lights=f.lights.filter(p=>Math.abs(p.x-run.hero.x)<v.w/v.s/2+570&&Math.abs(p.y-run.hero.y)<v.h/v.s/2+570&&shown(p));
+  landscape(run);
+  for(const p of props)if(['bones','trap','debris'].includes(p.kind))drawProp(g,p,t);
   for(const [x,y,r] of run.marks)oval(x,y,r,r*.49,'#490709aa');
   for(const trap of run.hazards){
     oval(trap.x,trap.y,trap.r,trap.r*ISO,'#ff351929','#ff5e29',2);
@@ -272,12 +230,21 @@ function render(run,t){
     oval(w.x,w.y,r,r*ISO,null,w.color,3);
   }
   g.globalAlpha=1;
-  for(const d of run.doors)threshold(d,t,run);
-  for(const d of run.points)pointOfInterest(d,t,run);
-  for(const d of run.drops)treasure(d,t,run);
-  const units=[run.hero,run.ally,...run.foes].sort((a,b)=>a.y-b.y);
+  const units=[run.hero,run.ally,...run.foes].filter(onScreen);
   for(const a of units)ground(a,t);
-  for(const a of units)actor(a,t);
+  const things=props.filter(p=>!['bones','trap','debris'].includes(p.kind));
+  for(const p of [...things,...doors,...units].sort((a,b)=>a.y-b.y)){
+    if(p.gear){actor(p,t);continue;}
+    g.save();
+    if(['column','gate','relic'].includes(p.kind)&&units.some(u=>Math.abs(u.x-p.x)<82&&p.y>u.y&&p.y-u.y<202))g.globalAlpha=.41;
+    if(p.kind==='relic')relic(p);
+    else drawProp(g,p,t);
+    g.restore();
+  }
+  illuminance(run,t,lights);
+  for(const d of doors)threshold(d,t,run);
+  for(const d of run.points)if(onScreen(d)&&(d.hidden||shown(d)))pointOfInterest(d,t,run);
+  for(const d of run.drops)if(onScreen(d))treasure(d,t,run);
   for(const s of run.shots){
     const dx=Math.cos(s.dir),dy=Math.sin(s.dir)*ISO,y=s.y-51;
     const col=s.ally?'#9ffdf6':'#ff8250';
@@ -300,14 +267,17 @@ function render(run,t){
     label(p.v,p.x,p.y-(1-p.t)*61,p.c,p.size);
   }
   g.globalAlpha=1;
-  if(v.w/v.s<WORLD_W-80){
-    for(const {door,px,py,left} of edgeDoors(run,v)){
-      const dx=v.x+px/v.s,dy=v.y+py/v.s;
-      const color=DEITIES[door.to]?.color||(run.visited.has(door.to)?'#99cfdd':'#ffd887');
-      diamond(dx,dy,14/v.s,'#24190ef0',color);
-      label(left?'‹':'›',dx,dy+5/v.s,color,22/v.s);
-    }
-    for(const a of units)if(a.hp && a!==run.hero)offscreen(a,v);
+  // A small pointer keeps threats and the destination legible on narrow screens.
+  for(const a of [run.ally,...run.foes.filter(u=>u.alert&&u.wind),run.goal]){
+    if(!a||a.hp===0)continue;
+    const dx=(a.x-run.hero.x)*v.s,dy=(a.y-run.hero.y)*v.s;
+    const factor=Math.min((v.w*.5-23)/Math.abs(dx),(v.h*.38-24)/Math.abs(dy));
+    if(factor>=1)continue;
+    const col=a===run.ally?'#88dfda':a===run.goal?'#ffe39a':'#ff8159';
+    g.save();g.translate(run.hero.x+factor*dx/v.s,run.hero.y+factor*dy/v.s);
+    g.rotate(Math.atan2(dy,dx));g.scale(1/v.s,1/v.s);
+    g.beginPath();g.moveTo(-6,-8);g.lineTo(9,0);g.lineTo(-6,8);g.lineTo(-2,0);g.closePath();
+    g.strokeStyle='#140c07';g.lineWidth=2;g.stroke();g.fillStyle=col;g.fill();g.restore();
   }
   if(FX.red>0){
     g.setTransform(1,0,0,1,0,0);
@@ -320,44 +290,24 @@ function render(run,t){
 
 // World interaction targets are rendered at their actual walkable positions.
 // Text floats above the marker. It stays out of the way until pointed at.
+function gateName(d){
+  return d.exit?'На свободу':d.open?'Закрыть решётку':'Открыть решётку';
+}
 function threshold(d,t,run){
-  const active=run.goal===d || run.hover===d || distance(d,run.hero)<125;
-  const visited=run.visited.has(d.to), locked=d.to==='outside'&&!run.hasKey;
-  const shrine=DEITIES[d.to],secret=run.rooms[d.to]?.kind==='secret';
-  const color=locked?'#f88862':shrine?.color|| (secret?'#90fce6':visited?'#99cfdd':'#ffd887');
-  const w=active?36:28, offset=Math.sin(t*2.7+d.x)*3;
+  const active=run.hover===d||run.goal===d||run.showNames;
   const {x,y}=d;
-  g.save();
-  glow(x,y-26,65,color,active?.34:.14);
-  oval(x,y,w,11,'#18120e5c',color,1.35);
-  oval(x,y,w-6,7,null,color+'99',1);
-  line(x,y,x,y-34+offset,color+'a0',1);
-  g.translate(x,y-42+offset);
-  g.shadowColor='#080504';g.shadowBlur=6;
-  diamond(0,0,20,'#170f09ec',color);
-  diamond(0,0,16,'#251b16',color+'93');
-  g.shadowBlur=0;
-  if(shrine){
-    g.beginPath();
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8, r=i%2?4:i%4?8:12;
-      g.lineTo(Math.cos(a)*r,Math.sin(a)*r);
-    }
-    g.closePath();g.fillStyle=color;g.fill();oval(0,0,2.4,2.4,'#29140a');
-    glow(0,0,38,color,.28);
-  }else if(locked){
-    oval(0,-3,4,5,null,color,2);
-    g.fillStyle=color;g.fillRect(-6,-2,12,9);
-  }else{
-    g.rotate(Math.atan2(y-569,x-836));
-    g.strokeStyle=color;g.lineWidth=2.7;
-    g.beginPath();g.moveTo(-5,-6);g.lineTo(3,0);g.lineTo(-5,6);g.stroke();
-    line(-7,0,4,0,color,1.7);
-  }
-  g.restore();
-  if(active||shrine||secret){
-    const title=locked?'Нужен ключ':shrine?'Алтарь · '+shrine.side:run.rooms[d.to]?.short||'На свободу';
-    label(title,x,y-70+offset,color,21);
+  const forward=run.inHall?d.to===run.map:d.room===run.map;
+  const dest=run.inHall?d.room:d.to;
+  const god=DEITIES[dest],color=god?.color||(run.visited.has(dest)?'#9ed9e7':'#ffd78d');
+  if(!active&&!forward&&!d.exit)return;
+  const top=y-174+Math.sin(t*2.7)*3;
+  const title=d.exit?(run.hasKey?'Выход':'Нужен ключ'):god?'Алтарь · '+god.side:run.rooms[dest].short;
+  glow(x,top,53,color,.24);
+  diamond(x,top,14,'#211711',color);
+  diamond(x,top,6,d.open?color:'#d8a56064',color);
+  if(active||d.exit||forward){
+    const high=top<view.y+view.h/view.s*.24;
+    label(title,x,high?y+42:top-22,color,Math.max(22,13/view.s));
   }
 }
 const treasureArt=new Map();
@@ -383,7 +333,7 @@ function treasure(d,t,run){
   g.shadowColor='#100802';g.shadowBlur=6;
   g.drawImage(treasureArt.get(item.id),x-24,y-47+rise,48,48);
   g.restore();
-  if(active)label(shortName(item),x,y-58,color,18);
+  if(active)label(shortName(item),x,y-58,color,Math.max(20,13/view.s));
 }
 function shortName(item){
   if(item.id==='hellfire')return 'Огонь преисподней';
@@ -391,29 +341,28 @@ function shortName(item){
   return item.name;
 }
 function targetAt(pos){
-  const px=(pos.x-view.x)*view.s,py=(pos.y-view.y)*view.s;
-  const edge=edgeDoors(run,view).find(m=>Math.abs(m.px-px)<22&&Math.abs(m.py-py)<22);
-  if(edge)return edge.door;
-  const point=run.points.find(o=>Math.abs(pos.x-o.x)<(o.hidden?43:126)&&pos.y>o.y-(o.hidden?76:250)&&pos.y<o.y+23);
+  if(run.foes.some(e=>Math.abs(e.x-pos.x)<48&&pos.y>e.y-131&&pos.y<e.y+12))return null;
+  const point=run.points.find(o=>(o.room===run.map||o.hidden&&run.discovered.has(o.room))&&
+    Math.abs(pos.x-o.x)<(o.hidden?62:93)&&pos.y>o.y-(o.hidden?90:245)&&pos.y<o.y+23);
   if(point)return point;
-  const targets=[...run.doors,...run.drops];
-  return closest(pos,targets.filter(o=>Math.abs(pos.x-o.x)<40&&pos.y>o.y-(o.to?73:54)&&pos.y<o.y+15));
+  const targets=[...run.doors.filter(d=>!d.lock||d.lock.open),...run.drops];
+  return closest(pos,targets.filter(o=>Math.abs(pos.x-o.x)<(o.to?69:40)&&pos.y>o.y-(o.to?229:54)&&pos.y<o.y+15));
 }
 
 function pointLabel(d,run){
-  const done=run.resolved(run.map);
+  const done=run.resolved(d.room);
   switch(d.action){
     case 'inspect':return 'Осмотреть трещину';
     case 'shrine':return done?'Вспомнить дар':'Помолиться';
-    case 'scene':return done?'Вспомнить встречу':run.map==='archive'?'Прочесть книгу':'Осмотреть гробницу';
-    case 'secret':return run.map==='well'?(done?'Источник иссяк':'Испить воды'):(done?'Сундук пуст':'Открыть сундук');
+    case 'scene':return done?'Вспомнить встречу':d.room==='archive'?'Прочесть книгу':'Осмотреть гробницу';
+    case 'secret':return d.room==='well'?(done?'Источник иссяк':'Испить воды'):(done?'Сундук пуст':'Открыть сундук');
   }
 }
 function pointOfInterest(d,t,run){
   const {x,y}=d;
   const selected=d===run.hover||d===run.goal,near=distance(d,run.hero)<240;
-  const secret=d.action==='inspect',done=!secret&&run.resolved(run.map);
-  const c=secret?'#8ff5df':done?'#d8cbb1':DEITIES[run.map]?.color||(run.map==='well'||run.map==='crypt'?'#9ff3f8':'#ffce77');
+  const secret=d.action==='inspect',done=!secret&&run.resolved(d.room);
+  const c=secret?'#8ff5df':done?'#d8cbb1':DEITIES[d.room]?.color||(d.room==='well'||d.room==='crypt'?'#9ff3f8':'#ffce77');
   g.save();
   if(secret){
     // Gaps in the stone emit pale wisps. The passage itself only appears
@@ -429,47 +378,18 @@ function pointOfInterest(d,t,run){
     }
     if(!bright){g.restore();return;}
   }else{
-    const wave=2+Math.sin(t*2.7)*1.6;
-    const r=selected?53:43;
-    glow(x,y-46,100,c,done?.12:.35);
-    oval(x,y,r,13,c+'19',c+'c0',1.85);
-    oval(x,y,r+wave+4,15+wave*.3,null,c+'85');
-    if(!done)for(let i=0;i<20;i++){
-      const u=(i*.352+t*.33)%1;
-      g.globalAlpha=Math.sin(u*Math.PI)*.82;
-      diamond(x+Math.sin(i*67+u)*56,y-u*112,1.3+i%3*.7,c);
-    }
-    g.globalAlpha=1;
-    g.translate(x,y-51+wave*1.6);
-    line(0,20,0,43,c,.93);
-    diamond(0,0,23,'#0c0907e8',c);
-    diamond(0,0,18,'#21160e',c+'8c');
-    if(done){
-      line(-7,1,-2,6,c,2.3);line(-2,6,8,-6,c,2.3);
-    }else if(d.action==='shrine'){
-      oval(0,0,4.7,4.7,c);
-      for(let j=0;j<8;j++){g.rotate(Math.PI/4);line(7,0,j%2?12:10,0,c,1.5);}
-    }else if(d.action==='scene'){
-      line(0,-6,0,8,c,1.7);
-      for(const sign of [-1,1]){
-        g.beginPath();g.moveTo(0,-5);g.lineTo(9*sign,-8);g.lineTo(9*sign,5);g.lineTo(0,8);g.strokeStyle=c;g.stroke();
+    if(!done||near||selected){
+      for(let i=0;i<10;i++){
+        const life=(i*.27+t*.37)%1;
+        g.globalAlpha=Math.sin(life*Math.PI)*.82;
+        diamond(x+Math.sin(i*9+t)*82,y-12-life*154,2.7,c);
       }
-    }else{diamond(0,0,8,c);diamond(0,0,5,'#2d1f19');}
-    g.translate(-x,51-y-wave*1.6);
+    }
   }
   g.globalAlpha=1;
-  if(!done){
-    const caption=pointLabel(d,run);
-    const size=Math.max(21,Math.min(27,16/view.s));
-    g.font='600 '+size+'px Spectral,serif';
-    const width=g.measureText(caption).width+36;
-    const ty=y-(secret?65:92);
-    const cx=clamp(x,view.x+width/2+8,view.x+view.w/view.s-width/2-8);
-    if(Math.abs(x-cx)<width*.75){
-      g.fillStyle='#0c0806e3';g.fillRect(cx-width/2,ty-size-4,width,size+15);
-      line(cx-width/2,ty+10,cx+width/2,ty+10,c+'98',1.15);
-      label(caption,cx,ty,c,size);
-    }
+  if(!done||selected||near||run.showNames){
+    const top=y-(secret?67:DEITIES[d.room]?248:188);
+    label(pointLabel(d,run),x,top,c,Math.max(23,14/view.s));
   }
   g.restore();
 }

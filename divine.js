@@ -51,7 +51,7 @@ function openShrine(){
       <img alt="">
       <div class="vow-rays"></div>
       <div class="vow-seal"></div>
-      <canvas width="640" height="640" aria-label="Эрик после молитвы"></canvas>
+      <canvas width="640" height="640" aria-label="Узник после молитвы"></canvas>
       <div class="vow-dust" aria-hidden="true">${dust}</div>
       <div class="vow-look" aria-live="polite"></div>
     </div>
@@ -62,7 +62,7 @@ function openShrine(){
         <blockquote>${quote}</blockquote>
       </header>
       <div class="vow-list" role="group" aria-label="Выберите один дар">${gifts}</div>
-      <footer><button class="vow-exit">Уйти</button><button class="primary" title="Выбранный дар останется с Эриком до конца забега"><svg aria-hidden="true"><use href="#sun"/></svg>Помолиться</button></footer>
+      <footer><button class="vow-exit">Уйти</button><button class="primary" title="Выбранный дар останется с Узником до конца забега"><svg aria-hidden="true"><use href="#sun"/></svg>Помолиться</button></footer>
     </div>
   </div>`);
   const root=panel.querySelector('.vow');
@@ -79,10 +79,10 @@ function openShrine(){
     if(selected)sound('click');
     selected=id;
     for(const option of choices)option.setAttribute('aria-pressed',String(option===button));
-    root.querySelector('.vow-look').textContent=GIFTS[id].look;
+    root.querySelector('.vow-look').textContent=GIFTS[id].look+(run.hero.devotion[run.map]<3?' · '+MUTATIONS[run.map][run.hero.devotion[run.map]]:'');
     // Preview the active loadout plus one prospective gift, without mutating it.
     const model=createModel(run.hero);
-    model.gear={...model.gear,gifts:[...(model.gear.gifts||[]),id]};
+    model.gear={...model.gear,gifts:[...(model.gear.gifts||[]),id],devotion:raisedDevotion(run.hero,run.map)};
     context.setTransform(2,0,0,2,320,320);
     context.clearRect(-160,-160,320,320);
     drawModel(context,model,.2,286);

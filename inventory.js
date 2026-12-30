@@ -36,8 +36,8 @@ function inventoryView(initialTab) {
   const facing={hero:0,ally:0};
   const found=item=>run.found.has(item.id);
   const codexStatus=item=>{
-    if(Object.values(run.hero.worn).some(i=>i?.id===item.id))return 'На Эрике';
-    if(Object.values(run.ally.worn).some(i=>i?.id===item.id))return 'На Мире';
+    if(Object.values(run.hero.worn).some(i=>i?.id===item.id))return 'На Узнике';
+    if(Object.values(run.ally.worn).some(i=>i?.id===item.id))return 'На Друге';
     if(run.bag.some(i=>i.id===item.id))return 'В рюкзаке';
     if(run.drops?.some(drop=>drop.item.id===item.id))return 'На полу в этом зале';
     return found(item)?'Найдено':'Не найдено';
@@ -118,7 +118,7 @@ function inventoryView(initialTab) {
     return '<div class="inv-person"><div class="inv-outfit">'+
       '<div class="inv-rack">'+['helm','chest','legs','boots'].map(wornSlot).join('')+'</div>'+
       '<div class="inv-stage"><div class="inv-figure">'+symbol('sun')+
-      '<canvas id="tryon" width="440" height="440" aria-label="'+(tab==='hero'?'Эрик':'Мира')+'"></canvas>'+arrow(-2)+arrow(2)+'</div>'+
+      '<canvas id="tryon" width="440" height="440" aria-label="'+(tab==='hero'?'Узник':'Друг')+'"></canvas>'+arrow(-2)+arrow(2)+'</div>'+
       '<div class="inv-hands">'+wornSlot('main')+wornSlot('off')+'</div></div>'+
       '<div class="inv-rack">'+['back','arms','gloves'].map(wornSlot).join('')+'</div></div>'+
       '<dl class="inv-stats">'+metrics+'</dl></div>';
@@ -127,11 +127,11 @@ function inventoryView(initialTab) {
     const skills=learned();
     return '<h3>Таланты</h3>'+(skills.length?skills.map(([,name,desc,pic])=>
       '<div class="inv-talent"><i class="pic p'+pic+'"></i><div><b>'+name+'</b><p>'+desc+'</p></div></div>').join(''):
-      '<p>Первый талант откроется после четвёртой победы.</p>');
+      '<p>Первый талант откроется после второй победы.</p>');
   }
   function pack(){
-    if(tab==='ally')return '<section class="inv-training"><div class="inv-autonomy"><i class="pic p1"></i><div><h3>Мира · Лучница</h3>'+
-      '<p>Мира сама выбирает таланты и снаряжение. Ваша добыча остаётся в рюкзаке.</p></div></div>'+talents()+'</section>';
+    if(tab==='ally')return '<section class="inv-training"><div class="inv-autonomy"><i class="pic p1"></i><div><h3>Друг · Личность неизвестна</h3>'+
+      '<p>Друг сам выбирает таланты и снаряжение. Ваша добыча остаётся в рюкзаке.</p></div></div>'+talents()+'</section>';
     let cells=run.bag.map((item,i)=>'<button data-bag="'+i+'" class="socket '+quality(item)+'" title="'+item.name+
       '" aria-label="'+item.name+'">'+itemArt(item)+'</button>').join('');
     cells+='<i class="socket blank"></i>'.repeat(Math.max(21,7*Math.ceil(run.bag.length/7))-run.bag.length);
@@ -187,7 +187,7 @@ function inventoryView(initialTab) {
       selection.slot==='main'||selection.slot==='off'?'В руках':'Надето';
     return '<div class="inv-item '+quality(item)+'"><span class="socket">'+itemArt(item)+'</span><div>'+
       '<small>'+rarity[item.rarity||0]+' · '+status+'</small><h3>'+item.name+'</h3>'+
-      '<span>'+itemType(item)+(item.ally?' · Для Миры':'')+'</span></div></div>'+
+      '<span>'+itemType(item)+(item.ally?' · Для Друга':'')+'</span></div></div>'+
       (stats?'<div class="inv-attributes">'+stats+'</div>':'')+
       '<p>'+(item.desc||'')+'</p>'+
       (tab==='book'&&item.origin?'<div class="inv-origin">'+symbol('sun')+item.origin+
@@ -195,7 +195,7 @@ function inventoryView(initialTab) {
   }
   function compare(worn){
     if(tab!=='hero')return;
-    const preview=worn?{...actor,worn,gear:{...gearFromSlots(worn),gifts:actor.gifts}}:actor;
+    const preview=worn?{...actor,worn,gear:{...gearFromSlots(worn),gifts:actor.gifts,devotion:actor.devotion}}:actor;
     const next=calcStats(preview);
     turn(0,preview);
     root.querySelector('.inv-outfit').classList.toggle('trying',!!worn);
@@ -243,7 +243,7 @@ function inventoryView(initialTab) {
     $('#inv-main').innerHTML=tab==='book'?codex()+details:board()+'<div class="inv-right">'+pack()+details+'</div>';
     const footer=$('#inv-notes');
     if(tab==='book')footer.textContent='Найдено в забеге · '+catalog.filter(found).length+' / '+catalog.length;
-    else if(tab==='ally')footer.textContent='Лучница · Уровень '+actor.level;
+    else if(tab==='ally')footer.textContent='Друг · Уровень '+actor.level;
     else {
       const perks=learned();
       const claim=run.pending.length?'<button id="inv-claim" class="primary">'+symbol('sun')+'Изучить талант</button>':'';
@@ -281,8 +281,8 @@ function inventoryView(initialTab) {
   }
   show('equipment','Снаряжение',
     '<div id="inventory"><nav aria-label="Снаряжение">'+
-    '<button id="erik" data-person="hero"><i class="pic p0"></i>Эрик<small>Ур. '+run.hero.level+'</small></button>'+
-    '<button id="mira" data-person="ally"><i class="pic p1"></i>Мира<small>Ур. '+run.ally.level+'</small></button>'+
+    '<button id="erik" data-person="hero"><i class="pic p0"></i>Узник<small>Ур. '+run.hero.level+'</small></button>'+
+    '<button id="mira" data-person="ally"><i class="pic p1"></i>Друг<small>Ур. '+run.ally.level+'</small></button>'+
     '<button data-person="book"><i class="pic p7"></i>Кодекс</button></nav>'+
     '<div id="inv-main"></div><footer><div id="inv-notes"></div><button id="done">Готово</button></footer></div>');
   panel.classList.add('arsenal');
@@ -303,7 +303,7 @@ function inventoryView(initialTab) {
       for(const selected of $('#inv-main').querySelectorAll('[aria-pressed=true]'))selected.setAttribute('aria-pressed','false');
       for(const slot of $('#inv-main').querySelectorAll('.fits'))slot.classList.remove('fits');
       const [,name,desc,pic]=learned().find(([key])=>key===data.talent);
-      $('#inv-detail').innerHTML='<div class="inv-item"><i class="pic p'+pic+'"></i><div><small>Талант Эрика</small><h3>'+name+'</h3></div></div><p>'+desc+'</p>';
+      $('#inv-detail').innerHTML='<div class="inv-item"><i class="pic p'+pic+'"></i><div><small>Талант Узника</small><h3>'+name+'</h3></div></div><p>'+desc+'</p>';
       $('#inv-detail').scrollIntoView({block:'nearest'});
     }else if(data.equip||data.remove||data.drop!=null)mutate(data);
   };

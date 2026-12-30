@@ -6,7 +6,7 @@ const SCENES={
   archive:{
     title:'Книга казнённых',
     lines:[
-      ['ally','«Эрик и Мира. Повешены на рассвете». Вот досада. А я к обеду собиралась на волю.'],
+      ['ally','«Узник. Повешен на рассвете». Странно. Вторая строка пуста. Неужели ты здесь один?'],
       ['hero','Подпись Варга ещё тёплая. Смотри, чернила пульсируют в такт моему сердцу. Эта книга пьёт нашу жизнь.'],
       ['ally','На обороте план его тайника. Проявим чернила над свечой или сожжём наши имена?']
     ],
@@ -46,11 +46,11 @@ const SCENES={
           run.place(run.copyItem('sunShield'),run.hero);
           return ['rest','Глеб обрёл покой и оставил вам щит чёрного солнца.'];
         }},
-      {name:'Скрепить клятву',hint:'Ангел-хранитель. Эрик отдаёт 18 здоровья.',item:'angel',cost:18,
+      {name:'Скрепить клятву',hint:'Ангел-хранитель. Узник отдаёт 18 здоровья.',item:'angel',cost:18,
         resolve(){
           run.hero.hp-=this.cost;
           run.place(run.copyItem('angel'),run.hero);
-          return ['oath','Эрик отдал 18 здоровья. Глеб оставил ему ангела-хранителя.'];
+          return ['oath','Узник отдал 18 здоровья. Глеб оставил ему ангела-хранителя.'];
         }}
     ],
     ends:{
@@ -66,8 +66,8 @@ function openScene(){
   run.goal=null;
   menuFrom='';
   const speakers={
-    hero:['Эрик',run.hero.worn.helm?'p0':'prisoner'],
-    ally:['Мира','p1'],voice:['Голос из камня','p0'],ghost:['Глеб','p0']
+    hero:['Узник',run.hero.worn.helm?'p0':'prisoner'],
+    ally:['Друг','p1'],voice:['Голос из камня','p0'],ghost:['Глеб','p0']
   };
   const wing='<svg aria-hidden="true"><use href="#wing"/></svg>';
   show('scene',scene.title,
@@ -104,7 +104,7 @@ function openScene(){
         const icon=c.item?'<canvas width="144" height="144"></canvas>':'<i class="pic p'+c.pic+'"></i>';
         const fallback=id==='archive'&&i===0&&run.locks.every(lock=>lock.open);
         const hint=fallback?'Все тайники открыты. Забрать рапиру.':
-          locked?'Для клятвы Эрику нужно больше '+c.cost+' здоровья.':c.hint;
+          locked?'Для клятвы Узнику нужно больше '+c.cost+' здоровья.':c.hint;
         return '<button class="story-option" data-index="'+i+'" '+(locked?'disabled':'')+'>'+
           icon+'<span><b>'+c.name+'</b>'+hint+'</span><kbd>'+(i+1)+'</kbd></button>';
       }).join('');
@@ -251,7 +251,7 @@ function storyPicture(canvas,room){
       p.fillRect(35*Math.random()-19,(row<4?-23:15)+(row%4)*3+(Math.random()-.5)*.5,Math.random()*4+.64,.73);
     }
     p.font='600 11.8px Spectral,serif';
-    p.fillStyle='#431711';p.fillText('Эрик',0,-1);p.fillText('Мира',0,10);
+    p.fillStyle='#431711';p.fillText('Узник',0,-1);p.fillText('Друг',0,10);
     p.restore();
     p.save();p.translate(12,33);p.rotate(-.23);p.fillStyle='#681b0d';
     p.fillRect(-3,0,2.4,15);p.fillRect(1,0,2,13);

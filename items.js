@@ -57,14 +57,14 @@ const techniques={
 for(const [id,name,hands,damage,range,interval,rarity,style] of weaponData){
   const origin=rarity===3?'Реликвия Чёрного солнца':id==='bronzeAxe'?'Шумер · ок. 2900–2350 до н. э.':
     id==='sickleSword'?'Северная Месопотамия · ок. 1307–1275 до н. э.':'Тюремный арсенал';
-  registerItem(id,name,'main',rarity,{twoHanded:hands===2,damage,range,interval,style,origin,desc:techniques[style],weapon:id});
+  registerItem(id,name,'main',rarity,{twoHanded:hands===2,damage,range,interval:+(interval*1.72).toFixed(3),style,origin,desc:techniques[style],weapon:id});
 }
 for(const [id,name,rarity,damage,interval] of [
   ['shortBow','Трофейный лук',0,12,.83],['hornBow','Роговой лук',1,15,.78],
   ['ebonyBow','Тисовый лук',2,19,.75],['starBow','Лук закатной звезды',3,22,.69]
 ]){
-  registerItem(id,name,'main',rarity,{weapon:'bow',twoHanded:true,damage,interval,range:815,ally:true,
-    origin:'Снаряжение Миры',desc:'Мира сама выбирает лук и ведёт огонь.'});
+  registerItem(id,name,'main',rarity,{weapon:'bow',twoHanded:true,damage,interval:interval*1.65,range:815,ally:true,
+    origin:'Снаряжение Друга',desc:'Друг сам выбирает лук и ведёт огонь.'});
 }
 for(const [id,name,shield,block,rarity] of [
   ['buckler','Круглый щит','round',19,0],['kite','Каплевидный щит','heater',14,1],
@@ -120,7 +120,7 @@ for(const [id,name,back,cape,rarity,armor,speed,desc] of [
 ])registerItem(id,name,'back',rarity,{back,cape,armor,speed,desc,origin:rarity===3?'Реликвия Чёрного солнца':'Одежда путника'});
 
 const ratingColors=['#eddbc0','#83d5ae','#81c9ff','#ffc554'];
-const naturalAttack={damage:11,range:88,interval:.26,style:'crush'};
+const naturalAttack={damage:11,range:88,interval:.47,style:'crush'};
 function gearFromSlots(w,ally=false){
   const base=ally?'leather':'bare';
   const mat=(slot,fallback=base)=>w[slot]?.material||fallback;
@@ -137,7 +137,7 @@ function gearFromSlots(w,ally=false){
 }
 function syncGear(a){
   a.gear=gearFromSlots(a.worn,a.kind==='ally');
-  a.gear.gifts=a.gifts||[];
+  a.gear.gifts=a.gifts||[];a.gear.devotion=a.devotion;
   a.stats=calcStats(a);
 }
 function calcStats(a){
