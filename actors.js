@@ -1246,7 +1246,7 @@
     m.rod([0,15.86,10],[0,16.33,4],1.28,funeral,1.94,4);
     m.rod([0,16.33,4],[0,13.91,-5.74],1.94,funeral,.14,4);
   }
-  function headsmanHair(head,torso,time,running){
+  function headsmanHair(head,torso,time,running,whip){
     const sway=sin(time*2.58)*2.8+running*sin(time*8.46)*4.7;
     const plume=part('headsman/tail',m=>{
       for(const s of [-1,1])for(let i=0;i<4;i++){
@@ -1258,7 +1258,7 @@
       m.loft([[0,4.6],[10,7.39,6.1,ashShade],[24,7.41,6.86,plaitAsh],[44,3.2,2,ashShade,4],[53,0,0,plaitAsh,7]],9);
     });
     const base=pos(head,0,-13,23);
-    const end=pos(torso,sway,-27-18*running,16+running*14+cos(time*3.2));
+    const end=pos(torso,sway+whip*7,-27-18*running-whip*10,16+running*14+cos(time*3.2)+whip*17);
     draw(plume,axes(base,sub(end,base),head[1]));
     if(head[2][1]>0)glimmer(pos(head,0,15,9),'#bc2608',9);
   }
@@ -1808,6 +1808,22 @@
     }
     m.bead(0,9,5,3.8,trim,2.1,4.6);
     m.bead(0,11,5,2.2,ruby,1.8,2.8);
+  }
+  // Bend the outer limbs of each bow around its rigid handle. Reuse nine
+  // shapes per model, keeping both the original mesh and the icon untouched.
+  const bentBows=new WeakMap();
+  function drawnBow(mesh,step){
+    if(!step)return mesh;
+    let poses=bentBows.get(mesh);
+    if(!poses){poses=[];bentBows.set(mesh,poses);}
+    if(poses[step])return poses[step];
+    const v=mesh.v.slice(),amount=step/8;
+    for(let i=0;i<v.length;i+=3){
+      const u=sat((abs(v[i+2])-7)/32);
+      v[i+1]-=amount*u*u*14;
+      v[i+2]*=1-amount*u*.216;
+    }
+    return poses[step]={v,f:mesh.f,normals:mesh.normals};
   }
   // Weapon construction convention: hand at the origin, blade along local Z,
   // cutting edge along X. Long grips continue below zero for the second hand.
@@ -3376,11 +3392,25 @@
     const slot=surfaces.find(s=>s.actor===actor);
     return slot&&slot.frozenSwing===actor.swing&&slot.aim===(actor.dir??0)?slot.tip:null;
   }
+  // The floor trace follows the same eased swing as the actual shoulders.
+  window.swingPose=actor=>{
+    const slot=surfaces.find(s=>s.actor===actor);
+    return slot&&slot.frozenSwing===actor.swing?slot.sweep:null;
+  };
   window.weaponTip=(actor,scale=1.12)=>{
     const p=drawnTip(actor);
     if(!p)return null;
     const k=scale*(sizes[actor.kind]||1);
     return {x:actor.x+p[0]*k,y:actor.y+(p[1]*.62-p[2]*.785)*k};
+  };
+  // Project the actual point of contact using the same axes as the model.
+  // A guard may be raised before the first rendered frame of a parry.
+  window.guardContact=(actor,scale=1.12)=>{
+    if(!actor.block)return null;
+    const slot=surfaces.find(s=>s.actor===actor);
+    if(!slot?.guard||abs(slot.aim-(actor.dir??0))>=.055)return null;
+    const [x,y,z]=slot.guard,k=scale*(sizes[actor.kind]||1);
+    return {x:actor.x+x*k,y:actor.y+(y*.62-z*.785)*k};
   };
   window.thrustOrigin=(actor,scale=1.12)=>{
     const {x,y,dir=0,gear={},kind='hero',combo=0}=actor;
@@ -3460,13 +3490,15 @@
     const extended=grasping||!!(gifts&gift.longarms);
     const armLength=extended?1.65:1,armSpan=48.34*armLength;
     const casting=e.order==='bishop'&&actor.casting>0?ease((1.32-actor.casting)/.31)*ease(actor.casting/.22):0;
-    const action=progress>0||dodge>0||casting>0;
+    const recoil=e.enemy?sat(actor.recoil||0):0;
+    const winding=actor.wind>0&&actor.prep>0;
+    const action=progress>0||dodge>0||casting>0||recoil>0;
     const selected=combo===1&&e.offhandKey?e.offhandKey:e.weapon;
     const stab=!bow&&(actor.strike?actor.strike.style==='thrust':thrusts.has(selected));
     const interval=action?0:(running>.03||hurt>0||actor.wind)?(e.enemy?.035:.026):
       (gifts||devotion)?.042:e.enemy?.102:.081;
     const ageSeconds=time-slot.time;
-    if(slot.lost===lost&&slot.style===style&&slot.kickSide===kickSide&&
+    if(slot.winding===winding&&slot.recoil===recoil&&slot.lost===lost&&slot.style===style&&slot.kickSide===kickSide&&
       (!legs||abs(slot.phase-phase)<.19)&&slot.suit===e&&slot.devotion===devotion&&slot.gifts===gifts&&slot.scale===S&&slot.tilt===tilt&&slot.blocking===blocking&&slot.action===action&&
       ageSeconds>=0&&ageSeconds<=interval&&abs(aim-slot.aim)<.055&&
       abs(slot.running-running)<.15&&abs(slot.hurt-hurt)<.18&&
@@ -3474,7 +3506,7 @@
       paint(context,slot,fit);
       return;
     }
-    Object.assign(slot,{time,aim,lost,style,kickSide,phase,blocking,action,running,hurt,suit:e,gifts,devotion,tip:null,
+    Object.assign(slot,{time,aim,lost,style,kickSide,phase,blocking,action,running,hurt,suit:e,gifts,devotion,tip:null,guard:null,winding,recoil,
       combo,stab,frozenSwing:progress,frozenDodge:dodge});
     // Keep the cost of large encounters bounded. The party, bosses and
     // all close-ups get curved lighting, rank-and-file keep flat shading.
@@ -3484,9 +3516,12 @@
 
     // Enemy tells extend anticipation; the hit remains on frame 40%.
     const wait=bow?.29:.17;
-    const wind=actor.wind>0&&actor.prep>0;
+    const wind=winding&&!recoil;
+    // A parry cancels the simulation swing. Start at contact nevertheless,
+    // kick the weapon up and settle back to guard over the stun's first .24s.
+    const deflect=recoil?ease((1-recoil)/.31)*ease(recoil/.69):0;
     const prepared=e.enemy&&actor.prep>0;
-    const swing=wind?wait*ease(1-actor.wind/actor.prep):
+    const swing=recoil?.4+.6*(1-recoil):wind?wait*ease(1-actor.wind/actor.prep):
       prepared&&progress>0&&progress<.4?wait+(.4-wait)*progress/.4:progress;
     const pose=lost?injuryPose(actor,swing,lost,running):null;
     const spinning=!stab&&(actor.spin||actor.strike?.arc>=PI||combo===2&&(e.weapon==='angelLight'||actor.perks?.has('reach')));
@@ -3495,14 +3530,32 @@
     const mainSide=arms===2?-1:1;
     const reverse=mainSide<0||combo===1&&!chop;
     const hand=reverse?-1:1;
-    const arc=ease((swing-.17)/.46);
+    const both=e.twoHanded&&!bow;
+    const overhead=executioner&&both&&chop;
+    // More weight delays the blade behind the step. All paths cross the
+    // target at .40, even if a companion buff changes the swing's duration.
+    const weight=bow||armless?0:executioner?1:e.heavy?.85:stab?(both?.46:.15):
+      both||actor.strike?.style==='crush'||chains.has(selected)?.74:.29;
+    const arc=recoil?.5:ease((swing-.4)/(.5-.143*weight)+.5);
+    slot.sweep=!bow&&progress?{arc,chop,reverse}:null;
     // A thrust chambers along the weapon axis, extends at contact (40%),
     // then withdraws along the same line before easing back to guard.
     const attack=ease(swing/.18)*(1-ease((swing-(stab?.76:.67))/(stab?.24:.33)));
     // Split the circle between the pivoting hips and the arms. Both pass
     // through the aim direction on the simulation's 40% contact frame.
     const dir=aim+(spinning?hand*(arc-.5)*PI*attack:0);
-    const launch=stab?ease((swing-.18)/.22)*(1-ease((swing-.44)/.3)):sin(PI*arc)*attack;
+    const launch=bow?0:stab?ease((swing-.18)/.22)*(1-ease((swing-.44)/.3)):sin(PI*arc)*attack;
+    // The hips lead the blade, the shoulders follow through and the knees
+    // absorb the remaining momentum. Hold the front foot until the body has
+    // passed over it. Injuries keep their own locomotion and support leg.
+    const footwork=!legs&&!armless&&!bow&&attack>0;
+    const load=footwork?ease(swing/.16)*(1-ease((swing-.16)/.21)):0;
+    const plant=footwork?ease((swing-.16)/.21)*(1-ease((swing-.64)/.34)):0;
+    const press=plant*(1-deflect);
+    const settle=footwork?ease((swing-.30)/.16)*(1-ease((swing-.50)/.34))*(1-deflect):0;
+    const brace=overhead?1:weight*.53;
+    const drawBow=bow?ease((swing-.04)/.255):0;
+    const release=bow?ease((swing-.4)/.13):0;
     const duck=sin(PI*dodge);
     const step=crawl?pose.crawlStep:legs?-.7*pose.air:sin(stride)*running;
     const lunge=stab?launch:0;
@@ -3510,25 +3563,35 @@
     const rhythm=sin(time*2.85);
     const inhale=(1-running)*(1-attack)*rhythm;
     const hipHeight=crawl?13+2*abs(pose.crawlStep)+inhale*.6-3*launch:
-      68+inhale*.7-abs(step)*4-14*crouch-4*lunge+(pose?pose.bounce:0);
+      68+inhale*.7-abs(step)*4-14*crouch-4*lunge+(pose?pose.bounce:0)
+      +brace*((overhead?2:-6)*load-6*plant-6*settle);
     const facing=front(dir),side=right(dir);
     // Allow attacking across the direction of travel and walking backwards.
     const travel=(!dodge&&running&&(actor.vx||actor.vy))?
       unit([actor.vx||0,actor.vy||0,0]):facing;
     const forwardSpeed=dot(facing,travel),sideSpeed=dot(side,travel);
     const ram=pose?.butt?pose.snap*28-pose.cock*8:0;
-    const hips=add([0,0,hipHeight],facing,launch*6+lunge*9+duck*5-hurt*4+ram-(crawl?13:0));
+    const transfer=(stab?.7:brace)*(-7*load+5*press+6*settle)-deflect*9;
+    const hips=add([0,0,hipHeight],facing,launch*6+lunge*9+duck*5-hurt*4+ram-(crawl?13:0)+transfer);
     const stance=[hips,side,facing,Z];
-    const twist=armless?pose.kick*(pose.cock*.51-pose.snap*.33):bow?-.31-attack*.69:stab?hand*(.36*lunge-.22*attack):chop?-.27*attack:hand*attack*(arc*2-1)*.84;
+    const twist=armless?pose.kick*(pose.cock*.51-pose.snap*.33):
+      bow?-.31-attack*(.42+.45*drawBow+.15*release):
+      stab?hand*(.73*lunge-.26*attack):chop?-.27*attack-.18*load+.59*settle:
+      hand*(attack*(arc*2-1)*.84+.23*press-.19*deflect);
     const torsoDir=dir+step*.23*forwardSpeed+twist-.42*blocking;
     const lean=duck*.68+launch*.29-hurt*.42+.04*blocking+(pose?pose.lean:0)
+      +brace*(-.24*load+.42*settle)-deflect*.48
       +(crawl?.49+.58*running-attack*.22:0);
     const upright=pose?add(Z,side,pose.roll):Z;
     const dual=!!e.secondary&&!bow,empty=e.weapon==='unarmed';
-    const both=e.twoHanded&&!bow;
     const strikesLeft=dual&&(empty||reverse);
     const rightSwing=strikesLeft&&!chop?0:attack;
     const leftSwing=strikesLeft||chop&&!grasping?attack:0;
+    // Keep the blade's offset point just above the stone at impact.
+    // On the way back the guard comes towards the hip before the tip rises.
+    const descent=overhead?ease((swing-.18)/.21):0;
+    const drawBack=overhead?ease((swing-.56)/.26):0;
+    const cleaveGrip=overhead?pos(stance,5+14*drawBack,16+41*descent-21*drawBack,68-56*descent+6*drawBack):null;
     // Rotate a wrist in yaw, pitch and roll. Blending two direction vectors
     // makes an almost antipodal recovery (notably the backhand) snap through
     // the body. The frame's +X is the working edge, +Z the shaft.
@@ -3538,19 +3601,27 @@
       const heldHigh=torch||staff?1.56:executioner?(both?.75:.31):both?.91:paired?1.49:grasping?.93:crawl?.41:e.enemy?-.44:.58;
       const outward=(torch||staff)?.36:paired?1:dual?.84:.56;
       const trailing=dual&&!drive&&!blocking?attack:0;
-      const parry=blocking&&e.shield==='none'&&!both;
-      const x=parry?-s*.6:s*outward;
+      const parry=blocking&&e.shield==='none';
+      const x=parry?-s*(both?1:.6):s*outward;
       const y=parry?.06:staff?.21:(paired?.16:.63)-duck*1.6-trailing*.92;
       const z=parry?.92:heldHigh-step*s*.29+blocking*.32-duck*.65-trailing*.48;
       const restYaw=-Math.atan2(x,y);
       const restPitch=Math.atan2(z,sqrt(x*x+y*y))+(staff?casting*.14:0);
       const span=spinning?PI/2:min(1.78,actor.strike?.arc||1.48);
-      const yawAim=stab?0:chop?(dual?-s*.095:0):hand*(arc*2-1)*span;
+      const yawAim=overhead?-.76*drawBack:stab?0:chop?(dual?-s*.095:0):hand*(arc*2-1)*span;
       // The executioner's long edge would bury itself in the floor on
       // recovery, particularly when she is fighting from her knees.
-      const drop=executioner?(crawl?1.39:1.75):1.92;
       const sweep=executioner&&crawl?.085:.26;
-      const pitchAim=stab?0:chop?1.36-drop*ease(arc*1.49):sweep*(1-2*arc);
+      let pitchAim=stab?0:chop?1.36-1.92*ease(arc*1.49):sweep*(1-2*arc);
+      if(overhead){
+        // The offset point of Verdict is 147 along the shaft and 16 along
+        // the cutting edge. Its height is gripZ + 147 sin(p) - 16 cos(p).
+        const bounce=6*ease((swing-.4)/.05)*(1-ease((swing-.45)/.09));
+        const ground=Math.asin((2+bounce-cleaveGrip[2])/147.87)+.1084;
+        const fall=ease((swing-.235)/.165);
+        pitchAim=1.83+(ground-1.83)*fall;
+      }
+      pitchAim+=deflect*(overhead?1.32:.92);
       const yaw=dir+restYaw+(yawAim-restYaw)*drive;
       const pitch=restPitch+(pitchAim-restPitch)*drive;
       const axis=add(mul(front(yaw),cos(pitch)),Z,sin(pitch));
@@ -3615,7 +3686,7 @@
     }),torso);
     if(e.ally)friendPortrait(head,torso,e,actor.gear?.styles?.helm,time,running,devotion);
     else draw(e.helmet,head);
-    if(executioner)headsmanHair(head,torso,time,running);
+    if(executioner)headsmanHair(head,torso,time,running,settle-.48*load-.71*deflect);
     if(ruin){
       const stage=min(6,ruin);
       draw(part('maw/'+stage,m=>redMaw(m,stage)),head);
@@ -3640,10 +3711,12 @@
         if(robes)robes.push([hip,lerp(hip,end,.43),end]);
         continue;
       }
-      const strideForward=s*(step*25*forwardSpeed-(1-running)*8-launch*6-duck*18)
-        +lunge*(s===(reverse&&e.offhandKey?1:-1)?25:-8);
-      const strideSide=s*(10.25-3*running+3*crouch+step*14*sideSpeed);
-      const lift=max(0,cos(stride)*s)*running;
+      const leading=s===(reverse&&e.offhandKey?1:-1);
+      const advance=plant*(1-running);
+      const strideForward=s*(step*25*forwardSpeed-(1-running)*8-(footwork?0:launch*6)-duck*18)
+        +advance*(leading?(stab?28:6+13*brace):-3);
+      const strideSide=s*(10.25-3*running+3*crouch+step*14*sideSpeed+advance*brace*4);
+      const lift=max(0,cos(stride)*s)*running+(leading?.44*plant*(1-plant)*4*(1-running):0);
       let ankle=add(add([0,0,10+lift*17+duck*(s===1?10:4)],side,strideSide),facing,strideForward);
       let knee,foot;
       if(pose&&(pose.hop||pose.kick)){
@@ -3676,7 +3749,6 @@
     // shaft. Ordinary paired weapons descend together on the finisher. With
     // independent tentacles, the idle weapon stays clear of the active one.
     const age=attack*(arc*2-1);
-    const drawBow=bow?ease(swing/.32)*(1-ease((swing-.39)/.07)):0;
     function thrustGrip(){
       // Extension is measured in the floor plane. Compensate the shifting
       // hips vertically, so the spear point remains on the target line.
@@ -3694,10 +3766,11 @@
     if(both){
       const held=e.order==='bishop'?pos(torso,21-12*casting,24,8+45*casting):pos(torso,10,30-step*3,14+step*2);
       let aim;
-      if(stab)aim=thrustGrip();
+      if(overhead)aim=cleaveGrip;
+      else if(stab)aim=thrustGrip();
       else if(chop)aim=pos(stance,2,19+26*ease(arc*2),49-(extended?43:35)*arc);
       else aim=pos(stance,4*(1-launch)-hand*age*18,26+16*launch,27-6*age);
-      upperGrip=lerp(held,aim,attack);
+      upperGrip=blocking?pos(stance,-3,35,34):lerp(held,aim,attack);
       if(extended&&stab){
         const longRest=lerp(pos(torso,0,0,27),held,armLength);
         longRest[2]-=13;
@@ -3708,7 +3781,7 @@
         upperGrip=lerp(pos(torso,0,0,27),upperGrip,armLength);
         upperGrip[2]-=13*(1-attack);
       }
-      if(extended||executioner)upperGrip=pairedGrip(torso,upperGrip,drive||facing,mainAxis,gap,armSpan,extension,shoulderOffset);
+      if(extended||executioner||blocking)upperGrip=pairedGrip(torso,upperGrip,drive||facing,mainAxis,gap,armSpan,extension,shoulderOffset);
       lowerGrip=add(upperGrip,mainAxis,-gap);
     }
     for(const s of [-1,1]){
@@ -3739,7 +3812,10 @@
       let goal,blend=attack;
       const striking=s===(strikesLeft?-1:mainSide)||(dual&&chop&&!grasping);
       if(bow){
-        goal=s===-1?pos(stance,0,60,34):pos(stance,6,28-drawBow*21,34);
+        // The bow hand points downrange, the drawing hand anchors beside
+        // the jaw. After release the fingers follow the cheek backwards.
+        goal=s<0?pos(stance,6,49+10*drawBow,39-3*release):
+          pos(stance,9+5*release,28-21*drawBow-13*release,39-4*release);
       }else if(both){
         goal=s===1?upperGrip:lowerGrip;
         // A crawling monk plants his left hand, then takes a second
@@ -3757,7 +3833,8 @@
       }else{
         // Counterbalance with the free arm. Keep the other weapon outside
         // the cut, including when a long forearm would fold up past the ear.
-        goal=pos(torso,(dual?29:23)*s,dual?11:10,dual?-1:8);
+        goal=pos(torso,(dual?29+6*plant:23)*s,dual?11-13*plant:10-21*lunge,dual?3+11*load:8);
+        if(dual)blend=ease(swing/.14)*(1-ease((swing-.5)/.4));
       }
       let wrist=lerp(palm,goal,blend);
       if(extended&&!both&&!bow){
@@ -3774,7 +3851,8 @@
         }
         wrist=strikingHand(shoulder,wrist,goal,facing,armSpan,striking?extension:0);
       }
-      const pole=add(add(mul(body[1],s*.94),body[2],-.78),Z,-.9);
+      let pole=add(add(mul(body[1],s*.94),body[2],-.78),Z,-.9);
+      if(bow&&s>0)pole=lerp(pole,add(add(mul(facing,-.75),side,1),Z,-.03),attack);
       let elbow;
       if(grasping){
         const second=s===-1&&dual;
@@ -3818,11 +3896,19 @@
     if(bow){
       const tilt=(-.85+.78*attack)+step*.12-(crawl?1.87*(1-attack):0);
       const bowFrame=axes(leftHand,add(Z,side,-tilt),add(side,Z,tilt));
-      draw(e.hand,bowFrame);
+      const bendStep=Math.round(8*drawBow*(1-ease((swing-.4)/.055)));
+      draw(drawnBow(e.hand,bendStep),bowFrame);
       const line=freeMesh;line.v.length=0;line.f.length=0;
-      const nock=lerp(pos(bowFrame,0,-10),rightHand,attack);
-      for(const s of [-1,1])line.rod(pos(bowFrame,0,-10,39*s),nock,.53,e.ally?white:bone,.5,3);
-      if(attack>.04&&swing<.41){
+      // The bowstring leaves the fingers. It overshoots the brace height
+      // once, while the elbow is still travelling away from the bow.
+      const snap=max(0,swing-.4);
+      const vibration=sin(snap*58)*4*(1-ease(snap/.25));
+      const nock=lerp(pos(bowFrame,0,-10+vibration),rightHand,attack*(1-ease(snap/.055)));
+      for(const s of [-1,1]){
+        const tip=pos(bowFrame,0,-10-14*bendStep/8,39*s*(1-.216*bendStep/8));
+        line.rod(tip,nock,.59,e.ally?white:bone,.5,3);
+      }
+      if(attack>.04&&swing<.4){
         const tip=add(nock,facing,53);
         line.rod(nock,tip,.78,leather);
         line.rod(tip,add(tip,facing,6),2.2,e.ally?ice:red,.12);
@@ -3840,6 +3926,10 @@
       const offFrame=dual?axes(leftHand,otherAxis,otherEdge):null;
       if(e.player&&progress&&!chains.has(strikesLeft?e.offhandKey:e.weapon))slot.tip=strikesLeft?
         bladeTip(e.secondary,offFrame):bladeTip(e.hand,weaponFrame);
+      if(blocking){
+        if(!empty)slot.guard=pos(weaponFrame,0,0,both?19:24);
+        else if(dual)slot.guard=pos(offFrame,0,0,24);
+      }
       weaponPose(e.hand,e.weapon,weaponFrame,time,rightSwing);
       if(executioner&&both&&actor.cleave&&(wind||progress>0&&progress<.63)){
         const charge=wind?ease(1-actor.wind/actor.prep):1-ease((progress-.4)/.23);
@@ -3858,7 +3948,9 @@
       else if(!both&&e.shield!=='none'){
         const angle=torsoDir+(blocking?.42:.43);
         const guard=add(leftHand,front(angle),5);
-        draw(e.offhand,axes(guard,add(Z,front(angle),blocking?-.42:-.25),right(angle)));
+        const frame=axes(guard,add(Z,front(angle),blocking?-.42:-.25),right(angle));
+        draw(e.offhand,frame);
+        if(blocking)slot.guard=pos(frame,0,10,e.shield==='round'?0:5);
       }
     }
     finish(context,slot,sizes[e.order]||sizes[kind]||1,fit);

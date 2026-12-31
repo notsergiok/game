@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#110e0d">
-<title>Чёрное солнце · Двое в железе · 0.11</title>
+<title>Чёрное солнце · Искра на стали · 0.12</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ddae58' d='M32 0L38 20L56 8L44 26L64 32L44 38L56 56L38 44L32 64L26 44L8 56L20 38L0 32L20 26L8 8L26 20Z'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%231a100d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="journey.css">
@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="arena.css">
 <link rel="stylesheet" href="lore.css">
 <link rel="stylesheet" href="iron.css">
+<link rel="stylesheet" href="combat.css">
 </head>
 <body>
 <img id="faces" alt="" src="assets/faces.webp" hidden>
@@ -44,7 +45,7 @@
  <div id="party">
    <button id="hero" class="member" aria-label="Узник. Снаряжение">
     <i class="portrait"><i class="pic p0"></i><b>1</b></i>
-    <span class="vitals"><strong>Узник</strong><span class="bar"><i></i><b>120 / 120</b></span><span id="energy" class="bar"><i></i></span></span>
+    <span class="vitals"><strong>Узник <small id="stamina" title="Выносливость">100</small></strong><span class="bar"><i></i><b>120 / 120</b></span><span id="energy" class="bar"><i></i></span></span>
    </button>
    <button id="ally" class="member" aria-label="Друг. Снаряжение">
     <i class="portrait"><i class="pic p1"></i><b>1</b></i>
@@ -67,12 +68,15 @@
  </div>
  <button id="arena-shortcut" hidden><svg><use href="#sun"/></svg> Арена <kbd>R</kbd></button>
  <button id="arena-return" hidden>К награде</button>
- <div id="boss" hidden><span>Тюремщик Риордан</span><span class="bar"><i></i></span></div>
+ <div id="boss" hidden><span>Тюремщик Риордан</span><b id="boss-health"></b>
+  <span class="bar"><i></i></span><div id="votives" hidden></div>
+ </div>
  <button id="controls" aria-label="Управление"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Движение</span><i class="question">?</i></button>
  <div id="actions" aria-label="Боевые навыки">
    <svg class="left-wing"><use href="#wing"/></svg>
-   <button class="skill" id="strike" data-tip="Удар" aria-label="Удар"><i class="pic p3"></i><kbd>ЛКМ</kbd></button>
-   <button class="skill" id="guard" data-tip="Блок" aria-label="Блок"><i class="pic p4"></i><kbd>ПКМ</kbd></button>
+   <div id="sequence" hidden><i></i><i></i><i></i><span></span></div>
+   <button class="skill" id="strike" data-tip="Удар" aria-label="Удар"><i class="pic p3"><canvas hidden width="128" height="128"></canvas></i><kbd>ЛКМ</kbd></button>
+   <button class="skill" id="guard" data-tip="Блок" aria-label="Блок"><i class="pic p4"><canvas hidden width="128" height="128"></canvas></i><kbd>ПКМ</kbd></button>
    <button class="skill" id="dash" data-tip="Рывок" aria-label="Рывок"><i class="pic p5"></i><kbd>Пробел</kbd></button>
    <button class="skill" id="drink" data-tip="Лечение" aria-label="Лечение"><i class="pic p6"></i><kbd>Q</kbd><b>3</b></button>
    <svg class="right-wing"><use href="#wing"/></svg>

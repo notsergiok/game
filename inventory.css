@@ -14,7 +14,7 @@
 #panel.arsenal nav button{display:flex;gap:.48rem;align-items:center;justify-content:center;padding:.36rem .9rem;
  min-width:7.5rem;border-color:#775937;background:linear-gradient(#271e17,#160f0c);font-size:max(12px,1rem)}
 #inventory nav small{font-size:var(--small);color:#cdb493;white-space:nowrap}
-#inventory nav .pic,#inv-notes .pic{width:1.62rem;height:1.62rem;border-radius:50%;border:1px solid #b89961;box-shadow:0 0 0 2px #130c07}
+#inventory nav .pic{width:1.62rem;height:1.62rem;border-radius:50%;border:1px solid #b89961;box-shadow:0 0 0 2px #130c07}
 #inventory nav button:last-child .pic{border-radius:2px}
 #panel.arsenal nav [aria-pressed=true],#panel.arsenal .inv-filters [aria-pressed=true]{
  color:#ffdc95;border-color:#e0ad59;background:linear-gradient(#53391f,#281a11);box-shadow:inset 0 0 0 2px #130d08, inset 0 -3px 10px #f9b84829}
@@ -114,7 +114,8 @@
 #panel.arsenal #inv-notes button{display:flex;align-items:center;gap:.44rem;padding:.27rem .55rem;font-size:.91rem}
 #panel.arsenal #inv-notes #inv-claim{padding:.5rem .8rem;font-size:1.06rem}
 #panel.arsenal #inv-notes [data-iron-path]{border-color:#b56652;color:#ffbda4;background:linear-gradient(#482722,#1d1313)}
-#inv-notes .pic{width:1.27rem;height:1.27rem}
+#inv-notes [data-talent] svg{width:max(17px,1.27rem);height:max(17px,1.27rem);color:#efbb80}
+#inventory .inv-item>svg{color:#f0c48c;width:2.8rem;height:2.8rem}
 #panel.arsenal #done{min-width:7.5rem;background:linear-gradient(#862e1e,#5b1c13);border-color:#d4a261;color:#fff0ce}
 .inv-training{height:14.7rem;padding:.2rem .5rem 0 0}
 #inventory .inv-training h3{margin-bottom:.66rem}
@@ -333,3 +334,53 @@
 @media(max-height:520px){#inv-study[open]{padding-bottom:.45rem}#panel.arsenal #inv-study p{display:none}
  .study-title{font-size:16px}.study-title small{display:none}#panel.arsenal .study-pair button{padding-top:.26rem}}
 @media (max-width:700px),(max-height:520px){.inv-figure [data-study] svg{display:none}}
+
+/* Compare the two loadouts on the same baselines, with the chosen hand
+   outside the equip buttons so a tap never spends or equips anything. */
+.inv-duet table{width:100%;table-layout:fixed;border-spacing:0;border-block:1px solid var(--edge);
+ line-height:1.16;font-size:var(--small);text-align:center;font-variant-numeric:tabular-nums}
+.inv-duet th{font-weight:400;text-align:left;color:#d9c4a3}
+.inv-duet th,.inv-duet td{padding:.08rem .35rem}
+.inv-duet tr>*+*{border-left:1px solid var(--edge)}
+.inv-duet tr>*:last-child{background:#d6ae6009}
+.inv-duet tbody tr:nth-child(even){background:#dec89308}
+.inv-duet thead th{padding:.29rem .36rem;border-bottom:1px solid var(--edge);background:#ba99560a}
+.inv-duet .inv-hand{width:27%;padding-inline:.15rem .32rem;text-align:center;color:#efcb90}
+#panel.arsenal .inv-hand button{display:block;width:100%;font:400 var(--small)/1.16 PT,sans-serif;padding:.18rem;
+ border-color:transparent;box-shadow:none;background:transparent;color:#cab697}
+#panel.arsenal .inv-hand button[aria-pressed=true]{color:#ffdc96;border-color:#986c38;background:linear-gradient(#59391e,#352112)}
+.inv-duet-title{display:flex;gap:.38rem;align-items:center}
+#panel.arsenal .inv-duet-title .socket{flex:none;width:2.35rem}
+.inv-duet-title small{display:block;color:#cebc9d;font-size:var(--small)}
+.inv-duet-title b{display:block;color:var(--tone,#b79e7a);font:600 max(13px,1.03rem)/1.07 Spectral,serif;overflow-wrap:anywhere}
+#panel.arsenal .inv-duet .long .socket{display:none}
+.inv-duet .long b{font:400 var(--body)/1.1 PT,sans-serif;text-transform:lowercase}
+.inv-duet .long b:first-letter{text-transform:uppercase}
+.inv-duet td{position:relative;color:#e6d4b6}
+.inv-duet td:last-child{color:var(--bright)}
+.inv-duet td i{position:absolute;left:12%;top:50%;transform:translateY(-50%);font:600 1.12em/1 sans-serif}
+.inv-duet td b{font-weight:400}
+.inv-duet td.higher{color:#8cebbc}
+.inv-duet td.lower{color:#ff997d}
+.inv-duet>small{display:block;padding-top:.2rem;color:#eab991;font-size:var(--small)}
+.inv-grade{font-size:var(--small);color:var(--tone)}
+#inv-detail:has(.inv-duet){gap:.29rem}
+@media(max-width:567px),(max-width:690px) and (min-height:561px){
+ /* One continuous scroll area keeps every action reachable on a phone. */
+ .inv-right:has(.inv-storage) #inv-detail{flex:0 0 auto;min-height:clamp(240px,29dvh,320px);overflow-y:visible}
+ #panel.arsenal .inv-hand button{min-height:25px}
+}
+@media(min-width:951px) and (min-height:631px){
+ .inv-pack{--cols:11;--rows:2}
+ #panel.arsenal .inv-pack .blank:nth-child(n+23){display:none}
+}
+@media(max-width:980px),(max-height:630px){
+ .inv-duet thead th{padding:.22rem}
+ .inv-duet td i{left:6%}
+ .inv-duet th,.inv-duet td{padding-inline:.13rem}
+ .inv-duet .inv-hand{width:30%}
+}
+@media(max-width:376px),(min-width:568px) and (max-width:650px) and (max-height:560px){
+ #panel.arsenal .inv-duet-title .socket{display:none}
+ .inv-duet td i{left:3%}
+}

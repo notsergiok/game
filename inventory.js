@@ -29,13 +29,14 @@ function inventoryView(initialTab) {
   const attributes={...label,guard:'Экономия блока'};
   const statValue=(key,n)=>{
     if(n==null || !Number.isFinite(n))return '—';
-    if(key==='interval')return Number(n.toFixed(3)).toString().replace('.',',')+' с';
+    if(key==='interval'||key==='parry')return Number(n.toFixed(3)).toString().replace('.',',')+' с';
     if(key==='speed')return (n>0?'+':'')+n+'%';
     if(key==='armor')return n+'%';
     return n;
   };
   let tab,actor,category='all',selection,drag,observer,confirming;
   const facing={hero:0,ally:0};
+  let fitting;
   const found=item=>run.found.has(item.id);
   const codexStatus=item=>{
     if(Object.values(run.hero.worn).some(i=>i?.id===item.id))return 'На Узнике';
@@ -56,7 +57,7 @@ function inventoryView(initialTab) {
   const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
   const learned=()=>(tab==='hero'&&ironCore(actor)?IRON_TALENTS:growth[tab]).filter(([key])=>actor.perks.has(key));
   const hasGreatSword=gear=>[gear.weapon,gear.offhand].some(id=>id==='hellfire'||id==='angelLight');
-  function turn(step,display=actor){
+  function turn(step,display=fitting||actor){
     facing[tab]=(facing[tab]+step)%16;
     const model=createModel(display);
     model.inspect=true;
@@ -279,7 +280,7 @@ function inventoryView(initialTab) {
     return {...item,...handStats(item,worn)};
   }
   function gainFor(key,values,improved){
-    const label=values.iron&&key==='armor'?'Защита трусов':attributes[key];
+    const label=values.iron&&key==='armor'?'Защита трусов':key==='armor'?'Защита вещи':attributes[key];
     return label+' '+statValue(key,values[key]??0)+' → <b>'+statValue(key,improved[key])+'</b>';
   }
   function ironProgress(core){
@@ -401,6 +402,63 @@ function inventoryView(initialTab) {
       (item.iron?'<div class="inv-blocked">Благословения доступны после надевания. Утилизировать нельзя.</div>':'')+
       '<div class="inv-actions">'+buttons+'</div>'+(item.iron?'':forge(item,values,worn))+'</div>';
   }
+  // The right column uses the very same displaced items, simultaneous hand
+  // bonus and lost talents as the figure, including the first iron binding.
+  function tryOn(worn){
+    if(!worn)return actor;
+    const display={...actor,worn};
+    if(ironCore(display)&&!ironCore(actor)){
+      display.gifts=[];
+      display.devotion={solace:0,ruin:0,spiral:0};
+      display.perks=new Set();
+    }
+    display.gear=actorGear(display);
+    return display;
+  }
+  function comparison(item,worn){
+    const target=worn.off===item?'off':item.slot;
+    const both=needsBoth(actor,item),wasBoth=needsBoth(actor,actor.worn.main);
+    const old=actor.worn[target==='off'&&wasBoth?'main':target];
+    const handSlot=target==='off'||target==='main';
+    const canChoose=item.weapon&&fits(item,'main')&&fits(item,'off');
+    const hand=canChoose?['main','off'].map(key=>
+      '<button data-compare="'+key+'" aria-pressed="'+(target===key)+'" aria-label="Сравнить · '+SLOTS[key]+'">'+
+        (key==='main'?'Правая':'Левая')+'</button>').join(''):both?'Обе руки':SLOTS[target];
+    const displaced=Object.values(actor.worn).find(o=>o&&o!==old&&!Object.values(worn).includes(o));
+    const heading=(piece,name)=>'<th scope="col" class="'+quality(piece)+(piece?.name.length>20?' long':'')+'" title="'+
+      (piece?[piece.name,piece.effectText,piece.desc].filter(Boolean).join(' · '):'Свободно')+'">'+
+      '<div class="inv-duet-title"><span class="socket">'+(piece?itemArt(piece):emptyArt(target))+'</span>'+
+      '<div><small>'+name+'</small><b>'+(piece?.name||'Свободно')+'</b></div></div></th>';
+    const after=tryOn(worn);
+    function totals(display,weapon){
+      const hero=calcStats(display);
+      // Compare individual strikes, never the weighted combo average. A
+      // shield or an empty left hand cannot inflict an independent hit.
+      const attacks=target==='off'&&!weapon?.weapon?{damage:null,range:null,interval:null}:
+        handStats(weapon?.weapon?weapon:display.worn.main||naturalAttack,display.worn,display);
+      return {...hero,...attacks,parry:+parryTime(display).toFixed(3)};
+    }
+    const a=totals(actor,old),b=totals(after,item);
+    const names={...label,armor:'Защита всего',parry:'Парирование'};
+    const rows=Object.keys(names).filter(key=>{
+      if(['damage','interval','range'].includes(key))return !!item.weapon||!!old?.weapon||a[key]!==b[key];
+      if(key==='armor'||key==='block'&&handSlot||key==='speed'&&item.speed!=null)return true;
+      // Keep row positions stable while hovering the two equip actions.
+      if(key==='parry'&&canChoose&&actor.worn.off?.shield==='round')return true;
+      return a[key]!==b[key];
+    }).map(key=>{
+      const delta=a[key]==null||b[key]==null?0:(b[key]-a[key])*(key==='interval'||key==='block'?-1:1);
+      const arrow=delta>0?'↑':delta<0?'↓':'';
+      const bonus=key==='range'&&item.weapon&&item.range!==b.range?' (+'+
+        String((strikeFactors(after).reach-1)*100).replace('.',',')+'%)':'';
+      return '<tr><th scope="row">'+names[key]+bonus+'</th><td data-before="'+key+'">'+statValue(key,a[key])+'</td>'+
+        '<td class="'+(delta>0?'higher':delta<0?'lower':'')+'"><i aria-hidden="true">'+arrow+'</i><b data-stat="'+key+'">'+
+        statValue(key,b[key])+'</b></td></tr>';
+    }).join('');
+    return '<table aria-label="Характеристики Узника до и после экипировки"><thead><tr><th class="inv-hand">'+hand+'</th>'+
+      heading(old,'Надето')+heading(item,'В рюкзаке')+'</tr></thead><tbody>'+rows+'</tbody></table>'+
+      (displaced?'<small>В рюкзак также вернётся «'+displaced.name+'».</small>':'');
+  }
   function inspector(item){
     if(!item){
       if(!selection.slot)return '';
@@ -408,58 +466,68 @@ function inventoryView(initialTab) {
         SLOTS[selection.slot]+'</h3><p>Свободно</p></div></div>'+
         (tab==='hero'?'<p>Выберите подходящий предмет в рюкзаке.</p>':'');
     }
-    const worn=selection.bag!=null?run.preview(item)||actor.worn:actor?.worn;
+    const outfit=selection.bag!=null&&run.preview(item,selection.hand);
+    const worn=outfit||actor?.worn;
     const values=attributesFor(item,worn);
     const bonus=values.range!==item.range?' (+'+String((strikeFactors(actor).reach-1)*100).replace('.',',')+'%)':'';
-    const stats=Object.keys(attributes).filter(key=>Number.isFinite(values[key])&&(key!=='guard'||values.guard)).map(key=>
+    const stats=!outfit&&Object.keys(attributes).filter(key=>Number.isFinite(values[key])&&(key!=='guard'||values.guard)).map(key=>
       '<span>'+attributes[key]+' <b data-stat="'+key+'">'+statValue(key,values[key])+'</b>'+(key==='range'?bonus:'')+'</span>').join('');
     const status=tab==='book'?codexStatus(item):!selection.slot?'В рюкзаке':
       selection.slot==='main'||selection.slot==='off'?'В руках':'Надето';
     const ranked=item.iron&&selection.slot?ironCore(actor):item;
     const rank=tab==='book'?'':' · Ранг '+(ranked.rank||0)+'/'+(item.iron?IRON_MAX:5);
     const damage=damageTypes[item.damageType];
-    return '<div class="inv-item '+quality(item)+'"><span class="socket">'+itemArt(item)+'</span><div>'+
+    const type=itemType(item)+(item.ally?' · Для Друга':'')+(damage?' · '+damage+' урон':'');
+    const title=outfit?'<div class="inv-duet">'+comparison(item,outfit)+'</div>'+
+      '<div class="inv-grade '+quality(item)+'">'+(item.iron?'Проклятие':rarity[item.rarity||0])+rank+' · '+type+'</div>':
+      '<div class="inv-item '+quality(item)+'"><span class="socket">'+itemArt(item)+'</span><div>'+
       '<small>'+(item.iron?'Проклятие':rarity[item.rarity||0])+rank+' · '+(item.iron&&selection.slot?'Несъёмно':status)+'</small><h3>'+item.name+'</h3>'+
-      '<span>'+itemType(item)+(item.ally?' · Для Друга':'')+(damage?' · '+damage+' урон':'')+'</span></div></div>'+
-      (stats?'<div class="inv-attributes">'+stats+'</div>':'')+
+      '<span>'+type+'</span></div></div>'+(stats?'<div class="inv-attributes">'+stats+'</div>':'');
+    return title+
       (tab==='hero'&&item.weapon&&hasGift(actor,'tentacles')?'<p class="inv-effect">Спрут Ирра · Урон оружия −45%. Любое оружие занимает одну руку.</p>':'')+
       (item.effectText?'<p class="inv-effect">'+symbol('sun')+item.effectText+'</p>':'')+
       (item.desc&&!(item.iron&&selection.slot)?'<p>'+item.desc+'</p>':'')+
       (tab==='book'&&item.origin?'<div class="inv-origin">'+symbol('sun')+item.origin+
         (metReferences[item.id]?' · <a target="_blank" rel="noopener noreferrer" title="Открыть музейный аналог в интернете" href="https://www.metmuseum.org/art/collection/search/'+metReferences[item.id]+'">Сравнить в The Met ↗</a>':'')+'</div>':'')+actions(item,values,worn);
   }
+  function showOutfit(worn){
+    fitting=worn?tryOn(worn):null;
+    turn(0);
+    root.querySelector('.inv-outfit').classList.toggle('trying',!!fitting);
+    root.querySelector('.inv-stats').innerHTML=metrics(fitting||actor);
+  }
   function compare(worn){
     if(tab!=='hero')return;
-    const preview=worn?{...actor,worn}:actor;
-    if(worn){
-      // Binding removes both gifts and trained talents. Model it on the copy
-      // so hovering and cancelling never change the active character.
-      if(ironCore(preview)&&!ironCore(actor)){
-        preview.gifts=[];
-        preview.devotion={solace:0,ruin:0,spiral:0};
-        preview.perks=new Set();
-      }
-      preview.gear=actorGear(preview);
-    }
-    turn(0,preview);
-    root.querySelector('.inv-outfit').classList.toggle('trying',!!worn);
-    root.querySelector('.inv-stats').innerHTML=metrics(preview);
+    const item=current();
+    // Returning from a temporary hover restores the explicitly chosen hand.
+    if(!worn&&selection.hand&&item)worn=run.preview(item,selection.hand);
+    showOutfit(worn);
     // Trying a second weapon speeds up both hands. Keep the inspector and
     // blessing preview in sync without replacing the hovered button.
-    const item=current();
     if(selection.bag==null||!item?.weapon||item.ally)return;
-    const outfit=worn||run.preview(item);
-    if(!outfit||outfit.main!==item&&outfit.off!==item)return;
-    const interval=root.querySelector('[data-stat="interval"]');
-    if(!interval)return;
+    const outfit=worn||run.preview(item,selection.hand);
+    const duet=root.querySelector('.inv-duet');
+    if(!duet||!outfit||outfit.main!==item&&outfit.off!==item)return;
+    const hand=outfit.off===item?'off':'main';
+    const active=duet.querySelector('[data-compare][aria-pressed=true]');
+    if(!active||active.dataset.compare===hand)return;
+    // Pin the bottom actions under the pointer, even if the other weapon's
+    // name spans more lines than the first on a narrow display.
+    const detail=duet.parentElement;
+    const actions=detail.querySelector('.inv-actions:hover');
+    const y=actions?.getBoundingClientRect().top;
+    duet.innerHTML=comparison(item,outfit);
+    paint(duet);
     const values=handStats(item,outfit);
-    interval.textContent=statValue('interval',values.interval);
     const gain=root.querySelector('[data-gain="interval"]');
     if(gain)gain.innerHTML=gainFor('interval',values,handStats(run.blessPreview(item),outfit));
+    if(actions&&detail.scrollHeight>detail.clientHeight)
+      detail.scrollTop+=actions.getBoundingClientRect().top-y;
   }
   function inspect(next){
     selection=next;
     const item=current();
+    if(fitting)showOutfit(null);
     for(const node of root.querySelectorAll('[data-slot],[data-bag],[data-catalog]')){
       const {slot,bag,catalog}=node.dataset;
       const active=slot?slot===next.slot:bag!=null?bag===String(next.bag):catalog===next.catalog;
@@ -469,6 +537,10 @@ function inventoryView(initialTab) {
     }
     const detail=$('#inv-detail');
     detail.innerHTML=inspector(item);
+    const chosen=detail.querySelector('[data-compare][aria-pressed=true]')?.dataset.compare;
+    if(chosen&&next.hand)compare(run.preview(item,chosen));
+    if(chosen)for(const btn of detail.querySelectorAll('[data-equip]'))
+      btn.classList.toggle('primary',btn.dataset.equip===chosen);
     for(const btn of detail.querySelectorAll('[data-equip]')){
       btn.title=item.iron?'Примерить можно без последствий. Для надевания потребуется подтверждение.':
         'Наведите для примерки. Нажмите, чтобы сменить снаряжение.';
@@ -485,6 +557,7 @@ function inventoryView(initialTab) {
     return {slot:Object.keys(SLOTS).find(k=>actor.worn[k])||'main'};
   }
   function build(next,refresh=false){
+    fitting=null;
     observer?.disconnect();
     observer=null;
     const scroll=refresh?panel.scrollTop:0;
@@ -502,8 +575,8 @@ function inventoryView(initialTab) {
       const core=ironCore(actor);
       const path=core?'<button data-iron-path title="Способности и рост чёрного доспеха">Чёрный доспех · '+core.rank+'/'+IRON_MAX+'</button>':'';
       const claim=run.pending.length?'<button id="inv-claim" class="primary">'+symbol('sun')+'Изучить талант</button>':'';
-      footer.innerHTML=path+claim+(perks.length?'<b>Таланты</b>'+perks.map(([id,name,,pic])=>
-        '<button data-talent="'+id+'" title="'+name+'" aria-label="'+name+'"><i class="pic p'+pic+'"></i>'+
+      footer.innerHTML=path+claim+(perks.length?'<b>Таланты</b>'+perks.map(([id,name])=>
+        '<button data-talent="'+id+'" title="'+name+'" aria-label="'+name+'">'+talentGlyph(id)+
          (perks.length>3?'':name)+'</button>').join(''):
         claim||core?'':'<span>Побед до первого таланта · '+Math.max(0,LEVEL_AT[0]-run.kills)+'</span>');
     }
@@ -539,7 +612,7 @@ function inventoryView(initialTab) {
     let next=null;
     if(item.iron&&selection.slot)next=selection;
     else if(slot)next={slot};
-    else if(index>=0)next={bag:index};
+    else if(index>=0)next={bag:index,hand:selection.hand};
     else if(run.bag.length)next={bag:Math.min(selection.bag,run.bag.length-1)};
     build(next,true);
     if(keepCostVisible)$('#inv-detail').scrollTop=$('#inv-detail').scrollHeight;
@@ -703,6 +776,14 @@ function inventoryView(initialTab) {
     else if(data.person)change(data.person);
     else if(data.turn)turn(Number(data.turn));
     else if(data.kind){category=data.kind;build();}
+    else if(data.compare){
+      // A tap can choose the comparison hand without equipping either item.
+      selection.hand=data.compare;
+      compare(run.preview(current(),data.compare));
+      for(const btn of root.querySelectorAll('[data-equip]'))
+        btn.classList.toggle('primary',btn.dataset.equip===data.compare);
+      if(!event.detail)root.querySelector('[data-compare="'+data.compare+'"]').focus({preventScroll:true});
+    }
     else if(data.slot)inspect({slot:data.slot});
     else if(data.bag!=null)inspect({bag:Number(data.bag)});
     else if(data.catalog)inspect({catalog:data.catalog});
@@ -710,10 +791,12 @@ function inventoryView(initialTab) {
     else if(data.recycleAll!=null)promptRecycle(true);
     else if(data.talent){
       confirming=null;
+      selection={};
+      compare(null);
       for(const selected of $('#inv-main').querySelectorAll('[aria-pressed=true]'))selected.setAttribute('aria-pressed','false');
       for(const slot of $('#inv-main').querySelectorAll('.fits'))slot.classList.remove('fits');
-      const [,name,desc,pic]=learned().find(([key])=>key===data.talent);
-      $('#inv-detail').innerHTML='<div class="inv-item"><i class="pic p'+pic+'"></i><div><small>Талант Узника</small><h3>'+name+'</h3></div></div><p>'+desc+'</p>';
+      const [id,name,desc]=learned().find(([key])=>key===data.talent);
+      $('#inv-detail').innerHTML='<div class="inv-item">'+talentGlyph(id)+'<div><small>Талант Узника</small><h3>'+name+'</h3></div></div><p>'+desc+'</p>';
       $('#inv-detail').scrollTop=0;
     }else if(data.equip||data.remove||data.drop!=null||data.bless!=null)mutate(data);
   };

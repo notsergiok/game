@@ -325,3 +325,10 @@
 @media(min-width:666px) and (max-height:740px), (orientation:landscape) and (max-height:510px){
   #panel.gifts .ev-record{overflow:auto;max-height:calc(94dvh - 15.2rem);padding:0 .4rem;scrollbar-color:#917656 #130e0c}
 }
+#panel .ev-body .choice .ev-tool{
+  display:grid;place-items:center;color:var(--ink);
+  background:radial-gradient(circle at 55% 62%,var(--frost),transparent 75%),#150f0d;
+  outline:1px solid var(--frost);outline-offset:-4px
+}
+#panel .ev-tool svg{width:79%;height:79%}
+#panel [aria-pressed=true] .ev-tool svg{filter:drop-shadow(0 0 3px var(--ink));color:#fff1d8}

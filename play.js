@@ -173,17 +173,20 @@ function event(name,a,n,dir){
     case 'hit':case 'arrow':case 'toxin':case 'hurt':case 'fire':
       if(name==='fire'&&!n){FX.wave(a,'#ff6c17',145);FX.burst(a,'#ff9025',78,390,1);sound('heavy',a);break;}
       if(name==='hurt'){FX.red=.64;FX.shake=5;}
-      else if(name==='hit'){FX.freeze=.038;FX.shake=Math.max(FX.shake,3.8);}
+      else if(name==='hit'){FX.freeze=Math.max(FX.freeze,.038);FX.shake=Math.max(FX.shake,3.8);}
       FX.text(a,(hero?'−':'')+n,hero?'#ff7b5b':name==='arrow'?'#96efec':name==='toxin'?'#aaf27f':'#ffe6b7',n>37?32:23);
       FX.burst(a,name==='arrow'?'#9dfbff':'#ffb04b',12);
       if(name!=='toxin')sound(name==='fire'?'hit':name,a);
       break;
     case 'blast':FX.wave(a,'#fd9525',150);FX.burst(a,'#ff8b38',18);break;
     case 'shock':FX.shake=6;FX.wave(a,'#ff6333',258);break;
-    case 'block':case 'parry':
-      FX.burst(a,'#94dfff',24,280);FX.text(a,name==='parry'?'Парирование':'Блок','#adeaff',20);
-      if(name==='parry'){FX.freeze=.08;FX.wave(a,'#9ccfff',147);}
+    case 'block':case 'parry':{
+      const duration=name==='parry'?.24:.15;
+      FX.clash={perfect:name==='parry',life:duration,duration};
+      FX.text(a,name==='parry'?'Парирование':'Блок',name==='parry'?'#b8ffff':'#ffdb94',21);
+      if(name==='parry')FX.freeze=.08;
       sound(name,a);break;
+    }
     case 'heal':FX.text(a,'+'+n,'#83ec9d');FX.burst(a,'#89df93',16,150);break;
     case 'down':say('Друг ранена. Она вернётся в бой через 9 секунд.');break;
     case 'rage':say(a.order==='executioner'?'Палач · Последний приговор':a.order==='bishop'?'Мафусаил · Последняя проповедь':'Ярость Риордана');sound('bell');break;
@@ -219,6 +222,70 @@ function roomUI(){
 }
 const hpBars=['hero','ally'].map(id=>[$('#'+id+' .bar i'),$('#'+id+' .bar b')]);
 const energy=$('#energy i'),count=$('#score'),potions=$('#drink b'),dashBtn=$('#dash'),drinkBtn=$('#drink');
+const strikeBtn=$('#strike'),guardBtn=$('#guard'),sequence=$('#sequence'),stamina=$('#stamina');
+function actionIcon(btn,item){
+  const id=item?.id||'';
+  if(btn.dataset.item===id)return;
+  btn.dataset.item=id;
+  const c=btn.querySelector('canvas');
+  c.hidden=!id;
+  if(!id)return;
+  const ctx=c.getContext('2d');
+  ctx.setTransform(2,0,0,2,64,64);ctx.clearRect(-32,-32,64,64);
+  drawLootIcon(ctx,item);
+}
+function combatHud(h){
+  const next=h.swing?nextWeapon(h,h.combo):nextWeapon(h);
+  const shield=h.worn.off?.shield?h.worn.off:null;
+  const reply=h.counter>0,combo=h.chain?h.combo+1:0;
+  const tired=h.energy<swingCost(h);
+  actionIcon(strikeBtn,next);
+  actionIcon(guardBtn,shield);
+  setText(stamina,Math.floor(h.energy));
+  stamina.classList.toggle('low',tired);
+  strikeBtn.classList.toggle('active',!!h.swing);
+  strikeBtn.classList.toggle('reply',reply);
+  guardBtn.classList.toggle('active',h.block);
+  guardBtn.classList.toggle('perfect',!!(h.block&&h.parry));
+  const cost=dashCost(h);
+  const tip=(btn,s)=>{if(btn.dataset.tip!==s){btn.dataset.tip=s;btn.ariaLabel=s;}};
+  tip(strikeBtn,(next.name||'Кулак')+' · '+(reply?'Ответный удар':'Удар')+' −'+swingCost(h));
+  tip(guardBtn,'Блок −'+h.stats.block+' · Парирование '+Math.round(1000*parryTime(h))+' мс');
+  tip(dashBtn,'Рывок · Нужно '+cost);
+  tip(drinkBtn,'Лечение +'+potionPower(h));
+  // Guard cooldown only suppresses a new parry. A normal block still works.
+  guardBtn.style.setProperty('--lock',h.break?1:h.guardCD&&!h.parry?h.guardCD/GUARD_DELAY:0);
+  strikeBtn.style.setProperty('--cool',tired||h.break?1:h.cd?Math.min(1,h.cd/(h.duration||1)):0);
+  dashBtn.style.setProperty('--cool',h.energy<cost?1:h.rolling/dashDelay(h));
+  drinkBtn.style.setProperty('--cool',run.potions?0:1);
+  sequence.hidden=!combo&&!reply&&!h.break;
+  if(!sequence.hidden){
+    const heavy=combo===2&&!h.swing;
+    const label=h.break?'Срыв стойки':reply?'Ответный удар':heavy?'Сильный удар':next.name?shortName(next):'Кулак';
+    setText(sequence.lastElementChild,label);
+    const left=reply?h.counter/COUNTER_TIME:Math.min(1,h.chain/.52);
+    sequence.style.setProperty('--time',left);
+    sequence.classList.toggle('reply',reply);
+    sequence.classList.toggle('broken',!!h.break);
+    for(let i=0;i<3;i++)sequence.children[i].classList.toggle('lit',combo>i);
+  }
+}
+function bossHud(boss){
+  const node=$('#boss'),bar=$('#boss .bar i'),lights=$('#votives');
+  bar.style.transform='scaleX('+(boss?boss.hp/boss.max:0)+')';
+  node.classList.toggle('rage',!!boss?.rage);
+  setText($('#boss-health'),boss?Math.ceil(boss.hp*100/boss.max)+'%':'');
+  const seals=run.hazards.filter(f=>f.candle!==undefined);
+  lights.hidden=!seals.length||boss?.order!=='bishop';
+  if(lights.hidden)return;
+  if(!lights.childElementCount)lights.innerHTML='<i></i>'.repeat(5);
+  const wide=seals.some(s=>Math.abs(s.candle)===2);
+  for(let i=-2;i<=2;i++){
+    const wick=lights.children[i+2];
+    wick.hidden=!wide&&Math.abs(i)===2;
+    wick.classList.toggle('lit',seals.some(f=>f.candle===i));
+  }
+}
 function campaignHud(){
   const task=run.points.find(p=>!p.hidden&&p.room===run.map&&!run.inHall);
   const local=task&&!run.resolved(run.map);
@@ -253,14 +320,8 @@ function hudUpdate(){
   canvas.style.cursor=run.hover?'pointer':'crosshair';
   setText(potions,run.potions);
   energy.style.transform='scaleX('+h.energy/100+')';
-  $('#strike').classList.toggle('active',!!h.swing);
-  $('#guard').classList.toggle('active',h.block);
-  dashBtn.style.setProperty('--cool',h.rolling/dashDelay(h));
-  drinkBtn.style.setProperty('--cool',run.potions?0:1);
-  if(atBoss){
-    const boss=run.foes.find(e=>e.kind==='boss');
-    $('#boss .bar i').style.transform='scaleX('+(boss?boss.hp/boss.max:0)+')';
-  }
+  combatHud(h);
+  if(atBoss)bossHud(run.foes.find(e=>e.kind==='boss'));
 }
 function startRun(chapter=1,withIrr=false){
   equipTab='hero';$('#feed').replaceChildren();
@@ -340,7 +401,8 @@ function help(){
     '<div class="instructions">'+[
       ['WASD · Стрелки','Бег. Мышь задаёт направление удара и блока.'],
       ['ЛКМ · J','Удар стоит '+swingCost(run.hero)+' выносливости. J нацеливается на врага или ящик. Третий удар усилен.'],
-      ['ПКМ · K','Развернитесь к врагу. Когда знак ! станет голубым, нажмите блок. Парирование оглушает и усиливает ответный удар '+(run.hero.perks.has('ironRevenge')?'втрое':'на 75%')+'. K выбирает цель.'],
+      ['ПКМ · K','Повернитесь к врагу. Когда вместо ! появится щит, нажмите блок. Ваше окно парирования — '+Math.round(parryTime(run.hero)*1000)+' мс. K выбирает цель. Ответный удар сильнее '+(run.hero.perks.has('ironRevenge')?'втрое':'на 75%')+'.'],
+      ['Серия','Ромбы над оружием отмечают удары. Полоска под ними показывает, сколько времени осталось на продолжение серии или ответный удар.'],
       ['Замах врага','Стальная дуга спереди поглощает '+(run.hero.perks.has('ironBreach')?15:68)+'% урона оружия. Обойдите врага или парируйте. Попадание во время вашего удара прервёт серию и нанесёт в полтора раза больше урона.'],
       ['Пробел','Рывок в сторону движения. На мгновение вы неуязвимы. Расход выносливости — '+dashCost(run.hero)+'.'],
       ['Q','Выпить зелье и вернуть '+potionPower(run.hero)+' здоровья.'],

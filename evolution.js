@@ -220,6 +220,32 @@ function evolutionScreen(type,title,heading,content){
   };
 }
 
+
+// Readable at 24 px. Each engraving has its own silhouette within its school.
+const engravings={
+  fury:'M9 36 29 16 37 9 41 4 39 14 31 20 12 39M5 39l4 4M14 29l5 5M7 29 4 19l6 3 1-13 6 6 6-10 2 9',
+  damage:'M16 28 34 6l8-1-2 9-21 17ZM8 24l15 14M6 41l10-10M27 30l6 11 2-7 8 2-8-11M8 5l2 6 6 2-6 2-2 6-2-6-4-2 4-2Z',
+  haste:'M6 37Q23 11 41 7 25 15 20 30ZM13 42Q32 29 42 12 39 31 13 42ZM6 27l14-17 7-2',
+  drain:'M24 4C22 11 10 23 10 30a14 14 0 1 0 28 0C38 23 26 11 24 4ZM17 29a7 7 0 0 0 7 8M30 23l-6-7',
+  heart:'M24 41C-6 23 6-3 24 14 43-3 53 22 24 41ZM5 24h11l4-5 5 12 4-7h14',
+  riposte:'M8 19 23 14l14 5c0 12-4 18-14 24C12 37 8 30 8 19ZM23 20v15M17 27l6-7 6 7M29 4l10 10M41 4 31 14',
+  dash:'M10 26Q23 11 43 6l-5 10-12 4 8 1-8 9-11 1 5 3L8 42l5-12ZM4 13h10M3 19h6',
+  reach:'M5 43 36 12M29 13l14-8-8 14-1-5ZM8 32l7 7M18 9 7 20M7 11v9h8M39 28 28 39M38 38h-10v-9',
+  armor:'M24 4 10 9 5 17l9 5v15l10 7 10-7V22l9-5-5-8ZM11 10l13 9 13-9M24 19v24M14 25l10 6 10-6',
+  ironGrip:'M5 7h5v17l6 6 6-6V7h5v20L16 38 5 27ZM32 8l7 7v19l-8 8M9 42h14',
+  ironEdge:'M7 42 26 7l15-3-3 13ZM19 28l16-16M11 17l-6-7M27 35l12 3M33 27h11',
+  ironBreach:'M23 42 15 35 9 25 7 11 22 5 19 19l9-4-7 14 9-5ZM28 6 41 11l-3 16-7 10M5 40 43 3',
+  ironGuard:'M24 4 40 11 37 30 24 43 11 30 8 11ZM24 11v26M16 15v13M32 15v13',
+  ironBlood:'M20 7 6 12l3 16 11 12 3-4M12 17l7-3M32 8C31 15 22 24 22 31a10 10 0 0 0 20 0C42 24 33 15 32 8ZM28 31l4 4',
+  ironRevenge:'M28 12a15 15 0 1 1-17 9M17 4l-7 10 15 3M10 14l24-9M13 33l21-15M18 37l16-19-22 8',
+  ironBond:'M27 28 16 39a7 7 0 0 1-10-10l10-10M21 20 32 9a7 7 0 1 1 10 10L31 30M16 32l16-16',
+  ironHunt:'M5 43 40 8M27 10l15-4-6 15-2-8ZM6 28l8-8v12H5M17 29h10l-8 10H9M9 9l12 2M38 38l-2-12',
+  ironEcho:'M5 33a15 15 0 0 1 24-18M19 33a15 15 0 0 0 24-18M4 25h12l4-8 7 15 4-7h13'
+};
+function talentGlyph(id){
+  return '<svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round"><path d="'+engravings[id]+'"/></svg>';
+}
+
 function reward(){
   if(ironCore(run.hero))return ironScreen();
   if(!run.pending.length){
@@ -228,11 +254,11 @@ function reward(){
     return;
   }
   menuFrom=mode;
-  const cards=run.offers().map(([id,title,desc,pic])=>{
+  const cards=run.offers().map(([id,title,desc])=>{
     const key=SCHOOLS[id],school=DEITIES[key],rank=run.hero.devotion[key];
     const change=MUTATIONS[key][rank]||'Высшая ступень';
     return `<button class="choice" data-key="${id}" data-school="${key}" style="--tint:${school.color}" aria-pressed="false">
-      <i class="pic p${pic}"></i>
+      <i class="pic ev-tool">${talentGlyph(id)}</i>
       <span><strong>${title}</strong><span class="ev-desc">${desc}</span>
         <span class="ev-effect">${school.side}${schoolSteps(key,true)}<span>${change}</span></span>
       </span>

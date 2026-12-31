@@ -1,7 +1,7 @@
 'use strict';
 // A bounded flight recorder. Never read arbitrary keys, file names or other sites' data.
 const Reports=(()=>{
-  const storageKey='blackSun.report.11';
+  const storageKey='blackSun.report.12';
   const recent=[],limit=280;
   let previous='',active=null,saved=false,lastControl=-1,scheduled=false,deadline=0;
   let sampleCount=0,timeSum=0,slow=0,longest=0,lastSpike=-Infinity,stage='startup';
@@ -49,7 +49,7 @@ const Reports=(()=>{
   function serialize(game,reason='manual'){
     const r=game||run;
     const snapshot={
-      game:'Black Sun',version:'0.11',format:1,recordedAt:new Date().toISOString(),reason,
+      game:'Black Sun',version:'0.12',format:1,recordedAt:new Date().toISOString(),reason,
       screen:{w:innerWidth,h:innerHeight,dpr:devicePixelRatio,mode,hidden:document.hidden},
       frame:{stage,samples:sampleCount,meanMs:num(timeSum/Math.max(1,sampleCount)),longestMs:num(longest),over100ms:slow},
       music:score?.status(),error:fault,
@@ -91,7 +91,7 @@ const Reports=(()=>{
       if(!payload)return;
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
-      link.download='BlackSun-11-'+(prev?'previous-':'')+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+      link.download='BlackSun-12-'+(prev?'previous-':'')+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }catch{say('Не удалось сохранить отчёт. Разрешите загрузку файлов в браузере.');}
   }

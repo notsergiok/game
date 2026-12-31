@@ -94,14 +94,14 @@ window.drawProp=(()=>{
       c.restore();
     }
   }
-  function still(c,kind,variant){
+  function still(c,kind,variant,rim){
     const src=atlas[kind];
     const rubble=kind==='bones'||kind==='debris',bed=kind==='clean'||kind==='ragged';
     const column=kind==='tower'||kind==='gargoyle';
     const box=column?[-106,-232,228,304]:bed?[-100,-108,214,180]:
       rubble?[-102,-62,204,124]:kind==='torch'?[-48,-138,110,174]:
       kind==='barrel'?[-62,-90,144,139]:[-76,-100,176,158];
-    tile(c,kind+variant,...box,s=>{
+    tile(c,kind+variant+rim,...box,s=>{
       if(rubble)fragments(s,variant,kind==='debris');
       else{
         const radius=column?64:bed?60:kind==='torch'?31:kind==='crate'?51:42;
@@ -124,6 +124,7 @@ window.drawProp=(()=>{
         s.fillStyle=variant===1?'#25170f26':'#0a172435';
         s.fillRect(...box);
       }
+      if(column)edgeLight(s,rim);
     });
   }
 
@@ -274,6 +275,23 @@ window.drawProp=(()=>{
   function gate(c,p,bars,variant){
     const exit=!!p.exit,opening=bars?0:clamp(p.progress||0);
     if(p.axis==='i')c.scale(-1,1);
+    if(!bars){
+      // A narrow stripe shines through the teeth of the portcullis.
+      // Its interrupted shadow retracts with the gate.
+      c.save();c.transform(1,iso,-1,iso,0,0);
+      c.globalCompositeOperation='lighter';
+      tile(c,'doorlight',-55,-85,110,170,s=>{
+        haze(s,0,0,55,85,'#ffce73bc','#ff9c3e52','#e6762000');
+      });
+      if(opening<1){
+        c.globalCompositeOperation='source-over';c.scale(1,1-opening);
+        tile(c,'doorteeth',-51,-76,102,152,s=>{
+          s.fillStyle=linear(s,0,-76,0,76,'#100a0700','#140a09a1','#100a0700');
+          for(let i=-3;i<=3;i++)s.fillRect(i*12-2,-76,4,152);
+        });
+      }
+      c.restore();
+    }
     if(opening===0||opening===1){
       // Only moving gates need multiple layers and the clipped pit.
       const key=bars?'fixed'+(variant&1):'idle'+exit+opening;
@@ -483,9 +501,21 @@ window.drawProp=(()=>{
     c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=.46+.13*sin(14*t);
     haze(c,0,-99,68,48,'#ffbc5abb','#eb672c00');c.restore();
   }
-  function shrinePillar(c,v){
+  // The nearest lamp grazes one side of the shaft. Tint its own alpha
+  // mask once per facing, so the return face stays cool even near the fire.
+  function edgeLight(s,dir){
+    if(!dir)return;
+    s.save();s.globalCompositeOperation='source-atop';s.scale(dir,1);
+    s.fillStyle=linear(s,-42,0,45,0,'#0c132565','#12172a2e','#fff2b700','#ff7c2126','#ffa54887');
+    // The contact shadow is part of the cached sprite, so taper the
+    // light before the base instead of colouring the shadow itself.
+    s.fillRect(-70,-232,140,185);
+    for(let n=0;n<7;n++){s.globalAlpha=1-n/7;s.fillRect(-70,-47+n*5,140,5);}
+    s.restore();
+  }
+  function shrinePillar(c,v,rim){
     const p=v&1?ivory:onyx,light=v&1?'#81eaff':'#e896ff';
-    tile(c,'choir'+(v&1),-92,-255,184,314,s=>{
+    tile(c,'choir'+(v&1)+rim,-92,-255,184,314,s=>{
       shadow(s,68,39);
       for(const [z,w,h,m] of [[0,53,7,onyx],[7,51,5,p],[12,47,3,bronze],[15,44,16,p],[31,45,3,gold],[34,40,5,onyx]]){
         block(s,0,z,w,h,w,m);
@@ -527,7 +557,7 @@ window.drawProp=(()=>{
       poly(s,[[8,-185],[0,-217],[2,-188],[0,-171]],'#634280');
       s.save();s.globalCompositeOperation='lighter';
       haze(s,0,-190,33,43,light+'69',light+'00');s.restore();
-      grain(s,-59,-194,118,215,.18);
+      grain(s,-59,-194,118,215,.18);edgeLight(s,rim);
     });
   }
   function votive(c){
@@ -566,10 +596,11 @@ window.drawProp=(()=>{
   }
   return function drawProp(ctx,p,t=0,temple=typeof scenery!=='undefined'&&scenery?.temple){
     const v=p.variant&3;
+    const rim=p.kind==='column'&&typeof scenery!=='undefined'?scenery?.sources?.get(p)?.rim||0:0;
     ctx.save();
     ctx.translate(p.x,p.y);
     if(temple&&p.kind==='torch')candelabrum(ctx,t+p.x*.07);
-    else if(temple&&p.kind==='column')shrinePillar(ctx,v);
+    else if(temple&&p.kind==='column')shrinePillar(ctx,v,rim);
     else if(temple&&p.kind==='bed')votive(ctx);
     else if(temple&&p.kind==='bars')offerings(ctx,v);
     else if(temple&&p.kind==='relic'){
@@ -581,7 +612,7 @@ window.drawProp=(()=>{
     else if(typeof maps!=='undefined'&&maps.props?.complete&&maps.props.naturalWidth){
       const key=p.kind==='column'?(v&1?'gargoyle':'tower'):
         p.kind==='bed'?(v&1?'ragged':'clean'):p.kind;
-      if(atlas[key])still(ctx,key,v);
+      if(atlas[key])still(ctx,key,v,rim);
       if(key==='torch')fire(ctx,p.color||'#ff6019',t+Math.abs(p.x*.013+p.y*.017));
     }
     ctx.restore();

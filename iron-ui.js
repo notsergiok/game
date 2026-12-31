@@ -76,15 +76,21 @@ function ironScreen(){
     $('#iron-bless').textContent=cost===null?'Саркофаг сомкнулся':'Благословить +1 за '+cost;
     inspect(Math.floor(core.rank/5));
   }
-  $('#iron-bless').onclick=()=>{if(run.bless(core))forge();};
+  $('#iron-bless').onclick=()=>{
+    if(!run.bless(core))return;
+    forge();
+    if(core.rank%5===0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      ctx.canvas.animate([{filter:'brightness(1)'},{filter:'brightness(1.7) drop-shadow(0 0 9px #ff7945)'},{filter:'brightness(1)'}],{duration:470});
+    }
+  };
   function talents(){
     $('#ir-points').textContent='Очки · '+run.pending.length;
     $('#ir-talents').innerHTML=IRON_TALENTS.map(([id,name,desc],i)=>{
       const active=h.perks.has(id),ready=ironAvailable(h,i);
       const label=active?'Изучено':ready?'Изучить за 1 очко':'Нужен навык «'+IRON_TALENTS[i-1][1]+'»';
       return (i%3===0?`<h4>${['Клинок','Заслон','Связь'][i/3]}</h4>`:'')+
-        `<button data-iron-talent="${id}" title="${label}" class="${active?'learned':ready?'ready':''}" ${ready&&run.pending.length?'':'disabled'}>
-        <i aria-hidden="true">${active?'◆':ready?'+':'◇'}</i><span><b>${name}</b> ${desc}</span></button>`;
+        `<button data-iron-talent="${id}" title="${label}" aria-label="${name}. ${desc} ${label}" class="${active?'learned':ready?'ready':''}" ${ready&&run.pending.length?'':'disabled'}>
+        <i aria-hidden="true">${talentGlyph(id)}</i><span><b>${name}</b> ${desc}</span><small aria-hidden="true">${active?'✓':ready?'+':'◇'}</small></button>`;
     }).join('');
     for(const btn of panel.querySelectorAll('[data-iron-talent]'))btn.onclick=()=>{
       if(run.learn(btn.dataset.ironTalent)){sound('bell',h,.6);talents();hudUpdate();}

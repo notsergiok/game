@@ -45,3 +45,20 @@
   #ir-detail{min-height:auto}
   #panel.iron #ir-talents button{font-size:13px;padding-block:.68rem}
 }
+#ir-talents h4{display:flex;align-items:center;gap:.7rem}
+#ir-talents h4::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--faint),transparent)}
+#ir-talents button{position:relative}
+#ir-talents button i{
+  width:max(24px,1.75rem);height:max(24px,1.75rem);color:#ad9983;border:1px solid #715644;
+  background:radial-gradient(#342924,#120f0e);position:relative;z-index:1
+}
+#ir-talents button i svg{height:88%;width:88%}
+#ir-talents .ready i,#ir-talents .learned i{color:#ffc099;border-color:#be7a4d}
+#ir-talents .learned i{background:radial-gradient(#81351e,#241415)}
+#ir-talents small{font:400 1.1rem PT,sans-serif;min-width:1em;margin-left:auto;color:#957c6c;text-align:center}
+#ir-talents .learned small,#ir-talents .ready small{color:var(--glow)}
+#ir-talents button+button::before{
+  content:"";position:absolute;left:calc(.45rem + max(12px,.875rem));top:-50%;
+  height:100%;border-left:1px dashed #7a6150
+}
+#ir-talents button+button:is(.ready,.learned)::before{border-left:2px solid #d68650;box-shadow:0 0 4px #ed6f34}

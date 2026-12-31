@@ -51,6 +51,26 @@ const traits = {
 // followed by the two legs. Hero and companion are never dismembered.
 const severChance={cut:.34,arcane:.22,blunt:.18,pierce:.14,blast:.10};
 const bossLimbThresholds=[.82,.57,.34,.15];
+const CONTACT=.4,GUARD_DELAY=.55,COUNTER_TIME=1.35;
+function enemySwingTime(e){return e.kind==='boss'?.78:.64;}
+function nextWeapon(h,combo=h.chain?(h.combo+1)%3:0){
+  return combo===1&&h.worn.off?.weapon?h.worn.off:h.worn.main||naturalAttack;
+}
+function meleeReaches(e,b){
+  return distance(b,e)<e.reach+b.r &&
+    (e.spin||Math.abs(diff(angle(e,b),e.dir))<(e.arc??1.36));
+}
+// Keep the warning in simulation time. A held guard cannot start another
+// perfect block until released, but its original window may still be live.
+function attackCue(e,h,terrain){
+  if(!e.hp||e.stun||!(e.wind>0||e.swing>0&&e.swing<CONTACT))return null;
+  const duration=enemySwingTime(e);
+  const until=(e.wind+(CONTACT-e.swing)*duration)/(e.attackRate||1);
+  const ranged=!!e.salvo||e.kind==='archer'&&!e.attackStyle;
+  const parry=h.block?h.parry:(h.guardCD||h.break||h.dodge)?0:parryTime(h);
+  const ready=!ranged&&until<=parry&&meleeReaches(e,h)&&!terrain.ray(e,h);
+  return {until,ready,ranged,progress:clamp(1-until*(e.attackRate||1)/((e.prep||0)+CONTACT*duration),0,1)};
+}
 function attackStyleFor(e){
   const arms=e.lost&3;
   if(arms!==3)return arms?'onehand':null;
@@ -149,13 +169,16 @@ class Run extends Expedition {
         h.energy=perfect?Math.min(100,h.energy+23):h.energy-cost;
         h.wait=.55; h.inv=.13;
         if(perfect){
-          this.parries++;h.counter=1.35;h.cd=0;
+          this.parries++;h.counter=COUNTER_TIME;h.cd=0;
           if(h.perks.has('ironBlood')){this.heal(h,9);this.heal(buddy,9);}
           if(h.worn.arms?.iron)this.ironPulse(h,195,32);
           const light=ascent('solace',h.devotion.solace);
           if(light){this.heal(h,light);this.heal(buddy,light);this.event('radiance',h);}
           this.heal(h,effectPower(h,'refuge')+effectPower(buddy,'refuge'));
-          if(source.hp>0&&type!=='arrow')source.stun=source.kind==='boss'?.88:1.52;
+          if(source.hp>0&&type!=='arrow'){
+            source.stun=source.kind==='boss'?.88:1.52;
+            source.recoil=1;
+          }
         }
         this.event(perfect?'parry':'block',h);
         if(h.worn.off?.iron&&source.hp>0&&this.foes.includes(source)){
@@ -415,14 +438,14 @@ class Run extends Expedition {
       if(!h.block){
         if(h.swing)this.event('cancelStrike',h,h.swing);
         h.parry=h.guardCD?0:parryTime(h);
-        h.guardCD=.55;
+        h.guardCD=GUARD_DELAY;
         h.swing=0;
       }
       h.block=true;
     }else if(!h.parry||attack)h.block=false;
     if(h.swing){
       const before=h.swing; h.swing+=dt/h.duration;
-      if(before<.4 && h.swing>=.4)this.attack(h);
+      if(before<CONTACT && h.swing>=CONTACT)this.attack(h);
       if(h.swing>=1)h.swing=0;
     }
     if(!h.swing){
@@ -430,8 +453,7 @@ class Run extends Expedition {
       else if(walking)h.dir=mdir;
       if(!h.block && attack && !h.cd && h.energy>=swingCost(h)&&!h.break){
         h.combo=h.chain?(h.combo+1)%3:0;
-        const second=h.worn.off?.weapon;
-        const weapon=second && h.combo===1?h.worn.off:h.worn.main||naturalAttack;
+        const weapon=nextWeapon(h,h.combo);
         const {damage,range,interval}=weaponStats(h,weapon);
         const {id,style,damageType,effect,power}=weapon;
         const finisher=h.combo===2,trained=finisher&&h.perks.has('reach');
@@ -555,7 +577,7 @@ class Run extends Expedition {
     }
     if(a.swing){
       const prev=a.swing;a.swing+=dt/.33;
-      if(e && prev<.4 && a.swing>=.4){
+      if(e && prev<CONTACT && a.swing>=CONTACT){
         const power=a.stats.damage;
         this.shoot(a,a.dir,power);
         if(a.perks.has('twin')){
@@ -626,7 +648,7 @@ class Run extends Expedition {
       for(const i of offsets){
         const x=target.x-Math.sin(dir)*i*218,y=target.y+Math.cos(dir)*i*218*ISO;
         if(!this.terrain.hits(x,y,true))
-          this.hazards.push({x,y,t:1.32+Math.abs(i)*.27,life:1.32+Math.abs(i)*.27,r:119,seal:true});
+          this.hazards.push({x,y,t:1.32+Math.abs(i)*.27,life:1.32+Math.abs(i)*.27,r:119,seal:true,candle:i});
       }
       e.casting=1.32;e.swing=e.wind=0;e.salvo=false;this.event('sermon',e);e.sermon=e.rage?5:7;
     }
@@ -639,13 +661,16 @@ class Run extends Expedition {
 
     }
     if(e.wind>0){
-      e.wind=Math.max(0,e.wind-beat);this.move(e,0,0,dt);
-      if(!e.wind){e.swing=.001;}
+      // A wind-up can end between ticks. Dropping that fraction made the
+      // first "parry now" frame too early, especially with a round shield.
+      const remaining=e.wind-beat;
+      e.wind=Math.max(0,remaining);this.move(e,0,0,dt);
+      if(!e.wind)e.swing=Math.max(Number.EPSILON,-remaining/enemySwingTime(e));
       return;
     }
     if(e.swing){
-      const prev=e.swing;e.swing+=beat/(boss?.78:.64);
-      if(prev<.4 && e.swing>=.4){
+      const prev=e.swing;e.swing+=beat/enemySwingTime(e);
+      if(prev<CONTACT && e.swing>=CONTACT){
         if(e.salvo){
           // A fan of iron bolts closes the safe gap outside melee reach.
           for(let j=-2;j<=2;j++)this.shoot(e,e.dir+j*.27,e.damage*.82);
@@ -656,7 +681,7 @@ class Run extends Expedition {
             e.attackStyle==='onehand'?.85:e.spin?1.18:1;
           this.event(arms===3?e.attackStyle:e.spin?'heavy':'sword',e);
           for(const b of [h,a]){
-            if(distance(b,e)<e.reach+b.r && !this.terrain.ray(b,e) && (e.spin||Math.abs(diff(angle(e,b),e.dir))<(e.arc??1.36)))
+            if(meleeReaches(e,b)&&!this.terrain.ray(b,e))
               this.hit(b,e,e.damage*power*(e.rage?1.2:1),boss?470:185);
           }
           if(e.cleave)this.event('cleave',e);
@@ -757,6 +782,7 @@ class Run extends Expedition {
       for(const field of ['cd','counter','guardCD','parry','inv','rolling','chain','wait','stun','slow','poison','burn','bleed','venom','dazed','fatigue','entry','break']){
         if(u[field]>0)u[field]=Math.max(0,u[field]-dt*(field==='cd'?(u.attackRate||1):1));
       }
+      if(u.recoil)u.recoil=Math.max(0,u.recoil-dt/.24);
       u.hurt=Math.max(0,u.hurt-dt*5);
       u.x+=dt*u.knockX;u.y+=dt*u.knockY*ISO;
       u.knockX*=Math.exp(-dt*10);u.knockY*=Math.exp(-dt*10);

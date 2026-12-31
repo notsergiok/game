@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const file=path.resolve(process.argv[2]||'../BlackSun-11.html');
+const file=path.resolve(process.argv[2]||'../BlackSun-12.html');
 const url='http://localhost/BlackSun.html';
 
 (async()=>{

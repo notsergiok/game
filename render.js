@@ -53,7 +53,7 @@ const FX={
   dots:[],waves:[],words:[],marks:[],pieces:[],shake:0,red:0,freeze:0,
   reset(){
     for(const k of ['dots','waves','words','marks','pieces'])this[k]=[];
-    this.thread=null;this.flash=this.red=this.shake=this.freeze=0;
+    this.clash=this.thread=null;this.flash=this.red=this.shake=this.freeze=0;
   },
   burst(a,color,n=15,spd=220,z=52){
     for(let i=0;i<n;i++){
@@ -100,6 +100,7 @@ const FX={
     if(this.pieces.length>14)this.pieces.shift();
   },
   update(dt){
+    if(this.clash&&(this.clash.life-=dt)<=0)this.clash=null;
     if(this.flash)this.flash=Math.max(0,this.flash-dt);
     if(this.thread&&(this.thread.life-=dt)<=0)this.thread=null;
     this.shake=Math.max(0,this.shake-dt*47);this.red=Math.max(0,this.red-dt*1.6);
@@ -129,38 +130,63 @@ const FX={
     this.words=this.words.filter(p=>(p.t-=dt)>0);
   }
 };
+// Resolve the attachment on the first rendered frame of the block, after
+// the hands and the held item have moved. The sparks then stay in world space.
+function guardFlash(h){
+  const hit=FX.clash;
+  if(!hit.point){
+    hit.point=guardContact(h)||{x:h.x+42*Math.cos(h.dir),y:h.y-55+42*ISO*Math.sin(h.dir)};
+    FX.burst(hit.point,hit.perfect?'#fff2c1':'#ffb66c',hit.perfect?17:7,hit.perfect?275:159,1);
+  }
+  const {x,y}=hit.point,p=hit.life/hit.duration;
+  g.save();g.translate(x,y);g.rotate(-.21);
+  glow(0,0,hit.perfect?96:51,hit.perfect?'#9cdbff':'#ff9944',.73*p);
+  g.globalCompositeOperation='lighter';g.globalAlpha=p;
+  for(let i=0;i<8;i++){
+    g.rotate(Math.PI/4);
+    const l=(i%2?13:i%4?32:46)*(hit.perfect?1:.53)*p;
+    g.fillStyle=i%2?'#ffbe67':'#fff5dc';
+    g.beginPath();g.moveTo(0,-3);g.lineTo(l,0);g.lineTo(0,3);g.fill();
+  }
+  g.restore();
+}
 function ring(a,t,isHero){
   const radius=isHero?48:36, col=isHero?'#ffd780':'#74e6e5';
   g.save();g.translate(a.x,a.y); g.scale(1,.51);
   g.globalCompositeOperation='lighter';
-  g.globalAlpha=isHero?.68:.5;
-  g.beginPath(); g.arc(0,0,radius,0,TAU);
-  g.strokeStyle=col;g.shadowColor=col;g.shadowBlur=6;g.lineWidth=1.65;g.stroke();
-  g.shadowBlur=0;g.globalAlpha*=.78;
-  if(isHero){
-    for(let i=0;i<4;i++){
-      const r=i*TAU/4+t*.16;
-      g.beginPath();g.arc(0,0,radius+4,r+.1,r+Math.PI*.5-.1);g.lineWidth=1;g.stroke();
-      diamond(Math.cos(r)*(radius+3),Math.sin(r)*(radius+3),3.7,col);
-    }
+  g.rotate(a.dir);
+  const drawn=!isHero&&a.swing&&a.swing<CONTACT;
+  g.globalAlpha=isHero?.77:drawn?.72:.38;
+  g.beginPath();g.arc(0,0,radius,.18,TAU-.18);
+  g.strokeStyle=col;g.lineWidth=1.65;g.stroke();
+  if(isHero||drawn){
+    g.beginPath();g.moveTo(radius+12,0);g.lineTo(radius-2,8);
+    g.lineTo(radius+2,0);g.lineTo(radius-2,-8);g.closePath();
+    g.fillStyle=col;g.fill();
+    if(drawn)line(radius+16,0,radius+29+49*a.swing/CONTACT,0,col,2.3);
   }
   g.restore();
 }
 function sector(a,progress,r,cone,col){
   g.save();g.translate(a.x,a.y);g.scale(1,ISO);g.rotate(a.dir);
   g.beginPath();g.moveTo(0,0);g.arc(0,0,r,-cone,cone);g.closePath();
-  g.fillStyle=col;g.globalAlpha=.13;g.fill();g.strokeStyle=col;g.lineWidth=2;g.globalAlpha=.72;g.stroke();
-  g.beginPath();g.moveTo(0,0);g.arc(0,0,r*clamp(progress,0,1),-cone,cone);g.closePath();
-  g.globalAlpha=.28;g.fill();g.restore();
+  g.fillStyle=col;g.globalAlpha=.12;g.fill();
+  g.strokeStyle=col;g.lineWidth=2;g.globalAlpha=.72;g.stroke();
+  const front=r*clamp(progress,0,1);
+  g.beginPath();g.moveTo(0,0);g.arc(0,0,front,-cone,cone);g.closePath();
+  g.globalAlpha=.09+.14*progress;g.fill();
+  g.beginPath();g.arc(0,0,front,-cone,cone);
+  g.strokeStyle=a.block?'#fffad7':'#ffab68';g.lineWidth=3;g.globalAlpha=.94;g.stroke();
+  g.restore();
 }
-function ground(a,t){
+function ground(a,t,cue){
   if(!a.hp)return;
   const self=a.kind==='hero',ally=a.kind==='ally';
-  if(a.wind||a.swing&&a.swing<.4&&a.prep){
+  if(cue){
     const bow=a.kind==='archer'&&!a.attackStyle;
     if(a.salvo){
-      for(let j=-2;j<=2;j++)sector({...a,dir:a.dir+j*.27},1-a.wind/a.prep,860,.023,'#ff6337');
-    }else sector(a,1-a.wind/a.prep,bow?840:a.reach,bow?.031:a.spin?Math.PI:(a.arc??1.36),'#ff4829');
+      for(let j=-2;j<=2;j++)sector({...a,dir:a.dir+j*.27},cue.progress,860,.023,'#ff6337');
+    }else sector(a,cue.progress,bow?840:a.reach,bow?.031:a.spin?Math.PI:(a.arc??1.36),'#ff4829');
   }
   if(a.prep&&run.braced(a,run.hero)){
     g.save();g.translate(a.x,a.y-40);g.scale(1,ISO);g.rotate(a.dir);
@@ -219,7 +245,7 @@ function thrustFX(a,p,col){
 }
 function swingFX(a){
   const p=a.swing;
-  if(a.salvo||p<.19||p>.82||a.kind==='ally'||(a.kind==='archer'&&!a.attackStyle))return;
+  if(a.recoil||a.salvo||p<.19||p>.82||a.kind==='ally'||(a.kind==='archer'&&!a.attackStyle))return;
   if(a.attackStyle==='kick'||a.attackStyle==='headbutt')return;
   if(a.cleave){
     // Unlike a sweeping cut the sword strikes straight down. The glowing
@@ -246,12 +272,22 @@ function swingFX(a){
   const physical=isHero&&!['light','hell'].includes(a.strike?.style);
   const point=physical&&weaponTip(a);
   if(point)glow(point.x,point.y,16,col,Math.sin((p-.19)/.63*Math.PI)*.44);
-  g.save();g.translate(a.x,physical?a.y:a.y-36);g.scale(1,ISO);
-  g.rotate(a.dir);if(a.combo===1)g.scale(1,-1);
-  const part=(p-.19)/.63;
-  const arc=isHero&&a.strike?a.strike.arc:heavy?(a.spin||a.perks.has('reach')?Math.PI:1.83):1.41;
-  const start=-arc+2*arc*Math.max(0,part*1.52-.52), end=-arc+2*arc*Math.min(1,part*1.52);
-  g.globalAlpha=Math.sin(part*Math.PI)*(physical?.46:.82);
+  const pose=swingPose(a);
+  const arc=isHero&&a.strike?a.strike.arc:a.spin?Math.PI:a.arc??1.36;
+  const phase=pose?.arc??clamp((p-.2)/.4,0,1);
+  const chop=pose?.chop;
+  // A downward blow sends a symmetrical ripple out from the point of
+  // contact. A cross-cut leaves a short trail behind the moving edge.
+  if(chop&&p<CONTACT)return;
+  const pulse=clamp((p-CONTACT)/.25,0,1);
+  const spread=chop?Math.sqrt(pulse)*arc:0;
+  const fade=clamp((p-.58)/.24,0,1);
+  const start=chop?-spread:-arc+2*arc*Math.max(0,phase-.32*(1-fade));
+  const end=chop?spread:-arc+2*arc*phase;
+  if(end<=start)return;
+  g.save();g.translate(a.x,a.y);g.scale(1,ISO);
+  g.rotate(a.dir);if(pose?.reverse)g.scale(1,-1);
+  g.globalAlpha=(1-fade)*(chop?1-pulse*.62:Math.min(1,phase*4))*(physical?.41:.64);
   g.globalCompositeOperation='lighter';
   const grad=g.createRadialGradient(0,0,0,0,0,r);
   grad.addColorStop(0,'transparent');grad.addColorStop(.68,'transparent');grad.addColorStop(.96,col);grad.addColorStop(1,'#ffffde');
@@ -262,6 +298,48 @@ function healthBarY(a){
   const boss=a.kind==='boss';
   if(a.order==='executioner')return a.y-((a.lost&12)===12?126:220);
   return a.y-((a.lost&12)===12?(boss?106:82):boss?181:a.kind==='brute'?141:124);
+}
+function combatMark(a,cue){
+  // Keep cues above the light mask, loot and particles, including at far zoom.
+  const k=clamp(view.s,.61,.98)/view.s;
+  const ink='#171110',col=cue.ready?'#bcffff':'#ffc171';
+  let x=a.x,y=healthBarY(a)-26*k;
+  const screenY=(y-view.y)*view.s;
+  const hudHeight=view.h<=490?100:Math.max(113,view.h*.14);
+  if((a.y-view.y)*view.s<0)return;
+  if(screenY<hudHeight&&Math.abs((x-view.x)*view.s-view.w*.5)<view.w*.24){
+    // On a short screen, move the warning next to the shoulder, clear
+    // of the boss health bar. Anchor it on the side away from the player.
+    x=clamp(x+(x>run.hero.x?1:-1)*(a.r+28*k),view.x+32*k,view.x+view.w/view.s-32*k);
+    y=Math.max(y,view.y+hudHeight/view.s);
+  }
+  g.save();g.translate(x,y);g.scale(k,k);
+  const outer=18+(1-cue.progress)*10;
+  if(cue.ready){
+    glow(0,0,39,'#5ee9fc',.55);
+    diamond(0,0,21,ink,col);diamond(0,0,17,col);
+    g.lineWidth=2.8;g.strokeStyle='#12343c';g.lineJoin='round';
+    g.beginPath();g.moveTo(0,10);g.quadraticCurveTo(-7,6,-7,-6);
+    g.lineTo(0,-8);g.lineTo(7,-6);g.quadraticCurveTo(7,6,0,10);g.stroke();
+    for(const s of [-1,1])line(24*s,0,31*s,0,col,2.6);
+  }else{
+    diamond(0,0,16,ink,col);
+    g.strokeStyle=col;g.lineWidth=2;
+    for(const s of [-1,1]){
+      g.beginPath();g.moveTo((outer-9)*s,-9);g.lineTo(outer*s,0);
+      g.lineTo((outer-9)*s,9);g.stroke();
+    }
+    if(cue.ranged){
+      line(-7,7,7,-7,col,2);line(-8,3,-3,8,col,2);
+      g.beginPath();g.moveTo(7,-7);g.lineTo(5,2);g.lineTo(-2,-5);
+      g.fillStyle=col;g.fill();
+    }else{
+      line(0,-9,0,2,col,3.8);oval(0,7,2.1,2.1,col);
+    }
+  }
+  if(a.attackStyle==='kick'||a.attackStyle==='headbutt')
+    label(a.attackStyle==='kick'?'Ногой':'Головой',0,-27,col,17);
+  g.restore();
 }
 function actor(a,t){
   if(!a.hp){
@@ -292,7 +370,6 @@ function actor(a,t){
   if(a.venom||a.poison)glow(0,-45,60,'#a4df36',.34);
   g.restore();
   swingFX(a);
-  if(hero&&a.counter)label('Ответный удар',a.x,a.y-145,'#b3fffe',22);
   if(!friend){
     const y=healthBarY(a);
     if(!boss){
@@ -304,15 +381,6 @@ function actor(a,t){
       const blood=g.createLinearGradient(0,y,0,y+5);
       blood.addColorStop(0,'#ff7952');blood.addColorStop(.35,'#d63722');blood.addColorStop(1,'#7f1007');
       g.fillStyle=blood;g.fillRect(a.x-w/2,y,w*a.hp/a.max,5);
-    }
-    if(a.wind||a.swing&&a.swing<.4){
-      const remaining=(a.wind+(.4-a.swing)*(boss?.78:.64))/(a.attackRate||1);
-      const ready=remaining<=.22&&!(a.kind==='archer'&&!a.attackStyle)&&!a.salvo;
-      const col=ready?'#aeffff':'#ffb451';
-      diamond(a.x,y-24,18,'#211613',col);label('!',a.x,y-15,col,25);
-      if(a.attackStyle==='kick'||a.attackStyle==='headbutt')
-        label(a.attackStyle==='kick'?'Ногой':'Головой',a.x,y-48,col,Math.max(15,10/view.s));
-      if(ready)glow(a.x,y-23,57,'#78eaff',.5);
     }
     if(a.brand)glow(a.x,a.y-86,64,'#df80ff',.6);
     if((a.order||a.brandTime!==undefined)&&!boss&&!a.wind&&!a.stun&&(!a.swing||a.swing>=.4))
@@ -434,7 +502,13 @@ function render(run,t){
   }
   g.globalAlpha=1;
   const units=[run.hero,run.ally,...run.foes].filter(onScreen);
-  for(const a of units)ground(a,t);
+  const warnings=[];
+  for(const a of units)footLight(a,lights,t);
+  for(const a of units){
+    const cue=a!==run.hero&&a!==run.ally?attackCue(a,run.hero,f):null;
+    if(cue)warnings.push([a,cue]);
+    ground(a,t,cue);
+  }
   const things=props.filter(p=>!['bones','trap','debris'].includes(p.kind));
   for(const p of [...things,...doors,...units].sort((a,b)=>a.y-b.y)){
     if(p.gear){actor(p,t);continue;}
@@ -464,7 +538,9 @@ function render(run,t){
   }
   for(const d of doors)threshold(d,t,run);
   for(const d of run.points)if(onScreen(d)&&(d.hidden||shown(d)))pointOfInterest(d,t,run);
-  for(const d of run.drops)if(onScreen(d))treasure(d,t,run);
+  const labels=[];
+  for(const d of run.drops)if(onScreen(d))treasure(d,t,run,warnings,labels);
+  for(const tag of labels)lootLabel(tag);
   for(const s of run.shots){
     const dx=Math.cos(s.dir),dy=Math.sin(s.dir)*ISO,y=s.y-51;
     const col=s.ally?'#9ffdf6':'#ff8250';
@@ -486,6 +562,7 @@ function render(run,t){
     line(from.x,from.y-78,to.x,to.y-50,'#c4164988',7);
     line(from.x,from.y-78,to.x,to.y-50,'#ff9b61',2);
   }
+  if(FX.clash)guardFlash(run.hero);
   for(const p of FX.dots){
     g.globalAlpha=Math.min(1,p.t*5);
     line(p.x,p.y-p.z,p.x-p.dx*.028,p.y-p.z-(p.dy-p.dz)*.028,p.color,p.w);
@@ -497,6 +574,7 @@ function render(run,t){
   g.globalAlpha=1;
   for(const a of units)if(a.lost)woundStatus(a,FX.pieces.find(p=>p.a===a&&p.notice>0));
   for(const p of FX.pieces)if(!p.a.hp&&p.notice>0&&onScreen(p.a))woundStatus(p.a,p);
+  for(const [a,cue] of warnings)combatMark(a,cue);
   // A small pointer keeps threats and the destination legible on narrow screens.
   for(const a of [run.ally,run.rider,...run.foes.filter(u=>u.alert&&(u.wind||run.arena)),run.goal]){
     if(!a||a.hp===0)continue;
@@ -541,19 +619,28 @@ function threshold(d,t,run){
   }
 }
 const treasureArt=new Map();
-function treasure(d,t,run){
+function treasure(d,t,run,warnings,labels){
   const {x,y,item}=d, color=ratingColors[item.rarity];
   const active=run.hover===d || run.goal===d || run.showNames;
+  const danger=warnings.some(([a])=>Math.abs(a.x-x)<260&&Math.abs(a.y-y)<200);
+  if(danger&&!active){
+    oval(x,y,14,6,'#100b0a',color,1.6);
+    diamond(x,y-7,6,color,'#221914');return;
+  }
   const rise=Math.sin(t*3+item.uid)*2;
   const opacity=1-d.delay*1.8;
   g.save();
   g.globalAlpha=opacity;
   oval(x,y,24,10,'#0009');
   glow(x,y-15,44,color,.2+item.rarity*.08);
-  const pillar=g.createLinearGradient(x,y,x,y-68-item.rarity*15);
-  pillar.addColorStop(0,color+'c0');pillar.addColorStop(1,'transparent');
-  g.fillStyle=pillar;
-  g.beginPath();g.moveTo(x-3,y);g.lineTo(x-10,y-112);g.lineTo(x+10,y-112);g.lineTo(x+3,y);g.fill();
+  if(!danger&&(active||item.rarity>=2)){
+    const height=36+item.rarity*26;
+    const pillar=g.createLinearGradient(x,y,x,y-height);
+    pillar.addColorStop(0,color+'ce');pillar.addColorStop(1,color+'00');
+    g.fillStyle=pillar;
+    g.beginPath();g.moveTo(x-3,y);g.lineTo(x-8,y-height);g.lineTo(x+8,y-height);g.lineTo(x+3,y);g.fill();
+    line(x,y-20,x,y-height,pillar,2.1);
+  }
   oval(x,y,19,7,null,color,1.5);
   if(!treasureArt.has(item.id)){
     const c=document.createElement('canvas');c.width=c.height=128;
@@ -563,7 +650,32 @@ function treasure(d,t,run){
   g.shadowColor='#100802';g.shadowBlur=6;
   g.drawImage(treasureArt.get(item.id),x-19,y-38+rise,38,38);
   g.restore();
-  if(active)label(shortName(item),x,y-58,color,Math.max(20,13/view.s));
+  if(active){
+    const size=Math.max(19,13/view.s),text=shortName(item);
+    g.save();g.font='600 '+size+'px Spectral, serif';
+    const w=g.measureText(text).width/2+size*.45;g.restore();
+    const left=view.x+w,right=view.x+view.w/view.s-w;
+    const cx=clamp(x,left,right),row=size*1.42;
+    let cy=y-58;
+    // Pack nearby drops into rows. Move away from the weapon, not across
+    // the winding enemy's head. Never search indefinitely on a full screen.
+    const rows=Math.ceil(view.h/(row*view.s));
+    for(let i=0;i<=rows*2;i++){
+      const candidate=y-58+(i%2?1:-1)*Math.ceil(i/2)*row;
+      if(candidate<view.y+row||candidate>view.y+view.h/view.s-row)continue;
+      if(warnings.some(([a])=>Math.abs(a.x-cx)<w+66&&candidate>healthBarY(a)-row*2&&candidate<a.y+row))continue;
+      if(!labels.some(o=>Math.abs(o.cx-cx)<o.w+w&&Math.abs(o.cy-candidate)<row-.01)){
+        cy=candidate;break;
+      }
+    }
+    labels.push({cx,cy,x,y,text,w,size,color});
+  }
+}
+function lootLabel({cx,cy,x,y,text,w,size,color}){
+  if(Math.abs(cy-y+58)>1||Math.abs(cx-x)>1)line(x,y-24,cx,cy,color+'90',1.4);
+  g.fillStyle='#110e0ce6';g.fillRect(cx-w,cy-size*.68,w*2,size*1.3);
+  line(cx-w,cy+size*.62,cx+w,cy+size*.62,color+'90',1.3);
+  label(text,cx,cy+size*.33,color,size);
 }
 function shortName(item){
   const name=({horsemen:'Копыта всадников',angelStep:'Поступь ангела',hellfire:'Огонь преисподней',angelLight:'Свет ангелов'})[item.id]||item.name;

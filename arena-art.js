@@ -90,6 +90,17 @@ function drawLifts(run){
     const rise=clamp(1-a.delay/LIFT_TIME,0,1);
     const lift=rise*rise*(3-2*rise),drop=238*(1-lift);
     g.save();g.translate(p.x,p.y);
+    // Light reflected along the two guide rails leads to the active lift.
+    g.save();g.scale(1,ISO);g.rotate(angle(p,run.area));g.globalCompositeOperation='lighter';
+    const rail=panelArt('rail-glow',272,40,c=>{
+      c.scale(1,.15);
+      const fire=c.createRadialGradient(133,133,1,133,133,132);
+      fire.addColorStop(0,'#ffb243');fire.addColorStop(.27,'#ff6512b0');fire.addColorStop(1,'#fd421000');
+      c.fillStyle=fire;c.fillRect(0,0,272,267);
+    });
+    g.globalAlpha=.68+.12*Math.sin(t*7);
+    for(const d of [-46,46])g.drawImage(rail,102,d-20);
+    g.restore();
     glow(0,-26,266,'#ff4510',.6+.1*Math.sin(t*7));
     oval(0,0,155,155*ISO,null,'#ffad54',4);
     for(let j=0;j<20;j++){

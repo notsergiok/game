@@ -51,10 +51,12 @@ function wall(c,t,side,pit=false){
       pennant(c,t.room);
     }else if(t.variant%5===1){
       // Small barred embrasures recessed in the rear wall.
-      c.fillStyle='#100f0d';c.strokeStyle='#756f64';c.lineWidth=5;
+      const sky=c.createLinearGradient(0,-119,0,-44);
+      sky.addColorStop(0,'#182137');sky.addColorStop(1,'#83b6cc');
+      c.fillStyle=sky;c.strokeStyle='#756f64';c.lineWidth=5;
       c.beginPath();c.arc(50,-92,26,Math.PI,0);c.lineTo(76,-44);c.lineTo(24,-44);c.closePath();c.stroke();c.fill();
       for(let u=32;u<=68;u+=12){
-        c.fillStyle='#4b4b49';c.fillRect(u,-108,4,64);
+        c.fillStyle='#27242b';c.fillRect(u,-109,5,65);
         c.fillStyle='#91836c';c.fillRect(u,-108,1,64);
       }
       stripe(-45,2,'#787061');
@@ -299,6 +301,7 @@ function gateBay(exit){
     choirTrim(fill,[-230,-222]);
   });
 }
+const glassTone=t=>t.variant%4===3?3:glassTints[t.room]??t.variant%3;
 function choirWall(c,t,side,face){
   const [x,y,skew]=[[0,62,-ISO],[-100,0,ISO],[-100,0,-ISO],[0,-62,ISO]][side];
   c.save();c.translate(t.x+x,t.y+y);c.transform(1,skew,0,1,0,0);
@@ -307,7 +310,7 @@ function choirWall(c,t,side,face){
   }else if(face==='rail'){
     c.drawImage(chapelRail(),-10,-102,120,106);
   }else if(face==='glass'){
-    const hue=t.variant%4===3?3:glassTints[t.room]??t.variant%3;
+    const hue=glassTone(t);
     c.drawImage(glassBay(hue),-10,-246,120,250);
     if(hue!==3){
       c.globalCompositeOperation='lighter';
@@ -355,19 +358,87 @@ function roseFloor(c,a){
   c.drawImage(rose,-280,-280,560,560);c.restore();
 }
 
+// Window patterns, torchlight on the ground and cast shadows are all
+// painted into the same page as the floor, before the props and figures.
+function windowSpill(tone){
+  return panelArt('spill'+tone,248,100,s=>{
+    const glass=windowGlass[tone],hue=glass?glass[1]:'#85c8fc';
+    s.translate(0,50);
+    const pool=s.createRadialGradient(118,0,6,118,0,135);
+    pool.addColorStop(0,hue+'30');pool.addColorStop(1,hue+'00');
+    s.fillStyle=pool;s.fillRect(0,-50,248,100);
+    if(glass){
+      for(const side of [-1,1])for(let n=0;n<8;n++)for(let i=-1;i<=1;i++){
+        const x=58+n*17+(i?8:0),y=side*19+i*9;
+        const col=glass[(n+Math.abs(i)+Number(side>0))%4];
+        s.beginPath();s.moveTo(x-15,y);s.lineTo(x,y-5);s.lineTo(x+15,y);s.lineTo(x,y+5);
+        s.fillStyle=col+'2f';s.fill();
+      }
+      s.save();s.translate(211,0);
+      for(let j=0;j<8;j++){
+        s.rotate(TAU/8);s.beginPath();s.ellipse(13,0,10,4,0,0,TAU);
+        s.fillStyle=glass[j%3+1]+'38';s.fill();
+      }
+      s.restore();
+    }else{
+      const bars=s.createLinearGradient(0,0,223,0);
+      for(const [k,a] of [[0,'00'],[.35,'45'],[.77,'2e'],[1,'00']])bars.addColorStop(k,hue+a);
+      s.fillStyle=bars;
+      for(let j=-2;j<=2;j++)s.fillRect(0,j*12-4,224,8);
+    }
+    const soft=s.createLinearGradient(0,-50,0,50);
+    for(const [k,a] of [[0,0],[.2,1],[.8,1],[1,0]])soft.addColorStop(k,'rgba(0,0,0,'+a+')');
+    s.globalCompositeOperation='destination-in';s.fillStyle=soft;s.fillRect(0,-50,248,100);
+  });
+}
+function floorLight(c,run,edges,cells,x,y,w,h){
+  const temple=run.temple;
+  c.save();c.beginPath();
+  for(const t of cells){
+    if(t.pit||t.x<x-102||t.x>x+w+102||t.y<y-64||t.y>y+h+64)continue;
+    c.moveTo(t.x-101,t.y);c.lineTo(t.x,t.y-63);c.lineTo(t.x+101,t.y);c.lineTo(t.x,t.y+63);c.closePath();
+  }
+  c.clip();c.globalCompositeOperation='lighter';
+  const ember=panelArt('ember',320,200,s=>{
+    s.translate(160,100);s.scale(1,ISO);
+    const fire=s.createRadialGradient(0,0,4,0,0,160);
+    fire.addColorStop(0,'#ffab52a1');fire.addColorStop(.24,'#ff852258');
+    fire.addColorStop(.65,'#eb5c0920');fire.addColorStop(1,'#cf4e0000');
+    s.fillStyle=fire;s.fillRect(-160,-160,320,320);
+  });
+  for(const p of run.terrain.lights){
+    if(p.kind!=='torch'||p.x<x-264||p.x>x+w+264||p.y<y-165||p.y>y+h+165||!visibleTile(run,run.terrain.grid[p.id]))continue;
+    const r=temple?197:264;
+    c.drawImage(ember,p.x-r,p.y-r*ISO,2*r,2*r*ISO);
+  }
+  for(const [t,side] of edges){
+    if(side<2||t.gate)continue;
+    if(temple){
+      if(choirFace(run,t,side)!=='glass'||glassTone(t)===3)continue;
+    }else if(t.variant%5!==1||t.room&&t.variant%6===0)continue;
+    // Project inward along the room's own axes. The sill, shafts and
+    // reflected lattice meet at the same coordinates on either wall.
+    const dir=side===2?1:-1;
+    c.save();c.transform(dir,ISO,-dir,ISO,t.x-dir*50,t.y-31);
+    c.drawImage(windowSpill(temple?glassTone(t):'bars'),0,-50);c.restore();
+  }
+  c.restore();
+}
+
 // Four pixels of bleed on each side keep strokes continuous at the seams.
 function paintPage(run,page,ox,oy){
   const {scale,edge,ready,tiles,temple}=scenery,f=run.terrain;
   const x=(ox-4)/scale,y=(oy-4)/scale,w=(edge+8)/scale,h=w;
   const cells=[],edges=[],pits=[];
   // A secret hall replaces windows up to two diamonds in front of it.
-  // Include their light beams when tracking dependencies across pages.
-  const topMargin=temple?2*124+123:142;
+  // Include every source whose projected footprint reaches this page,
+  // and hidden neighbours which may suppress a window on discovery.
+  const topMargin=temple?2*124+180:244;
   page.blocks=[];page.secrets=[];
   for(const t of tiles){
-    if(t.x<x-208||t.x>x+w+208||t.y<y-topMargin||t.y>y+h+316)continue;
+    if(t.x<x-370||t.x>x+w+370||t.y<y-topMargin||t.y>y+h+316)continue;
     if(!visibleTile(run,t)){page.secrets.push(t);continue;}
-    if(t.y>=y-142)cells.push(t);
+    if(t.y>=y-180&&t.x>=x-264&&t.x<=x+w+264)cells.push(t);
   }
   if(!cells.length){page.empty=true;return;}
   page.empty=false;
@@ -375,7 +446,7 @@ function paintPage(run,page,ox,oy){
   if(image.width!==edge+8)image.width=image.height=edge+8;
   const c=image.getContext('2d',{alpha:false});
   c.setTransform(scale,0,0,scale,4-ox,4-oy);
-  c.fillStyle=temple?'#0a0a17':'#090c12';c.fillRect(x-1,y-1,w+2,h+2);
+  c.fillStyle=temple?'#0a0a17':'#101217';c.fillRect(x-1,y-1,w+2,h+2);
   c.save();c.transform(1,ISO,-1,ISO,0,0);
   for(const t of cells){
     if(t.pit){pits.push(t);continue;}
@@ -424,6 +495,7 @@ function paintPage(run,page,ox,oy){
     if(temple&&a.kind!=='secret')roseFloor(c,a);
     else if(a.kind==='shrine'||['cell','court','chapel'].includes(a.key))sigil(c,a);
   }
+  if(ready)floorLight(c,run,edges,cells,x,y,w,h);
   for(const t of pits){
     c.save();c.beginPath();c.moveTo(t.x-100,t.y);c.lineTo(t.x,t.y-62);
     c.lineTo(t.x+100,t.y);c.lineTo(t.x,t.y+62);c.closePath();
@@ -439,20 +511,34 @@ function paintPage(run,page,ox,oy){
     const column=p.kind==='column',range=column?303:140;
     if(!column&&p.kind!=='barrel'&&p.kind!=='crate')continue;
     if(p.x<x-range||p.x>x+w+range||p.y<y-range*ISO||p.y>y+h+range*ISO||!visibleTile(run,f.grid[p.id]))continue;
-    const light=closest(p,f.lights.filter(q=>q.room===p.room));if(!light)continue;
-    const facing=angle(light,p);
+    let source=scenery.sources.get(p);
+    if(!source){
+      const light=closest(p,f.lights.filter(q=>q.room===p.room));if(!light)continue;
+      source={facing:angle(light,p),rim:Math.sign(light.x-p.x)};
+      scenery.sources.set(p,source);
+    }
     if(!column)page.blocks.push(p);
-    c.save();c.translate(p.x,p.y);c.scale(1,ISO);c.rotate(facing);
-    const len=column?268:124,shade=c.createLinearGradient(-24,0,len,0);
-    shade.addColorStop(0,'#0c090ede');shade.addColorStop(.52,'#0b070a48');shade.addColorStop(1,'#0b070a00');
-    c.fillStyle=shade;c.beginPath();c.ellipse(len*.43,0,len*.66,column?57:39,0,0,TAU);c.fill();c.restore();
+    c.save();c.translate(p.x,p.y);c.scale(1,ISO);c.rotate(source.facing);
+    const cast=panelArt('occlusion',308,204,s=>{
+      // Contact is sharp. The shadow broadens and fades away from the base.
+      const shade=s.createLinearGradient(0,0,308,0);
+      shade.addColorStop(0,'#07050dd6');shade.addColorStop(.53,'#0907126a');shade.addColorStop(1,'#08071400');
+      s.translate(0,102);s.fillStyle=shade;
+      for(let i=0;i<5;i++){
+        const width=79+i*5;
+        s.globalAlpha=.32;s.beginPath();s.moveTo(0,-49);s.lineTo(308,-width);
+        s.lineTo(308,width);s.lineTo(0,49);s.fill();
+      }
+    });
+    if(column)c.drawImage(cast,0,-94,280,188);else c.drawImage(cast,0,-69,112,138);
+    c.restore();
   }
   for(const [t,side] of edges){
     if(t.x<x-116||t.x>x+w+116||t.y<y-123||t.y>y+h+(temple?296:238))continue;
     if(temple&&ready)choirWall(c,t,side,choirFace(run,t,side));else wall(c,t,side);
   }
   // Soften the local stone texture before dynamic shadows and light pools.
-  if(!temple){c.fillStyle='#847f791d';c.fillRect(x,y,w,h);}
+  if(!temple){c.fillStyle='#60567412';c.fillRect(x,y,w,h);}
 }
 // Cache a small moving neighbourhood. Warm a single unseen page per
 // frame, prioritising the border closest to entering the viewport.
@@ -462,7 +548,7 @@ function landscape(run){
   const temple=!!run.temple,scale=v.s*v.dpr,edge=Math.ceil(512*scale),span=edge/scale;
   if(!scenery||scenery.f!==f||scenery.ready!==ready||scenery.temple!==temple||scenery.scale!==scale){
     scenery={f,ready,temple,scale,edge,revision:f.revision,tiles:f.tiles.slice().sort((a,b)=>a.y-b.y),
-      pages:new Map(),spares:[],tick:0};
+      pages:new Map(),sources:new WeakMap(),spares:[],tick:0};
   }
   const {pages,spares}=scenery;
   if(scenery.revision!==f.revision){
@@ -510,11 +596,51 @@ function landscape(run){
     if(!p){p=obtain(id,i,j);missing++;}
     p.used=tick;
     if(p.empty){
-      g.fillStyle=temple?'#0a0a17':'#17191e';g.fillRect(dx+i*edge-3,dy+j*edge-3,edge+6,edge+6);
+      g.fillStyle=temple?'#0a0a17':'#16171e';g.fillRect(dx+i*edge-3,dy+j*edge-3,edge+6,edge+6);
     }else g.drawImage(p.image,dx+i*edge-4,dy+j*edge-4);
   }
   g.restore();
   if(!missing&&next)obtain(next.id,next.i,next.j);
+}
+// Baked floor lighting stays still. These small reflections belong to the
+// moving figures and are painted under them, before the attack indicators.
+const carriedFire={torch:'#ff852f',angelLight:'#ffe38c',hellfire:'#f02d93',ironSword:'#f75e1b'};
+function footLight(a,lights,t){
+  if(!a.hp)return;
+  if(a.kind==='hero')for(const side of [1,-1]){
+    const id=side>0?a.gear.weapon:a.gear.offhand,hue=carriedFire[id];
+    if(!hue)continue;
+    const active=a.combo===1&&a.gear.offhand?-1:1;
+    const attack=a.swing&&side===active?Math.sin(Math.PI*a.swing):0;
+    const reach=51+attack*57,spread=side*(34-attack*21);
+    const x=Math.cos(a.dir),y=Math.sin(a.dir);
+    const lamp=panelArt('carry'+id,160,112,s=>{
+      s.translate(80,56);s.scale(1,.7);
+      const grad=s.createRadialGradient(0,0,0,0,0,80);
+      grad.addColorStop(0,hue+'7e');grad.addColorStop(.5,hue+'2a');grad.addColorStop(1,hue+'00');
+      s.fillStyle=grad;s.fillRect(-80,-80,160,160);
+    });
+    const r=(id==='torch'?215:133)+attack*45;
+    g.save();g.globalCompositeOperation='lighter';
+    g.globalAlpha=.47+.24*attack+.048*Math.sin(t*14+side);
+    g.drawImage(lamp,a.x+reach*x+spread*y-r,a.y+ISO*(reach*y-spread*x)-.7*r,2*r,1.4*r);g.restore();
+  }
+  // Blend shadows when passing between neighbouring lamps, so crossing
+  // their midpoint does not suddenly flip a figure's shadow.
+  for(const light of lights){
+    const dx=a.x-light.x,dy=(a.y-light.y)/ISO,d2=dx*dx+dy*dy;
+    if(d2>480**2||d2<20**2)continue;
+    const d=Math.sqrt(d2),size=a.kind==='boss'?1.45:1;
+    const shadow=panelArt('walker',160,54,s=>{
+      s.translate(63,27);s.scale(1,.28);
+      const ink=s.createRadialGradient(0,0,6,0,0,96);
+      ink.addColorStop(0,'#120909');ink.addColorStop(.54,'#0908169d');ink.addColorStop(1,'#06061a00');
+      s.fillStyle=ink;s.fillRect(-63,-96,160,192);
+    });
+    g.save();g.translate(a.x,a.y);g.scale(size,size*ISO);g.rotate(Math.atan2(dy,dx));
+    g.globalAlpha=.58*(1-d/480);
+    g.drawImage(shadow,-11,-27,82+d*.25,54);g.restore();
+  }
 }
 function illuminance(run,t,lights){
   // An integer upscaling ratio keeps light edges still while moving, and
@@ -523,7 +649,7 @@ function illuminance(run,t,lights){
   const w=Math.ceil(canvas.width/divisor),height=Math.ceil(canvas.height/divisor);
   if(lightMap.width!==w||lightMap.height!==height){lightMap.width=w;lightMap.height=height;}
   const c=lightMap.getContext('2d',{alpha:false});
-  c.resetTransform();c.fillStyle=run.temple?'#615b84':'#4b546b';c.fillRect(0,0,w,height);
+  c.resetTransform();c.fillStyle=run.temple?'#505680':'#48546c';c.fillRect(0,0,w,height);
   c.setTransform(k,0,0,k,-v.x*k,-v.y*k);c.globalCompositeOperation='lighter';
   function pool(x,y,r,col,a){
     const disc=panelArt('light'+col,192,192,s=>{
@@ -533,7 +659,7 @@ function illuminance(run,t,lights){
     });
     c.globalAlpha=a;c.drawImage(disc,x-r,y-r*.74,r*2,r*1.48);c.globalAlpha=1;
   }
-  pool(h.x,h.y-50,606,run.temple?'#e7d5f7':'#e4d7b6',.65);
+  pool(h.x,h.y-50,606,run.temple?'#e2daff':'#ede7d0',.64);
   // Clip a broad directional light to the first solid along each ray.
   c.save();c.beginPath();c.moveTo(h.x,h.y);
   for(let n=-60;n<=60;n++){
@@ -542,13 +668,35 @@ function illuminance(run,t,lights){
     const end=f.ray(h,dest)||dest;c.lineTo(end.x,end.y);
   }
   c.closePath();c.clip();
-  pool(h.x,h.y,1140,'#fff5da',.61);c.restore();
+  // Fade the lateral boundaries of sight, not the silhouettes of cover.
+  // A single feathered mask turns with the hero, independent of the seed.
+  const sight=panelArt(run.temple?'naveSight':'torchSight',256,512,s=>{
+    s.translate(0,256);
+    const grad=s.createRadialGradient(0,0,45,0,0,256);
+    const hue=run.temple?'#c4e2ff':'#ffedcd';
+    grad.addColorStop(0,hue);grad.addColorStop(.36,hue+'e8');grad.addColorStop(1,hue+'00');
+    s.fillStyle=grad;s.fillRect(0,-256,256,512);
+    if(!s.createConicGradient)return;
+    const edge=s.createConicGradient(0,0,0);
+    for(const [pos,alpha] of [[0,1],[.126,1],[.17,.5],[.205,0],[.795,0],[.83,.5],[.874,1],[1,1]]){
+      edge.addColorStop(pos,'rgba(0,0,0,'+alpha+')');
+    }
+    s.globalCompositeOperation='destination-in';s.fillStyle=edge;s.fillRect(0,-256,256,512);
+  });
+  c.translate(h.x,h.y);c.scale(1,ISO);c.rotate(h.dir);
+  c.globalAlpha=.57;c.drawImage(sight,0,-1235,1235,2470);c.restore();
   pool(run.ally.x,run.ally.y-38,258,'#72d5ec',.33);
-  if(run.rider)pool(run.rider.x,run.rider.y-42,377,'#ffb285',.62);
+  if(run.arena)pool(run.area.x,run.area.y-80,820,'#cad6ff',.28);
+  if(run.rider)pool(run.rider.x,run.rider.y-42,420,'#ff843a',.82);
+  for(const d of run.doors){
+    if(Math.abs(d.x-h.x)>v.w/v.s/2+240||Math.abs(d.y-h.y)>v.h/v.s/2+315||!visibleTile(run,f.grid[d.id]))continue;
+    pool(d.x,d.y-65,205,d.exit?'#ffa42c':'#ffdc9c',.42+.26*d.progress);
+  }
   for(const p of lights){
     const torch=p.kind==='torch';
-    const color=torch?'#ffb567':DEITIES[p.room]?.color||(p.room==='well'?'#86f9ff':'#ffb858');
-    pool(p.x,p.y-52,torch?525+Math.sin(t*9+p.y)*23:415,color,.92);
+    const color=torch?'#ff9c47':DEITIES[p.room]?.color||(p.room==='well'?'#86f9ff':'#ffb858');
+    const flicker=.042*Math.sin(t*9+p.y)+.025*Math.sin(t*17+p.x);
+    pool(p.x,p.y-64,torch?(run.temple?340:438)*(1+flicker):415,color,.95+flicker*.6);
   }
   for(const u of run.foes)if(u.wind||u.swing)pool(u.x,u.y-55,181,'#ffb06e',.38);
   c.globalCompositeOperation='source-over';
