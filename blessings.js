@@ -30,25 +30,25 @@ function schoolGifts(hero,key){
   return hero.gifts.filter(id=>first.some(base=>id===base||ASCENSIONS[base]===id));
 }
 function prayerChoices(hero,key){
-  if(!DEITIES[key])return [];
+  if(hero.worn?.legs?.iron||!DEITIES[key])return [];
   const taken=schoolGifts(hero,key),bases=DEITIES[key].gifts;
   if(!taken.length)return bases;
   if(taken.length>1)return [];
   return [ASCENSIONS[taken[0]],bases.find(id=>id!==taken[0])];
 }
-function swingCost(h){return hasGift(h,'cinders')?14:11;}
+function swingCost(h){return h.perks.has('ironGrip')?8:hasGift(h,'cinders')?14:11;}
 function dashDelay(h){return (h.perks.has('dash')?.46:.92)+(hasGift(h,'rift')?.4:0);}
 function needsBoth(a,item){return !!item?.twoHanded&&!hasGift(a,'tentacles');}
 function strikeFactors(a){
   return {
-    force:(a.perks.has('damage')?1.3:1)*(hasGift(a,'grace')?.78:1)*(hasGift(a,'horns')?1.4:1)*(hasGift(a,'tentacles')?.55:1),
+    force:(a.perks.has('ironEdge')?1.25:1)*(a.perks.has('damage')?1.3:1)*(hasGift(a,'grace')?.78:1)*(hasGift(a,'horns')?1.4:1)*(hasGift(a,'tentacles')?.55:1),
     reach:(a.perks.has('reach')?1.25:1)*(hasGift(a,'longarms')?1.5:1)
   };
 }
 function dashCost(h){return (h.gear.back==='angelWings'?11:22)+(hasGift(h,'blink')?12:0);}
 function potionPower(h){return hasGift(h,'claws')?25:55;}
 function parryTime(h){
-  const windowSize=.22+(h.gear.shield==='round'?.1:0)+(h.perks.has('riposte')?.11:0);
+  const windowSize=.22+(h.worn?.helm?.iron ? .1 : 0)+(h.gear.shield==='round'?.1:0)+(h.perks.has('riposte')?.11:0);
   return windowSize*(hasGift(h,'longarms')?.3:1);
 }
 const SCHOOLS={damage:'ruin',haste:'spiral',drain:'ruin',heart:'solace',riposte:'solace',dash:'spiral',reach:'spiral',armor:'solace',fury:'ruin'};

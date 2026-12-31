@@ -28,6 +28,7 @@ const enchantments={
 // can roll a higher grade or be blessed, without ever modifying the blueprint.
 function craftItem(id,rarity=blueprints[id].rarity,rank=0){
   const b=blueprints[id], item={...b,rarity,rank};
+  if(b.iron)return {...item,effect:'ironBriefs',power:1,rank:Math.min(rank,IRON_MAX),rarity:3,armor:5+Math.floor(Math.min(rank,IRON_MAX)/2)};
   const legendary=rarity===3;
   let effect='',power=0;
   if(b.weapon){
@@ -195,6 +196,44 @@ for(const [id,name,back,cape,rarity,armor,speed,desc] of [
  ['demon','Бес-подстрекатель','demon','#bd2323',3,4,9,'Маленький демон каждые 2 секунды посылает в ближайшего врага сгусток пламени.']
 ])registerItem(id,name,'back',rarity,{back,cape,armor,speed,desc,origin:rarity===3?'Реликвия Чёрного солнца':'Одежда путника'});
 
+// The other eight pieces exist only as outgrowths of the original relic.
+// Their stats never go through the random enchantment or loot tables.
+const IRON_STAGES=[
+  ['legs','ironBriefs','Чёрные железные трусы','Голод','Каждая гибель врага даёт 1 похвалу. Боги отзывают дары и закрывают алтари.',{}],
+  ['boots','ironBoots','Сапоги узника','Тяжёлый шаг','В конце рывка ударная волна наносит 24 урона и отбрасывает врагов.',{armor:6,speed:9}],
+  ['chest','ironChest','Крышка саркофага','Глухой стук','Пока у Узника не больше половины здоровья, входящий урон снижен на 25%.',{armor:15}],
+  ['arms','ironArms','Наплечники затворника','Звон печатей','Парирование бьёт всех врагов поблизости на 32 урона.',{armor:6}],
+  ['gloves','ironGloves','Рукавицы кровопийцы','Глоток','Третий удар серии при попадании возвращает Узнику 12 здоровья.',{armor:5}],
+  ['helm','ironHelm','Шлем без забрала','Предчувствие','Друг видит замах раньше. Окно парирования длиннее на 0,10 с.',{armor:7,helm:'salet'}],
+  ['back','ironBack','Железная оплётка','Пасть','Во время рывка плащ поглощает вражеские снаряды в радиусе 220.',{armor:6,back:'cape',cape:'#281f26'}],
+  ['off','ironShield','Заслон святилища','Отдача','Блок возвращает нападающему весь урон, даже от стрел. Вместо двуручного оружия в руке появится дубина.',{armor:7,shield:'kite',block:12}],
+  ['main','ironSword','Последний засов','Разлом','Третий удар серии разрывает печать. Все враги вокруг получают 75 урона.',{weapon:'ironSword',twoHanded:false,damageType:'cut',style:'edge',damage:92,range:188,interval:.51}]
+].map(([slot,id,name,ability,description,props],i)=>({rank:i*5,slot,id,name,ability,description,props}));
+const IRON_MAX=IRON_STAGES.at(-1).rank;
+const IRON_PARTS={};
+for(const s of IRON_STAGES){
+  const flags={iron:true,unique:true,material:'black',origin:'Заточение · Двое в железе',
+    desc:s.rank?'Часть чёрного доспеха. Снять нельзя.':'Изнутри кто-то постучал. Дважды. После надевания снять невозможно.',
+    effectText:s.ability+' · '+s.description,...s.props};
+  if(!s.rank)registerItem(s.id,s.name,s.slot,3,flags);
+  IRON_PARTS[s.id]=CATALOG[s.id]||Object.freeze({id:s.id,slot:s.slot,name:s.name,rarity:3,rank:0,...flags});
+}
+function ironCore(actor){return actor?.worn?.legs?.id==='ironBriefs'?actor.worn.legs:null;}
+const IRON_TALENTS=[
+  ['ironGrip','Хватка','Удар стоит на 3 выносливости меньше.',3],
+  ['ironEdge','Натиск','Урон оружием увеличен на 25%.',3],
+  ['ironBreach','Взлом','Удар сквозь вражеский блок наносит 85% урона вместо 32%.',3],
+  ['ironGuard','Упор','Блок тратит на 6 выносливости меньше.',6],
+  ['ironBlood','Переливание','Парирование восстанавливает обоим по 9 здоровья.',6],
+  ['ironRevenge','Обратный ход','После парирования ответный удар наносит тройной урон.',6],
+  ['ironBond','На двоих','Когда Узник пьёт зелье, Друг получает 40 здоровья.',4],
+  ['ironHunt','Гончая','Каждое попадание стрелы Друга возвращает Узнику 5 выносливости.',4],
+  ['ironEcho','Второй пульс','Каждая четвёртая попавшая стрела вызывает волну урона вокруг Друга и Узника.',4]
+];
+function ironAvailable(hero,index){
+  return !hero.perks.has(IRON_TALENTS[index][0])&&(index%3===0||hero.perks.has(IRON_TALENTS[index-1][0]));
+}
+
 const ratingColors=['#eddbc0','#83d5ae','#81c9ff','#ffc554'];
 const naturalAttack={damage:11,range:88,interval:.47,style:'crush'};
 function gearFromSlots(w,ally=false){
@@ -205,7 +244,7 @@ function gearFromSlots(w,ally=false){
     for(const [bone,slot] of Object.entries({Shoulder:'arms',Sleeve:'arms',Bracer:'arms',Fist:'gloves',Thigh:'legs',Shin:'legs',Boot:'boots'}))
       parts[side+bone]=mat(slot,slot==='legs'&&!ally?'rags':base);
   }
-  return {weapon:w.main?.weapon||'unarmed',twoHanded:!!w.main?.twoHanded,
+  return {ironRank:w.legs?.iron?w.legs.rank:undefined,weapon:w.main?.weapon||'unarmed',twoHanded:!!w.main?.twoHanded,
     offhand:w.off?.weapon||null,shield:w.off?.shield||'none',
     cape:w.back?.cape||'none',back:w.back?.back||'none',
     styles:Object.fromEntries(Object.entries(w).filter(([,i])=>i).map(([slot,i])=>[slot,i.id])),
@@ -247,7 +286,7 @@ function calcStats(a){
   const plates=sum('armor'),defense=plates<=40?plates:40+(plates-40)*.35;
   const armor=Math.round(100-(100-Math.min(68,defense))*(has('armor')?.72:1));
   return {damage:Math.round(damage),range:Math.round(range),interval:+interval.toFixed(3),
-    speed:Math.round((100+sum('speed'))*(hasGift(a,'marble')?.85:1)-100),armor,block:Math.max(4,(w.off?.block||(off?30:needsBoth(a,main)?29:34))-sum('guard'))};
+    speed:Math.round((100+sum('speed'))*(hasGift(a,'marble')?.85:1)-100),armor,block:Math.max(4,(w.off?.block||(off?30:needsBoth(a,main)?29:34))-sum('guard')-(has('ironGuard')?6:0))};
 }
 function drawLootIcon(ctx,item){
   if(!item)return;

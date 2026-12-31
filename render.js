@@ -582,7 +582,7 @@ function pointLabel(d,run){
   const done=run.resolved(d.room);
   switch(d.action){
     case 'inspect':return 'Осмотреть трещину';
-    case 'shrine':return done?'Вспомнить дар':'Помолиться';
+    case 'shrine':return ironCore(run.hero)?'Боги молчат':done?'Вспомнить дар':'Помолиться';
     case 'scene':return done?'Вспомнить встречу':d.room==='archive'?'Прочесть книгу':'Осмотреть гробницу';
     case 'secret':return d.room==='well'?(done?'Источник иссяк':'Испить воды'):(done?'Сундук пуст':'Открыть сундук');
   }

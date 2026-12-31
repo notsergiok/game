@@ -36,6 +36,7 @@ function giftEmblem(id){
 }
 
 function openShrine(key=run.map){
+  if(ironCore(run.hero))return say('Боги отвернулись от чёрного доспеха.');
   const god=DEITIES[key],before=run.hero.devotion[key];
   const devotion=raisedDevotion(run.hero,key,3),after=devotion[key];
   const change=after>before?before+' → '+after+' · '+MUTATIONS[key][after-1]:after+' · Высшая ступень';

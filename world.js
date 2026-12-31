@@ -84,8 +84,8 @@ class Expedition {
   copyItem(id,quality=CATALOG[id].rarity){
     return {...craftItem(id,quality),uid:++this.serial};
   }
-  recycleValue(item){return item?[1,2,4,7][item.rarity]:0;}
-  recyclable(){return this.bag.filter(item=>item.rarity<3&&!item.ally);}
+  recycleValue(item){return item&&!item.iron?[1,2,4,7][item.rarity]:0;}
+  recyclable(){return this.bag.filter(item=>item.rarity<3&&!item.ally&&!item.iron);}
   recycleAll(){
     if(this.ended)return 0;
     const eligible=new Set(this.recyclable());
@@ -99,17 +99,19 @@ class Expedition {
   }
   recycle(item){
     const index=this.bag.indexOf(item);
-    if(this.ended||index<0||item.ally)return false;
+    if(this.ended||index<0||item.ally||item.iron)return false;
     this.bag.splice(index,1);
     this.praise+=this.recycleValue(item);
     this.event('recycle',this.hero,item);
     return true;
   }
   blessCost(item){
+    if(item?.iron)return item===ironCore(this.hero)&&item.rank<IRON_MAX?1+Math.floor(item.rank/15):null;
     return !item||item.ally?null:[2,3,5,8,12][item.rank]??null;
   }
   blessPreview(item){
     if(this.blessCost(item)===null)return null;
+    if(item.iron)return {...craftItem(item.id,3,item.rank+1),uid:item.uid};
     const rank=item.rank+1,quality=Math.max(item.rarity,[0,0,1,1,2,3][rank]);
     return {...craftItem(item.id,quality,rank),uid:item.uid};
   }
@@ -117,20 +119,50 @@ class Expedition {
     const cost=this.blessCost(item);
     if(this.ended||cost===null||cost>this.praise||
         !(this.bag.includes(item)||Object.values(this.hero.worn).includes(item)))return false;
-    const improved=this.blessPreview(item);
-    Object.assign(item,improved);
+    this.improveItem(item);
     this.praise-=cost;syncGear(this.hero);
     this.event('bless',this.hero,item);
     return true;
+  }
+  // The smith and paid blessings use exactly the same slot transition.
+  improveItem(item){
+    const improved=this.blessPreview(item);
+    if(!improved)return;
+    Object.assign(item,improved);
+    if(!item.iron)return;
+    const stage=IRON_STAGES.find(s=>s.rank===item.rank);
+    if(!stage)return;
+    const h=this.hero,w=h.worn;
+    if(w[stage.slot])this.bag.push(w[stage.slot]);
+    if(stage.slot==='off'&&w.main?.twoHanded){
+      this.bag.push(w.main);
+      w.main=this.copyItem('club');
+    }
+    w[stage.slot]={...IRON_PARTS[stage.id],uid:++this.serial};
+    h.swing=h.chain=0;h.block=false;
+    this.event('ironGrow',h,stage);
+  }
+  bindIron(){
+    const h=this.hero;
+    // Keep well and story rewards. Undo only the old path's health changes.
+    h.max+=(h.gifts.includes('horns')?30:0)+(h.gifts.includes('bloodbond')?20:0)-(h.perks.has('heart')?40:0);
+    h.hp=Math.min(h.hp,h.max);
+    h.gifts=[];h.perks.clear();h.ward=h.chain=h.parry=0;
+    h.schoolPoints={solace:0,ruin:0,spiral:0};
+    this.ally.devotion=h.devotion={...h.schoolPoints};
+    this.talentChoices=[];this.pending=Array.from({length:h.level-1},(_,i)=>i+2);
+    syncGear(this.ally);
   }
   // An active school grows through first visits and kills. The companion
   // shares its visual state, but retains her own skills and equipment.
   raiseSchool(key,amount=1){
     const h=this.hero;
+    if(ironCore(h))return;
     h.devotion=raisedDevotion(h,key,amount);
     this.ally.gear.devotion=this.ally.devotion=h.gear.devotion=h.devotion;
   }
   schoolExperience(){
+    if(ironCore(this.hero))return;
     for(const key of Object.keys(DEITIES)){
       const h=this.hero;
       if(!h.devotion[key]||h.devotion[key]>=MUTATIONS[key].length)continue;
@@ -144,6 +176,8 @@ class Expedition {
   preview(item,slot=item?.slot){
     if(!this.bag.includes(item) || item.ally || !(item.slot===slot || (slot==='off' && item.slot==='main' && !needsBoth(this.hero,item))))return null;
     const worn={...this.hero.worn};
+    if(worn[slot]?.iron||(needsBoth(this.hero,item)&&worn.off?.iron))return null;
+    if(item.iron&&(worn.main?.twoHanded||worn.off?.twoHanded))worn.off=null;
     if(needsBoth(this.hero,item))worn.off=null;
     if(slot==='off'&&needsBoth(this.hero,worn.main))worn.main=null;
     if(slot==='off'&&item.slot==='main'&&!worn.main)slot='main';
@@ -159,12 +193,14 @@ class Expedition {
     }
     this.hero.worn=worn;
     this.hero.swing=0;this.hero.block=false;
+    if(item.iron)this.bindIron();
     syncGear(this.hero);this.event('equip',this.hero,item);
+    if(item.iron)this.event('ironBind',this.hero,item);
     return true;
   }
   unequip(slot){
     const w=this.hero.worn;
-    if(!SLOTS[slot] || !w[slot])return false;
+    if(!SLOTS[slot] || !w[slot] || w[slot].iron)return false;
     this.event('unequip',this.hero,w[slot]);
     this.bag.push(w[slot]);w[slot]=null;
     if(slot==='main' && w.off?.weapon){w.main=w.off;w.off=null;}
@@ -238,6 +274,8 @@ class Expedition {
       const extra=this.kills===1?CATALOG.hide:loot(i=>i.slot!=='main' && i.rarity<3);
       this.place(this.copyItem(extra.id),e);
     }
+    if(this.kills===1)this.place(this.copyItem('ironBriefs'),e);
+    if(ironCore(this.hero))this.praise++;
     if(this.kills%2===0)this.allyLoot();
     if(this.levels.includes(this.kills)){
       const a=this.ally;
@@ -253,6 +291,7 @@ class Expedition {
   }
   offers(){
     if(this.ended||!this.pending.length)return [];
+    if(ironCore(this.hero))return IRON_TALENTS.filter((_,i)=>ironAvailable(this.hero,i));
     if(!this.talentChoices.length){
       const pool=shuffled(growth.hero.filter(([id])=>!this.hero.perks.has(id)));
       const choices=Object.keys(DEITIES).map(k=>pool.find(([id])=>SCHOOLS[id]===k)).filter(Boolean);
@@ -262,7 +301,7 @@ class Expedition {
   }
   learn(id){
     if(!this.offers().some(row=>row[0]===id))return false;
-    const h=this.hero; h.perks.add(id);this.raiseSchool(SCHOOLS[id]);
+    const h=this.hero; h.perks.add(id);if(!ironCore(h))this.raiseSchool(SCHOOLS[id]);
     if(id==='heart'){h.max+=40;h.hp=h.max;}
     syncGear(h);this.pending.shift();this.talentChoices=[];this.event('learn',h,id);return true;
   }
@@ -321,6 +360,7 @@ class Expedition {
     state.gift=id;return this.receiveGift(this.map,id);
   }
   receiveGift(key,id){
+    if(ironCore(this.hero))return false;
     const h=this.hero;h.gifts.push(id);this.raiseSchool(key,3);
     if(id==='horns'||id==='bloodbond'){
       h.max-=id==='horns'?30:20;h.hp=Math.min(h.hp,h.max);
@@ -336,6 +376,10 @@ class Expedition {
     if(this.ended||!this.points.includes(point)||distance(this.hero,point)>165||point.room!==this.map)return false;
     const state=this.states[this.map];
     if(point.action==='inspect')return this.revealSecret(point.hidden);
+    if(point.action==='shrine'&&ironCore(this.hero)){
+      this.event('hint',this.hero,'Боги отвернулись от чёрного доспеха.');
+      return true;
+    }
     if(point.action==='shrine'||point.action==='scene'){
       this.event(point.action,point,state.gift);
       return true;

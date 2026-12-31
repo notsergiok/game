@@ -62,6 +62,8 @@ function arenaBreak(){
       `<button data-loot="${i}"><canvas width="128" height="128"></canvas>
       <strong>${shortName(item)}</strong><small>${prizeStats(item)}</small>
       <span>${item.relicEffect||item.desc||''}</span></button>`).join('')+'</div>';
+  }else if(a.prize==='altar'&&ironCore(run.hero)){
+    content='<p>Боги молчат. Никто из них не хочет иметь дела с проклятым доспехом.</p><button id="decline">Отойти от алтаря</button>';
   }else if(a.prize==='altar'){
     content='<p>Выберите божество, чтобы увидеть его дары. Каждому можно помолиться дважды.</p><div class="a-cards">'+
       Object.entries(DEITIES).map(([key,god])=>{
@@ -81,7 +83,7 @@ function arenaBreak(){
     <div class="sub">Уровень ${a.level} пройден · Врагов побеждено ${run.kills} · ${formatTime(run.elapsed)}</div>
     ${content}
     <div class="a-actions"><button id="arena-bag">Снаряжение · I</button>
-      ${run.pending.length?'<button id="arena-perk">Талант · U</button>':''}
+      ${ironCore(run.hero)?'<button id="arena-perk">Чёрный доспех · U</button>':run.pending.length?'<button id="arena-perk">Талант · U</button>':''}
       ${a.claimed?'<button id="arena-next" class="primary">'+(a.level===ARENA_END?'Завершить арену':'На уровень '+(a.level+1))+'</button>':''}
     </div>
     <small>Добыча собрана · Здоровье ${run.hero.hp}/${run.hero.max} · Зелья ${run.potions}/4</small>`);

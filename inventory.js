@@ -52,9 +52,9 @@ function inventoryView(initialTab) {
   const itemArt=item=>'<canvas width="128" height="128" aria-hidden="true" data-icon="'+item.id+'"></canvas>'+
     (item.rank?'<sup>+'+item.rank+'</sup>':'');
   const emptyArt=slot=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+glyphs[slot]+'"/></svg>';
-  const quality=item=>item?'rarity-'+(item.rarity||0):'vacant';
+  const quality=item=>item?'rarity-'+(item.rarity||0)+(item.iron?' inv-iron':''):'vacant';
   const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
-  const learned=()=>growth[tab].filter(([key])=>actor.perks.has(key));
+  const learned=()=>(tab==='hero'&&ironCore(actor)?IRON_TALENTS:growth[tab]).filter(([key])=>actor.perks.has(key));
   const hasGreatSword=gear=>[gear.weapon,gear.offhand].some(id=>id==='hellfire'||id==='angelLight');
   function turn(step,display=actor){
     facing[tab]=(facing[tab]+step)%16;
@@ -66,8 +66,8 @@ function inventoryView(initialTab) {
     // shrink the body whenever the player turned a polearm towards the camera.
     ctx.resetTransform();
     ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
-    const great=hasGreatSword(model.gear),tentacles=hasGift(actor,'tentacles');
-    const zoom=great?2.16:tentacles?2.35:2.84;
+    const great=hasGreatSword(model.gear),tentacles=hasGift(display,'tentacles');
+    const zoom=great?2.16:tentacles?2.35:model.gear.weapon==='ironSword'?2.7:2.84;
     ctx.setTransform(zoom,0,0,zoom,280,great||tentacles?454:490);
     drawModel(ctx,model,.2,0);
   }
@@ -105,12 +105,12 @@ function inventoryView(initialTab) {
         if(solo&&solo!==key)return;
         model.dir=(key==='hero'?1.18:1.92)+angle;
         const g=model.gear;
-        const large=key==='hero'&&(g.twoHanded||g.gifts?.includes('tentacles')||g.back?.includes('Wings')||
+        const large=key==='hero'&&(g.twoHanded||g.weapon==='ironSword'||g.gifts?.includes('tentacles')||g.back?.includes('Wings')||
           Math.max(...Object.values(g.devotion||{}))>=18);
         model.closeUp=!!solo;
         const width=solo?1400:860;
         if(c.canvas.width!==width)c.canvas.width=width;
-        const zoom=solo?8.6:hasGreatSword(g)?3.29:large?4.35:5.52;
+        const zoom=solo?8.6:hasGreatSword(g)?3.29:g.weapon==='ironSword'?4.12:large?4.35:5.52;
         c.resetTransform();c.clearRect(0,0,width,950);
         c.setTransform(zoom,0,0,zoom,width/2,solo?(key==='hero'?1190:1130):large?804:841);
         drawModel(c,model,.2,0);
@@ -154,7 +154,7 @@ function inventoryView(initialTab) {
   function paintIcon(node){
     const ctx=node.getContext('2d');
     ctx.translate(64,64);ctx.scale(1.85,1.85);
-    drawLootIcon(ctx,CATALOG[node.dataset.icon]);
+    drawLootIcon(ctx,CATALOG[node.dataset.icon]||IRON_PARTS[node.dataset.icon]);
   }
   function paint(root){
     // Render the first page immediately. Further down the codex, prepare
@@ -191,21 +191,24 @@ function inventoryView(initialTab) {
     const locked=slot==='off' && needsBoth(actor,actor.worn.main);
     const item=actor.worn[locked?'main':slot];
     const name=locked?'Обе руки':SLOTS[slot];
-    const title=SLOTS[slot]+' · '+(locked?'Занято · ':'')+(item?.name||'Свободно');
+    const title=SLOTS[slot]+' · '+(locked?'Занято · ':'')+(item?.name||'Свободно')+
+      (item?.iron?' · Нельзя снять · Выберите для благословения доспеха':'');
+    const seal=item?.iron?'<svg class="inv-seal" viewBox="0 0 16 16" aria-hidden="true">'+
+      '<path d="M5 8V5a3 3 0 0 1 6 0v3" fill="none"/><rect x="3" y="7" width="10" height="7" rx="1"/></svg>':'';
     return '<button class="worn-slot '+quality(item)+(locked?' occupied':'')+'" data-slot="'+slot+'" title="'+title+
-      '" aria-label="'+title+'"><span class="socket">'+(item?itemArt(item):emptyArt(slot))+'</span><span>'+name+'</span></button>';
+      '" aria-label="'+title+'"><span class="socket">'+(item?itemArt(item)+seal:emptyArt(slot))+'</span><span>'+name+'</span></button>';
   }
   // Show the actual reach of each hand in a right-left-right combo.
-  function handStats(weapon,worn){
-    const {damage,range,interval}=weaponStats(actor,weapon,!!worn.off?.weapon);
+  function handStats(weapon,worn,wearer=actor){
+    const {damage,range,interval}=weaponStats(wearer,weapon,!!worn.off?.weapon);
     return {damage:Math.round(damage),range:Math.round(range),interval:+interval.toFixed(3)};
   }
   function metrics(display){
     const stats=calcStats(display);
     const pair=tab==='hero'&&!!display.worn.off?.weapon;
-    const hands=worn=>[worn.main, worn.off].map(weapon=>handStats(weapon,worn));
-    const values=pair?hands(display.worn):[stats];
-    const before=tab==='hero'&&actor.worn.off?.weapon?hands(actor.worn):[actor.stats];
+    const hands=a=>[a.worn.main,a.worn.off].map(weapon=>handStats(weapon,a.worn,a));
+    const values=pair?hands(display):[stats];
+    const before=tab==='hero'&&actor.worn.off?.weapon?hands(actor):[actor.stats];
     return Object.entries(label).map(([key,name])=>{
       if(key==='block'&&tab==='ally')return '<div><dt>Здоровье</dt><dd>'+actor.hp+' / '+actor.max+'</dd></div>';
       const weapon=['damage','range','interval'].includes(key);
@@ -246,7 +249,7 @@ function inventoryView(initialTab) {
     cells+='<i class="socket blank" aria-hidden="true"></i>'.repeat(Math.max(0,30-run.bag.length));
     const hint=run.drops.some(drop=>!drop.auto)?'Нажмите на выложенный предмет, чтобы забрать его.':
       'Подойдите к добыче, чтобы забрать её.';
-    const bulkTitle='Утилизировать всё из рюкзака, кроме легендарных вещей';
+    const bulkTitle='Утилизировать всё из рюкзака, кроме легендарных и проклятых вещей';
     return '<section class="inv-storage"><div class="inv-line"><h3>Рюкзак</h3><span>'+run.bag.length+'</span>'+
       '<button data-recycle-all aria-label="'+bulkTitle+'" title="'+bulkTitle+'"'+
       (run.recyclable().length?'':' disabled')+'>Утилизировать всё</button>'+
@@ -276,18 +279,32 @@ function inventoryView(initialTab) {
     return {...item,...handStats(item,worn)};
   }
   function gainFor(key,values,improved){
-    return attributes[key]+' '+statValue(key,values[key]??0)+' → <b>'+statValue(key,improved[key])+'</b>';
+    const label=values.iron&&key==='armor'?'Защита трусов':attributes[key];
+    return label+' '+statValue(key,values[key]??0)+' → <b>'+statValue(key,improved[key])+'</b>';
+  }
+  function ironProgress(core){
+    const stage=IRON_STAGES.find(s=>s.rank>core.rank);
+    if(!stage)return '<div class="inv-growth">Саркофаг сомкнулся. Все ячейки запечатаны.</div>';
+    const old=actor.worn[stage.slot]||(stage.slot==='off'&&needsBoth(actor,actor.worn.main)?actor.worn.main:null);
+    const progress=IRON_STAGES.slice(1).map(s=>{
+      const completed=Math.max(0,Math.min(5,core.rank+5-s.rank));
+      return '<i style="--filled:'+completed*20+'%"></i>';
+    }).join('');
+    return '<div class="inv-growth"><div class="inv-progress" aria-hidden="true">'+progress+'</div>'+
+      '<b>На +'+stage.rank+' · '+SLOTS[stage.slot]+'</b> · '+stage.ability+
+      '<small>'+stage.description+'</small>'+
+      (old?'<small>В рюкзак вернётся «'+old.name+'».</small>':'')+'</div>';
   }
   function forge(item,values,worn){
     const cost=run.blessCost(item);
     const next=cost==null?null:run.blessPreview(item);
-    const recycle=selection.bag!=null?run.recycleValue(item):null;
+    const recycle=selection.bag!=null&&!item.iron?run.recycleValue(item):null;
     const improved=next&&attributesFor(next,worn);
     const gain=next?Object.keys(attributes).filter(key=>
       Number.isFinite(improved[key])&&improved[key]!==values[key]).map(key=>
       '<span data-gain="'+key+'">'+gainFor(key,values,improved)+'</span>').join(''):'';
-    const grade=next&&next.rarity!==item.rarity?' · '+rarity[next.rarity]:'';
-    const effect=next?.effectText&&next.effectText!==item.effectText?
+    const grade=!item.iron&&next&&next.rarity!==item.rarity?' · '+rarity[next.rarity]:'';
+    const effect=!item.iron&&next?.effectText&&next.effectText!==item.effectText?
       '<span class="inv-new-effect">'+next.effectText.replace(physicalNotes[next.damageType]||'','').trim()+'</span>':'';
     const affordable=next&&run.praise>=cost;
     const blessing=next?'<button data-bless '+(affordable?'':'disabled')+' title="Потратить '+cost+' ед. похвалы">'+
@@ -296,14 +313,15 @@ function inventoryView(initialTab) {
     const preview=next?'<div class="inv-gain"><strong class="'+quality(next)+'">Ранг '+next.rank+grade+'</strong>'+gain+effect+
       (affordable?'':'<span class="inv-missing">Не хватает '+(cost-run.praise)+' ед. похвалы</span>')+'</div>':
       '<div class="inv-gain"><strong>Высший ранг</strong></div>';
-    return '<div class="inv-forge">'+preview+((blessing||salvage)?'<div class="inv-tools">'+blessing+salvage+'</div>':'')+'</div>';
+    return '<div class="inv-forge">'+(item.iron?ironProgress(item):'')+preview+
+      ((blessing||salvage)?'<div class="inv-tools">'+blessing+salvage+'</div>':'')+'</div>';
   }
   function recycleOffer(all){
     if(tab!=='hero'||(!all&&selection.bag==null))return null;
     const items=all?[...new Set(run.recyclable())]:[current()];
     const worn=[...Object.values(run.hero.worn),...Object.values(run.ally.worn)];
     if(!items.length||items.some(item=>!item||!run.bag.includes(item)||worn.includes(item)||
-      item.ally||(all&&item.rarity===3)))return null;
+      item.ally||item.iron||(all&&item.rarity===3)))return null;
     return {all,items,gain:items.reduce((sum,i)=>sum+run.recycleValue(i),0)};
   }
   function promptRecycle(all){
@@ -313,7 +331,7 @@ function inventoryView(initialTab) {
     const {items,gain}=offer,n=items.length;
     const word=n%100>=11&&n%100<=14?'вещей':n%10===1?'вещь':n%10>=2&&n%10<=4?'вещи':'вещей';
     const title=all?n+' '+word+' из рюкзака':'«'+items[0].name+'»';
-    const warning=all?'Все вещи в рюкзаке, кроме легендарных, исчезнут навсегда. Надетые вещи сохранятся.':
+    const warning=all?'Все вещи в рюкзаке, кроме легендарных и проклятых, исчезнут навсегда. Надетые вещи сохранятся.':
       (items[0].rarity===3?'Легендарная вещь':'Вещь')+' исчезнет навсегда.';
     const dialog=$('#inv-confirm');
     dialog.innerHTML=symbol('sun')+'<h3 id="inv-question">Утилизировать '+title+'?</h3>'+
@@ -322,14 +340,29 @@ function inventoryView(initialTab) {
       '<button class="primary" data-confirm'+(all?' data-confirm-all':'')+'>Утилизировать '+symbol('sun')+'+'+gain+'</button></div>';
     dialog.showModal();
   }
-  function cancelRecycle(){
+  function promptBinding(item){
+    compare(null);
+    inspect(selection);
+    $('.inv-hint').textContent=dragHint();
+    confirming={bind:item};
+    const dialog=$('#inv-confirm');
+    dialog.innerHTML=symbol('sun')+'<h3 id="inv-question">Надеть «'+item.name+'»?</h3>'+
+      '<strong>До конца забега снять их нельзя.</strong>'+
+      '<p>Боги отнимут дары и закроют алтари. Очки талантов вернутся. Потратить их можно будет только на чёрный доспех.</p>'+
+      '<p>Каждые пять благословений доспех запечатает ещё одну ячейку. Прежняя вещь вернётся в рюкзак. '+
+      'На ранге '+IRON_MAX+' доспех займёт все ячейки, включая обе руки.</p>'+
+      '<div class="inv-tools"><button data-cancel autofocus>Отмена</button>'+
+      '<button class="primary" data-bind>Надеть доспех</button></div>';
+    dialog.showModal();
+  }
+  function closeConfirm(){
     confirming=null;
     $('#inv-confirm').close();
   }
   function confirmRecycle(){
-    if(!confirming)return;
+    if(!confirming?.items)return;
     const previous=confirming,offer=recycleOffer(previous.all);
-    cancelRecycle();
+    closeConfirm();
     // Compare item identities, not their base ids. Equipping a copy of the
     // same design or changing the grade invalidates the old confirmation.
     if(!offer||offer.gain!==previous.gain||offer.items.length!==previous.items.length||
@@ -348,18 +381,25 @@ function inventoryView(initialTab) {
     if(tab!=='hero'||!item)return '';
     let buttons='';
     if(selection.slot){
+      if(item.iron){
+        const core=ironCore(actor);
+        return '<div class="inv-controls">'+forge(core,core,worn)+'</div>';
+      }
       const slot=selection.slot==='off'&&needsBoth(actor,item)?'main':selection.slot;
       buttons='<button class="primary" data-remove="'+slot+'">Снять</button>';
     }else{
       if(item.slot==='main'&&!needsBoth(actor,item)){
-        buttons='<button class="primary" data-equip="main">В правую руку</button>';
+        if(fits(item,'main'))buttons='<button class="primary" data-equip="main">В правую руку</button>';
         if(fits(item,'off'))buttons+='<button data-equip="off">В левую руку</button>';
-      }else{
+      }else if(fits(item,item.slot)){
         buttons='<button class="primary" data-equip="'+item.slot+'">'+(item.slot==='main'?'Взять в обе руки':item.slot==='off'?'В левую руку':'Надеть')+'</button>';
       }
+      if(!buttons)buttons='<span class="inv-blocked">'+(item.ally?'Только для Друга':'Ячейка запечатана')+'</span>';
       buttons+='<button data-drop title="Оставить предмет на полу">Выложить</button>';
     }
-    return '<div class="inv-controls"><div class="inv-actions">'+buttons+'</div>'+forge(item,values,worn)+'</div>';
+    return '<div class="inv-controls">'+
+      (item.iron?'<div class="inv-blocked">Благословения доступны после надевания. Утилизировать нельзя.</div>':'')+
+      '<div class="inv-actions">'+buttons+'</div>'+(item.iron?'':forge(item,values,worn))+'</div>';
   }
   function inspector(item){
     if(!item){
@@ -368,28 +408,39 @@ function inventoryView(initialTab) {
         SLOTS[selection.slot]+'</h3><p>Свободно</p></div></div>'+
         (tab==='hero'?'<p>Выберите подходящий предмет в рюкзаке.</p>':'');
     }
-    const worn=selection.bag!=null?run.preview(item):actor?.worn;
+    const worn=selection.bag!=null?run.preview(item)||actor.worn:actor?.worn;
     const values=attributesFor(item,worn);
     const bonus=values.range!==item.range?' (+'+String((strikeFactors(actor).reach-1)*100).replace('.',',')+'%)':'';
     const stats=Object.keys(attributes).filter(key=>Number.isFinite(values[key])&&(key!=='guard'||values.guard)).map(key=>
       '<span>'+attributes[key]+' <b data-stat="'+key+'">'+statValue(key,values[key])+'</b>'+(key==='range'?bonus:'')+'</span>').join('');
     const status=tab==='book'?codexStatus(item):!selection.slot?'В рюкзаке':
       selection.slot==='main'||selection.slot==='off'?'В руках':'Надето';
-    const rank=tab==='book'?'':' · Ранг '+(item.rank||0)+'/5';
+    const ranked=item.iron&&selection.slot?ironCore(actor):item;
+    const rank=tab==='book'?'':' · Ранг '+(ranked.rank||0)+'/'+(item.iron?IRON_MAX:5);
     const damage=damageTypes[item.damageType];
     return '<div class="inv-item '+quality(item)+'"><span class="socket">'+itemArt(item)+'</span><div>'+
-      '<small>'+rarity[item.rarity||0]+rank+' · '+status+'</small><h3>'+item.name+'</h3>'+
+      '<small>'+(item.iron?'Проклятие':rarity[item.rarity||0])+rank+' · '+(item.iron&&selection.slot?'Несъёмно':status)+'</small><h3>'+item.name+'</h3>'+
       '<span>'+itemType(item)+(item.ally?' · Для Друга':'')+(damage?' · '+damage+' урон':'')+'</span></div></div>'+
       (stats?'<div class="inv-attributes">'+stats+'</div>':'')+
       (tab==='hero'&&item.weapon&&hasGift(actor,'tentacles')?'<p class="inv-effect">Спрут Ирра · Урон оружия −45%. Любое оружие занимает одну руку.</p>':'')+
       (item.effectText?'<p class="inv-effect">'+symbol('sun')+item.effectText+'</p>':'')+
-      (item.desc?'<p>'+item.desc+'</p>':'')+
+      (item.desc&&!(item.iron&&selection.slot)?'<p>'+item.desc+'</p>':'')+
       (tab==='book'&&item.origin?'<div class="inv-origin">'+symbol('sun')+item.origin+
         (metReferences[item.id]?' · <a target="_blank" rel="noopener noreferrer" title="Открыть музейный аналог в интернете" href="https://www.metmuseum.org/art/collection/search/'+metReferences[item.id]+'">Сравнить в The Met ↗</a>':'')+'</div>':'')+actions(item,values,worn);
   }
   function compare(worn){
     if(tab!=='hero')return;
-    const preview=worn?{...actor,worn,gear:actorGear(actor,worn)}:actor;
+    const preview=worn?{...actor,worn}:actor;
+    if(worn){
+      // Binding removes both gifts and trained talents. Model it on the copy
+      // so hovering and cancelling never change the active character.
+      if(ironCore(preview)&&!ironCore(actor)){
+        preview.gifts=[];
+        preview.devotion={solace:0,ruin:0,spiral:0};
+        preview.perks=new Set();
+      }
+      preview.gear=actorGear(preview);
+    }
     turn(0,preview);
     root.querySelector('.inv-outfit').classList.toggle('trying',!!worn);
     root.querySelector('.inv-stats').innerHTML=metrics(preview);
@@ -419,7 +470,8 @@ function inventoryView(initialTab) {
     const detail=$('#inv-detail');
     detail.innerHTML=inspector(item);
     for(const btn of detail.querySelectorAll('[data-equip]')){
-      btn.title='Наведите для примерки. Нажмите, чтобы сменить снаряжение.';
+      btn.title=item.iron?'Примерить можно без последствий. Для надевания потребуется подтверждение.':
+        'Наведите для примерки. Нажмите, чтобы сменить снаряжение.';
       btn.onpointerenter=e=>{if(e.pointerType==='mouse')compare(run.preview(item,btn.dataset.equip));};
       btn.onpointerleave=e=>{if(e.pointerType==='mouse')compare(null);};
     }
@@ -428,6 +480,7 @@ function inventoryView(initialTab) {
   }
   function resetSelection(){
     if(tab==='book')return {catalog:catalog.find(categories[category][1])?.id};
+    if(tab==='hero'&&ironCore(actor))return {slot:'legs'};
     if(tab==='hero'&&run.bag.length)return {bag:0};
     return {slot:Object.keys(SLOTS).find(k=>actor.worn[k])||'main'};
   }
@@ -446,11 +499,13 @@ function inventoryView(initialTab) {
     else if(tab==='ally')footer.textContent='Друг · Уровень '+actor.level;
     else {
       const perks=learned();
+      const core=ironCore(actor);
+      const path=core?'<button data-iron-path title="Способности и рост чёрного доспеха">Чёрный доспех · '+core.rank+'/'+IRON_MAX+'</button>':'';
       const claim=run.pending.length?'<button id="inv-claim" class="primary">'+symbol('sun')+'Изучить талант</button>':'';
-      footer.innerHTML=claim+(perks.length?'<b>Таланты</b>'+perks.map(([id,name,,pic])=>
+      footer.innerHTML=path+claim+(perks.length?'<b>Таланты</b>'+perks.map(([id,name,,pic])=>
         '<button data-talent="'+id+'" title="'+name+'" aria-label="'+name+'"><i class="pic p'+pic+'"></i>'+
          (perks.length>3?'':name)+'</button>').join(''):
-        claim?'':'<span>Побед до первого таланта · '+Math.max(0,LEVEL_AT[0]-run.kills)+'</span>');
+        claim||core?'':'<span>Побед до первого таланта · '+Math.max(0,LEVEL_AT[0]-run.kills)+'</span>');
     }
     paint($('#inv-main'));
     inspect(next||resetSelection());
@@ -464,21 +519,26 @@ function inventoryView(initialTab) {
     actor=run[tab];
     build();
   }
-  function mutate(action){
+  function mutate(action,confirmed=null){
     const item=current();
     if(!item||tab!=='hero')return;
     const keepCostVisible=action.bless!=null&&$('#inv-detail').scrollTop>0;
     if(action.remove)run.unequip(action.remove);
-    else if(action.equip)run.equip(item,action.equip);
-    else if(action.bless!=null){
-      if(!run.bless(item))return;
+    else if(action.equip){
+      if(!fits(item,action.equip))return;
+      if(item.iron&&item!==confirmed)return promptBinding(item);
+      if(!run.equip(item,action.equip))return;
+    }else if(action.bless!=null){
+      if(item.iron&&!selection.slot)return;
+      if(!run.bless(item.iron?ironCore(actor):item))return;
     }else if(action.drop!=null)run.drop(item);
     else return;
     const same=other=>other===item||item.uid!=null&&other?.uid===item.uid;
     const slot=Object.keys(SLOTS).find(k=>same(actor.worn[k]));
     const index=run.bag.findIndex(same);
     let next=null;
-    if(slot)next={slot};
+    if(item.iron&&selection.slot)next=selection;
+    else if(slot)next={slot};
     else if(index>=0)next={bag:index};
     else if(run.bag.length)next={bag:Math.min(selection.bag,run.bag.length-1)};
     build(next,true);
@@ -532,6 +592,7 @@ function inventoryView(initialTab) {
     target?.classList.add(valid?'inv-over':'inv-miss');
     d.ghost.classList.toggle('inv-over',!!valid);
     $('.inv-hint').textContent=valid?SLOTS[slot]+' · '+d.item.name:
+      slot&&actor.worn[slot]?.iron?'Ячейка запечатана. Доспех снять нельзя.':
       target?'Сюда не подходит. Выберите подсвеченную ячейку.':'Выберите подсвеченную ячейку или модель.';
     const next=valid?slot:null;
     if(d.slot!==next){
@@ -617,7 +678,7 @@ function inventoryView(initialTab) {
     if(!confirming)return;
     // Let the dialog handle Tab and Space instead of triggering game hotkeys.
     e.stopPropagation();
-    if(e.key==='Escape'){e.preventDefault();cancelRecycle();}
+    if(e.key==='Escape'){e.preventDefault();closeConfirm();}
   };
   $('#inv-confirm').oncancel=()=>{confirming=null;};
   root.onclick=event=>{
@@ -625,12 +686,19 @@ function inventoryView(initialTab) {
     if(!button||drag)return;
     const data=button.dataset;
     if(confirming){
-      if(data.cancel!=null)cancelRecycle();
+      if(data.cancel!=null)closeConfirm();
       else if(data.confirm!=null)confirmRecycle();
+      else if(data.bind!=null&&confirming.bind){
+        const item=confirming.bind;
+        closeConfirm();
+        if(item===current())mutate({equip:item.slot},item);
+        else build(null,true);
+      }
       return;
     }
     if(button.id==='done')back();
     else if(button.id==='inv-claim')reward();
+    else if(data.ironPath!=null)showBlessings();
     else if(data.study!=null)openStudy();
     else if(data.person)change(data.person);
     else if(data.turn)turn(Number(data.turn));

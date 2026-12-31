@@ -134,6 +134,11 @@ class Run extends Expedition {
     const amount=Math.min(n,a.max-a.hp);
     a.hp+=amount;this.event('heal',a,amount);
   }
+  ironPulse(center,radius,power){
+    this.event('ironPulse',center,radius);
+    for(const e of this.foes)if(e.hp>0&&distance(center,e)<=radius+e.r&&!this.terrain.ray(center,e))
+      this.hit(e,center,power,160,'arc');
+  }
   hit(target,source,amount,push=0,type='hit',shotDir=null){
     const a=target,h=this.hero,buddy=this.ally;
     if(a.hp<=0||a.inv>0||a.dodge||a.entry>0)return;
@@ -145,12 +150,17 @@ class Run extends Expedition {
         h.wait=.55; h.inv=.13;
         if(perfect){
           this.parries++;h.counter=1.35;h.cd=0;
+          if(h.perks.has('ironBlood')){this.heal(h,9);this.heal(buddy,9);}
+          if(h.worn.arms?.iron)this.ironPulse(h,195,32);
           const light=ascent('solace',h.devotion.solace);
           if(light){this.heal(h,light);this.heal(buddy,light);this.event('radiance',h);}
           this.heal(h,effectPower(h,'refuge')+effectPower(buddy,'refuge'));
           if(source.hp>0&&type!=='arrow')source.stun=source.kind==='boss'?.88:1.52;
         }
         this.event(perfect?'parry':'block',h);
+        if(h.worn.off?.iron&&source.hp>0&&this.foes.includes(source)){
+          this.event('lightning',h,source);this.hit(source,h,amount,130,'arc');
+        }
         if(type!=='arrow'&&(h.perks.has('riposte') || perfect))this.hit(source,h,(perfect?18:0)+(h.perks.has('riposte')?32:0),190);
         return;
       }
@@ -174,6 +184,7 @@ class Run extends Expedition {
         h.swing=0;h.chain=0;h.wait=.85;h.break=.47;
         this.event('interrupt',h);
       }
+      if(h.worn.chest?.iron&&h.hp<=h.max/2)amount*=.75;
       amount*=1-h.stats.armor/100;
       h.inv=.34;
     }
@@ -296,7 +307,7 @@ class Run extends Expedition {
       if(style==='thrust'&&distance(h,e)>range*2/3)amount*=1.4;
       if(damageType!=='pierce'&&damageType!=='arcane')amount*=1-e.armor/100;
       if(this.braced(e,h)){
-        this.event('brace',e);this.hit(e,h,amount*.32);continue;
+        this.event('brace',e);this.hit(e,h,amount*(h.perks.has('ironBreach')?.85:.32));continue;
       }
       if(style==='chain')e.slow=Math.max(e.slow,1);
       if(style==='crush'&&finisher&&e.kind!=='boss')e.stun=Math.max(e.stun,.38);
@@ -316,6 +327,8 @@ class Run extends Expedition {
       if(e.hp&&hasGift(h,'cinders'))this.ignite(e,Math.max(e.burn?e.firePower:0,12));
     }
     for(const p of barriers)this.smash(p);
+    if(finisher&&h.worn.main?.iron)this.ironPulse(h,255,75);
+    if(landed&&finisher&&h.worn.gloves?.iron)this.heal(h,12);
     const fire=landed&&finisher&&ascent('ruin',h.devotion.ruin);
     if(fire){
       this.event('pyre',h,240);
@@ -344,7 +357,9 @@ class Run extends Expedition {
     const looking=aim?angle(h,aim):enemy?angle(h,enemy):mdir;
     if(drink){
       if(this.potions && h.hp<h.max){
-        this.potions--;this.heal(h,potionPower(h));this.event('potion',h);
+        this.potions--;
+        if(h.perks.has('ironBond'))this.heal(this.ally,40);
+        this.heal(h,potionPower(h));this.event('potion',h);
       }else this.event('hint',h,this.potions?'Здоровье полное':'Зелья закончились');
     }
     const cost=dashCost(h);
@@ -370,7 +385,7 @@ class Run extends Expedition {
           if(h.perks.has('dash'))this.hit(e,h,36,200);}
       }
       h.dir=h.ddir;
-      const voidRadius=ascent('spiral',h.devotion.spiral);
+      const voidRadius=h.worn.back?.iron?220:ascent('spiral',h.devotion.spiral);
       if(voidRadius&&this.shots.length){
         this.shots=this.shots.filter(s=>{
           if(s.ally||distance(h,s)>voidRadius||this.terrain.ray(h,s))return true;
@@ -379,6 +394,7 @@ class Run extends Expedition {
       }
       if(h.dodge>=1){
         h.dodge=0;
+        if(h.worn.boots?.iron){this.constrain(h);this.ironPulse(h,165,24);}
         if(h.worn.boots?.id==='angelStep'){
           this.constrain(h);
           this.event('flash',h,h.worn.boots.radius);
@@ -423,7 +439,7 @@ class Run extends Expedition {
         const arc=circle?Math.PI:(style==='sweep'?1.92:1.41)+(finisher?.39:0);
         const width=(id==='trident'||id==='pitchfork'?32:id==='rapier'?13:19)*(trained?1.6:1);
         h.strike={id,style,damageType,effect,power,width,arc,
-          damage:damage*(h.counter?1.75:1),range};
+          damage:damage*(h.counter?(h.perks.has('ironRevenge')?3:1.75):1),range};
         this.event('strikeStart',h,{...h.strike,combo:h.combo,dir:h.dir});
         h.duration=interval*(finisher?1.31:1);
         h.counter=0;h.energy-=swingCost(h);h.wait=.6;
@@ -565,7 +581,12 @@ class Run extends Expedition {
           this.enchant(a,b,s.weapon);
           if(a.perks.has('frost'))b.slow=Math.max(b.slow,2);
           if(a.perks.has('poison')){if(!b.poison)b.tick=.92;b.poison=3.02;}
-          if(++a.shots%4===0 && a.perks.has('salve')){this.heal(a,6);this.heal(this.hero,6);}
+          if(this.hero.perks.has('ironHunt'))this.hero.energy=Math.min(100,this.hero.energy+5);
+          if(++a.shots%4===0&&this.hero.perks.has('ironEcho')){
+            this.ironPulse(this.hero,190,36);
+            if(a.hp>0)this.ironPulse(a,190,36);
+          }
+          if(a.shots%4===0 && a.perks.has('salve')){this.heal(a,6);this.heal(this.hero,6);}
           if(a.perks.has('blast')){
             if(b.hp&&b.hp<before&&!b.lost)this.trySever(b,a,'blast',false);
             this.event('blast',b);

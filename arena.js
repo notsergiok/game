@@ -177,7 +177,7 @@ class ArenaRun extends Run {
   smith(){
     if(!this.available('smith'))return false;
     const items=this.smithItems();
-    for(const item of items)Object.assign(item,this.blessPreview(item));
+    for(const item of items)this.improveItem(item);
     syncGear(this.hero);
     if(!items.length)this.praise+=5;
     this.arena.receipt=items.length?'Улучшено вещей · '+items.length:'Похвала +5';
@@ -191,6 +191,9 @@ class ArenaRun extends Run {
   }
   declineGift(){
     if(!this.available('altar'))return false;
+    if(ironCore(this.hero)){
+      this.arena.claimed=true;this.arena.receipt='Боги промолчали';return true;
+    }
     this.arena.claimed=true;this.arena.receipt='Похвала +3';this.praise+=3;return true;
   }
 }

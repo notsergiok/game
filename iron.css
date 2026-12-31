@@ -1,0 +1,47 @@
+#panel.ironBind{width:min(33rem,94vw);padding:1.55rem 2rem}
+#panel.ironBind h2,#panel.iron h2{color:#edd3b6;font-size:1.8rem;line-height:1.14;margin:.2rem 0 .4rem}
+.ib-voice{display:flex;align-items:center;gap:1.3rem;padding:1.2rem .5rem;margin:1.2rem auto;border-block:1px solid #81674a80;background:linear-gradient(90deg,transparent,#100a0a91,transparent)}
+.ib-voice div{width:5.5rem;aspect-ratio:1;flex-shrink:0;border-radius:50%;border:1px solid #bca880;background:var(--friend-face) center/cover;box-shadow:0 0 0 3px #100e0c,0 0 0 4px #65533e}
+.ib-voice blockquote{text-align:left;margin:0;font:600 1.18rem/1.35 Spectral,serif;color:#f6e5cb}
+.ib-voice b{display:block;color:#94c9bc;font:400 .95rem PT,sans-serif;letter-spacing:.13em;text-transform:uppercase;margin-bottom:.3rem}
+#panel.iron{width:min(62rem,94vw);padding:1.05rem 1.8rem 1.15rem;--rust:#efa784;--faint:#806b5066;--glow:#ffdaad;--ink:#131113}
+#panel.iron>.ornament{display:none}
+.ir-head{color:#c6b398;font-size:max(12px,.91rem)}
+.ir-layout{display:grid;grid-template-columns:46fr 54fr;text-align:left;gap:1.4rem;margin:.9rem 0 .65rem}
+.ir-layout section{min-width:0;display:flex;flex-direction:column}
+#panel.iron h3{display:flex;justify-content:space-between;align-items:center;border-block:1px solid var(--faint);padding:.38rem 0;color:var(--glow);font-size:1.1rem}
+#panel.iron h3 span,.ir-forge span{color:var(--rust);font:400 max(13px,1rem) PT,sans-serif}
+.ir-gallery{display:grid;grid-template-columns:1fr max-content;gap:.45rem;flex:1;margin-top:.7rem;min-height:17rem}
+.ir-stand{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse,#83624b91,#34242985 54%,transparent 73%)}
+.ir-stand canvas{position:absolute;width:136%;height:100%;object-fit:contain;pointer-events:none}
+.ir-stand svg{width:92%;color:#df9d76;opacity:.18;stroke-width:.8px}
+.ir-stand small{position:absolute;bottom:.4rem;font:400 max(12px,.83rem) PT,sans-serif;color:#c7ac87;letter-spacing:.08em}
+.ir-stages{display:grid;gap:2px;z-index:1}
+#panel.iron .ir-stages button{display:flex;align-items:center;gap:.6rem;font:400 max(12px,.89rem)/1.2 PT,sans-serif;color:#b29f91;padding:.35rem .7rem .35rem .35rem;box-shadow:none;border:1px solid transparent;background:#100e0fa1}
+.ir-stages b{min-width:1.85rem;text-align:right;font-weight:400;color:#ad8d7a}
+#panel.iron .ir-stages .awakened{color:#eecead;background:#5e352d59}
+#panel.iron .ir-stages .awakened b{color:#f5a67c}
+#panel.iron .ir-stages .upcoming{border-color:#90644388}
+#panel.iron .ir-stages [aria-pressed=true]{background:linear-gradient(100deg,#723b29,#392320);border-color:#cd9065;color:#fff4d8}
+#ir-detail{min-height:5.8rem;padding:.65rem 0;border-bottom:1px solid var(--faint)}
+#ir-detail strong{font:600 max(13px,1rem) Spectral,serif;color:var(--glow)}
+#panel #ir-detail p{margin:.16rem 0 0;font:400 max(12px,.91rem)/1.24 PT,sans-serif}
+.ir-forge{display:flex;justify-content:space-between;align-items:center;padding-top:.7rem}
+#panel.iron .ir-forge button,#panel.iron #iron-story{padding:.49rem .78rem;font-size:max(13px,.94rem)}
+#panel.iron #iron-story{background:none;box-shadow:none;border:none;color:#cab594;text-decoration:underline;text-underline-offset:.2rem;text-decoration-color:#af8c6177;padding-bottom:.2rem}
+#ir-talents h4{font:400 max(11px,.8rem) PT,sans-serif;text-transform:uppercase;letter-spacing:.15em;color:#d09d7c;margin:.6rem 0 .2rem .12rem}
+#panel.iron #ir-talents button{display:flex;align-items:center;gap:.62rem;width:100%;text-align:left;padding:.42rem .45rem;border:1px solid transparent;box-shadow:none;font:400 max(12px,.87rem)/1.25 PT,sans-serif;color:#b9ab99;background:transparent}
+#ir-talents button i{display:grid;place-items:center;flex:none;width:1.48rem;height:1.48rem;color:#caa483;font:400 1.06rem PT,sans-serif}
+#ir-talents b{font:600 max(13px,.97rem) Spectral,serif;color:#ddc7a8;margin-right:.23rem}
+#panel.iron #ir-talents .ready:enabled{color:#eddbc2;background:#402b22;border-color:#a47853}
+#panel.iron #ir-talents .learned{background:#41272377;color:#d8b799}
+#ir-talents .learned i{color:#f4976d}
+#ir-talents button:disabled{cursor:default;filter:none}
+@media(max-width:740px){
+  #panel.iron{width:min(94vw,36rem);padding:1.25rem}
+  .ir-layout{grid-template-columns:1fr}
+  .ir-gallery{min-height:21rem}
+  #panel.iron .ir-stages button{font-size:13px}
+  #ir-detail{min-height:auto}
+  #panel.iron #ir-talents button{font-size:13px;padding-block:.68rem}
+}

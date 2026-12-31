@@ -337,7 +337,8 @@ test('Distant foes, wounds and ground loot persist and only the defeated garriso
   assert.ok(game.states.prison.cleared);
   assert.ok(!game.states.cell.cleared);
   assert.equal(game.foes.length,initial-2);
-  assert.equal(game.drops.length,4);
+  assert.equal(game.drops.length,5);
+  assert.equal(game.drops[2].item.id,'ironBriefs');
   placeActor(game.hero,loot);
   game.worldStep(.4);
   assert.ok(game.bag.includes(loot.item));
@@ -388,7 +389,7 @@ test('Distinct copies can be paired, stowed or swapped without losing or duplica
 
 test('Every slot has wearable items and all weapons have a usable attack',()=>{
   assert.equal(Object.keys(SLOTS).length,9);
-  assert.equal(Object.keys(CATALOG).length,79);
+  assert.equal(Object.keys(CATALOG).length,80);
   assert.equal(weaponData.length,32);
   for(const item of Object.values(CATALOG)){
     const game=new Run(()=>{},77), h=game.hero;
@@ -409,6 +410,7 @@ test('Every slot has wearable items and all weapons have a usable attack',()=>{
       if(item.style==='burn'||item.style==='hell')assert.ok(target.burn>0);
       if(item.style==='chain')assert.ok(target.slow>0);
     }
+    if(item.iron){assert.equal(game.unequip(item.slot),false);continue;}
     assert.ok(game.unequip(item.slot));
     assert.ok(game.bag.includes(instance));
   }

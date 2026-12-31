@@ -3,7 +3,7 @@
 // the HUD, dialogue, equipment tabs and the transformation preview.
 const faceSheet=document.querySelector('#faces');
 let faceKey='';
-function faceArt(friend,levels,gifts){
+function faceArt(friend,levels,gifts,iron){
   const c=document.createElement('canvas');c.width=c.height=216;
   const p=c.getContext('2d'),size=faceSheet.naturalWidth/2;
   p.scale(2.16,2.16);
@@ -159,16 +159,77 @@ function faceArt(friend,levels,gifts){
       gem(x,y,r,color);
     }
   }
+  // The collar covers the old tunic first. Only the closed helmet
+  // conceals Henry's face. His companion keeps her human features.
+  if(!friend&&iron?.chest==='ironChest'){
+    const cold=metal(9,65,84,20,['#18151c','#473936','#242735','#111219','#3b4557','#0d0a11']);
+    const brass=metal(10,65,78,10,['#692e15','#ffb76d','#905539','#c58045','#573829']);
+    const rim=metal(2,70,95,20,['#221d20','#74675e','#212431','#74869a','#373846']);
+    path([[-2,104],[-1,72],[19,67],[36,73],[67,85],[81,72],[102,87],[103,103]],'#0c0809',2,cold);
+    path([[14,55],[38,70],[69,82],[81,70],[83,86],[72,98],[31,82]],'#08080d',1.8,cold);
+    path([[14,55],[38,70],[69,82],[81,70]],brass,1.43);
+    for(let i=0;i<2;i++){
+      const y=70+i*9;
+      path([[5,y],[32,y+9],[68,y+22],[99,y+5]],'#09090d',6);
+      path([[5,y],[32,y+8],[68,y+21],[99,y+4]],rim,3.8);
+    }
+    if(iron.arms==='ironArms'){
+      const domed=metal(5,63,23,38,['#161320','#66574f','#252831','#0b0c14','#453536']);
+      curve([-12,93,-10,47,19,53,36,81,18,89,6,92,-12,93],'#181016',1,domed);
+      curve([-10,89,3,88,24,85,36,81],brass,1.26);
+      path([[7,54],[18,68],[17,87],[12,87],[6,68]],'#08080e',.9,cold);
+      path([[10,61],[15,69],[16,85]],rim,1);
+      path([[15,74],[16,84]],'#ff8724',1.1);aura(16,80,7,'#fa6110',.46);
+    }
+    if(iron.helm==='ironHelm'){
+      const dome=metal(19,5,72,37,['#0d0a10','#654d39','#403e43','#292e3b','#0e1019','#2b3142','#727c86']);
+      const brow=metal(21,19,62,18,['#08080c','#4f535d','#232634','#3c424e','#0f1018','#303749']);
+      const ridge=metal(57,14,17,1,['#0e111a','#657082','#12121c','#343a4b']);
+      curve([16,56,2,6,32,-21,68,-7,106,2,88,47,83,60,78,71,68,76,61,73,31,66,21,65,16,56],
+        '#0c0a0d',2,dome);
+      path([[23,38],[69,50],[89,34],[89,23],[70,32],[22,20]],'#06060b',1.1,'#08050b');
+      path([[26,23],[60,36],[72,40],[89,25],[91,14],[71,30],[25,14]],'#0a0b11',1,brow);
+      path([[26,23],[60,36],[72,40],[89,25]],brass,1.1);
+      path([[75,47],[88,32],[84,57],[71,76],[58,74],[31,57],[27,31],[64,46]],'#07070c',1,cold);
+      path([[28,32],[59,44],[70,49],[89,31],[84,46],[70,58],[53,48],[34,47]],'#080b10',.78,brow);
+      path([[30,33],[58,45],[70,49],[87,34]],rim,1.2);
+      for(const [x,y,s] of [[43,31,1],[88,27,-1]]){
+        const bx=s>0?66:76,by=s>0?42:40;
+        path([[x,y],[bx,by],[bx,by+3],[x+s*7,y+6]],'#cc4407',.76,'#ffb93d');
+        path([[x+s*4,y+2],[bx,by+1.3]],'#fff9ac',1.05);
+        aura(bx-5*s,by-1,15,'#fe4c0a',.6);
+      }
+      path([[49,-10],[69,-5],[73,27],[71,72],[67,64],[66,38],[59,15]],'#0b0d12',.93,ridge);
+      path([[58,-8],[66,19],[70,43],[70,66]],rim,.74);
+      path([[70,45],[70,59]],'#ff6716',.59);
+      for(let j=0;j<4;j++){
+        const x=61-j*5,y=54-j*2.7;
+        path([[x,y],[x+2.7,y+12],[x+1,y+12],[x-3,y-1]],'#4e4b46',.55,'#05050b');
+      }
+      path([[3,-5],[26,15],[31,49],[23,58],[15,40]],'#0f0b0c',1.24,dome);
+      path([[5,-2],[21,20],[26,48]],brass,1.15);
+      path([[18,16],[22,36]],'#bfa486',.66);
+      gem(25,49,1.38,'#a36b40');
+      p.save();p.translate(67,21);p.rotate(-.16);p.scale(.84,1);
+      const cut=Array.from({length:9},(_,i)=>[9*Math.sin(i*Math.PI/4),9*Math.cos(i*Math.PI/4)]);
+      path(cut,'#08070b',4,'#140c0a');path(cut,'#bd7940',1.56);
+      p.beginPath();p.arc(0,0,5.67,0,Math.PI*2);p.strokeStyle='#ff7617';p.lineWidth=1.5;p.stroke();
+      path([[0,-6],[-1.42,.4],[0,6],[1.5,0],[0,-6]],'#f76603',.58,'#ffd168');
+      aura(0,0,17,'#ff4004',.43);p.restore();
+    }
+  }
   return c.toDataURL('image/webp',.94);
 }
 function paintParty(){
   if(!faceSheet.naturalWidth||!run)return;
   const h=run.hero,d=h.devotion;
-  const key=[d.solace,d.ruin,d.spiral,...h.gifts].join('/');
+  const iron=h.gear?.styles;
+  const key=[d.solace,d.ruin,d.spiral,iron?.chest==='ironChest',iron?.arms==='ironArms',
+    iron?.helm==='ironHelm',...h.gifts].join('/');
   if(key===faceKey)return;
   faceKey=key;
   for(const friend of [false,true]){
-    const image=faceArt(friend,d,h.gifts);
+    const image=faceArt(friend,d,h.gifts,iron);
     document.documentElement.style.setProperty(friend?'--friend-face':'--hero-face','url("'+image+'")');
   }
 }

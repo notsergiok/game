@@ -18,7 +18,13 @@ function schoolGift(key){
 }
 
 function showMedals(){
-  const marks=$('#blessings');
+  const marks=$('#blessings'),iron=ironCore(run.hero);
+  if(iron){
+    marks.hidden=false;marks.title='Чёрный доспех +'+iron.rank+' (G)';
+    marks.setAttribute('aria-label',marks.title);
+    marks.innerHTML=`<i class="evo-mark" style="color:#e6a783"><span>${ironSigil}</span><b>${iron.rank}</b></i>`;
+    return;
+  }
   const keys=Object.keys(DEITIES).filter(key=>run.hero.devotion[key]||schoolGift(key));
   marks.hidden=!keys.length;
   marks.title='Преображения и дары (G)';
@@ -215,6 +221,7 @@ function evolutionScreen(type,title,heading,content){
 }
 
 function reward(){
+  if(ironCore(run.hero))return ironScreen();
   if(!run.pending.length){
     const next=run.levels[run.hero.level-1];
     say(next?'До следующего таланта осталось врагов · '+(next-run.kills):'Достигнут максимальный уровень');
@@ -249,6 +256,7 @@ function reward(){
 }
 
 function showBlessings(){
+  if(ironCore(run.hero))return ironScreen();
   const hero=run.hero;
   const schools=Object.keys(DEITIES);
   const initial=DEITIES[run.map]?run.map:schools.find(schoolGift)||schools.find(k=>hero.devotion[k])||schools[0];

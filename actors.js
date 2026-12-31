@@ -1346,6 +1346,225 @@
     cache.set(key,suit);
     return suit;
   }
+  // The travelling seal. A split ember set in cold iron is repeated from
+  // the first buckle to the visor, shield boss and both faces of the sword.
+  const ferric={
+    core:material(0x10121b,.19,.09),plate:material(0x222836,.43,.13),
+    ridge:material(0x424957,.55,.13),edge:material(0x95a3af,.62,.2),
+    oxide:material(0x985032,.34,.18),inlay:material(0xd38f55,.48,.21),
+    coal:material(0xc5300a,.06,.77),fire:material(0xff5915,.1,1.19),
+    shroud:material(0x241d2c,.09,.13),hem:material(0x622827,.21,.17)
+  };
+  function seal(m,y,z,r,side=1){
+    const {core,plate,ridge,oxide,inlay,fire}=ferric;
+    m.loft([[-.62*r,1.02*r],[0,r,r,ridge],[.12*r,.88*r,.88*r,oxide],
+      [.17*r,.79*r,.79*r,inlay],[.2*r,.69*r,.69*r,core],
+      [.28*r,.48*r,.48*r,fire],[.32*r,0,0,plate]],8,axes([0,y,z],mul(Y,side),X));
+    m.bead(0,y+.34*r*side,z,r*.18,fire,r*.13,r*.8,4);
+  }
+  function ironPiece(m,name){
+    const {core,plate,ridge,edge,oxide,inlay,coal,fire}=ferric;
+    switch(name){
+      case 'skirt':
+        // Radii fall off toward the crotch. Keep both leg openings free
+        // through a full stride and terminate the rolled edges at the hips.
+        m.loft([[-10.6,0],[-9.5,4.6,8.2,core],[-8,7.4,10.8,ridge],
+          [-4,15.4,11.9,plate],[0,16.3,11.6,plate],[3.5,14.4,10.4,ridge],
+          [4,13.7,10,edge],[3.9,12.5,8,core]],12);
+        swath(m,-.55,16.2,11.74,4.42,-.33,core,oxide,-.8);
+        for(const s of [-1,1]){
+          for(const d of [-1,1]){
+            const out=[0,d,0];
+            fold(m,[[s*3,d*10.4,-9,.58],[s*7,d*10.8,-6.8,1.5],
+              [s*13,d*7.7,-3.7,1.38],[s*16.1,d*.1,-3,.41]],out,ridge,edge);
+            fold(m,[[s*2,d*12.1,-1,.4],[s*8.6,d*10.48,-.5,.76],[s*14,d*6.38,1,.41]],out,coal,oxide);
+            m.bead(s*10.8,d*8.8,.7,1.13,inlay,.94,1.19,5);
+          }
+          m.bead(s*15.65,.45,-.86,1.9,plate,4.3,4.67,7);
+          fold(m,[[s*1.6,10,-8.6,.38],[s*3,11.86,-4,2.1],[s*5.7,10.94,1,.36]],Y,ridge,plate);
+        }
+        seal(m,13,.4,4.48);
+        return;
+      case 'thigh':
+        m.loft([[-1,4.9,5.08],[2,5.72,5.87,skinMid],[7,6.7,7.25,skinMid],
+          [14,7.74,8.33,skinMid],[20.7,7.5,7.78,skinMid],[23.36,5,6,skinDark]],12);
+        fold(m,[[-2,5.08,1,.25],[-1.36,7.21,7,1.7],[.67,8.04,13,2.6],[2,7.57,18,.24]],Y,skinMid,skinMid,.23);
+        return;
+      case 'cuisses':
+        m.loft([[0,5.7],[4,6.7,6.87,core],[10,7.3,8.1,core],[17,8,8.6,plate],[24,7,7,core]]);
+        for(let i=0;i<3;i++){
+          const z=4+i*4.9,r=7.6+i*.8;
+          m.loft([[z,r,r+.7],[z+.68,r,r+.7,i===2?oxide:ridge],[z+5,r-.15,r,plate]],8,[O,X,Y,Z],-2,2);
+        }
+        fold(m,[[0,8.61,4,.1],[0,9.43,12,1.86],[0,9.23,17,1.5]],Y,ridge,core);
+        return;
+      case 'boot':
+        m.loft([[-10,0,0,null,5],[-10,6,11.73,core,5],[-8.75,6.3,12.12,ridge,5],
+          [-6,6.4,12.42,core,5],[-2,6,8.74,plate,2],[4,5.25,5.71,plate],[6,5.6,6.1,oxide]]);
+        for(let i=0;i<3;i++){
+          const y=7+i*3.47,z=-.35-i*1.94,w=5.81-i*.38;
+          fold(m,[[-w,y-1,z-3,.6],[-3,y,z-1,2.14],[0,y+1,z,2.3],[3,y,z-1,2.14],[w,y-1,z-3,.6]],Z,ridge,plate);
+        }
+        m.rod([0,5,.3],[0,16,-5.7],.89,coal,.33,4);
+        return;
+      case 'shin':
+        m.loft([[-1,4.7],[4.6,5.72,6.13,core],[6.3,6.24,6.54,oxide],[7,6,6,ridge],
+          [15,7.14,7.55,plate],[17,7.3,7.52,ridge],[19,6,6,core],[24,5.7,6,core]]);
+        fold(m,[[0,6,3,.32],[0,6.38,10,2.31],[0,7.6,16,3.8],[0,6,20,2]],Y,ridge,core);
+        m.bead(0,5,22,6.93,plate,5.56,8.68,7);
+        for(const s of [-1,1]){
+          fold(m,[[0,9.32,19,.93],[s*4,9.28,23,1.12],[s*6,7,26,.1]],Y,oxide,inlay);
+          m.rod([0,7.5,15],[s*4.5,5.6,18],.65,coal,.33,4);
+        }
+        m.bead(0,10.42,23,1.08,fire,.73,2.48,4);
+        return;
+      case 'chest':
+        m.loft([[-3,12,9],[5,13,10.06,core],[13,15,11.1,plate],[21,19.5,13.35,plate],
+          [27,19.4,13,plate],[31,16,11.6,ridge],[33,11.5,10,plate],[35.8,12.8,11.33,ridge],
+          [36.46,12.82,11.4,inlay],[36.46,8,7,core]],12);
+        for(const s of [-1,1]){
+          for(let i=0;i<4;i++){
+            const z=5+i*4.75,y=10.4+i*.99,x=14+i*1.46;
+            fold(m,[[0,y,z,1.18],[s*7,y-.9,z+2,2.6],[s*(x-3),y-3.57,z+5.9,2.22],
+              [s*x,1.9,z+7,.48]],Y,core,ridge,.65);
+            m.rod([s*3,y+.61,z+1],[s*10,y-.98,z+4.5],.47,i%2?oxide:coal,.22,4);
+          }
+          fold(m,[[s*2,14,24,1.28],[s*9,12.24,28,2.94],[s*17,6.4,30,1.43]],Y,ridge,edge);
+          fold(m,[[0,-11,11,.59],[s*11,-10.93,23,3.37],[s*17,-7,29,1.81]],[0,-1,0],ridge,core);
+          fold(m,[[0,-13,22,.95],[s*7,-12.88,26,1.17],[s*15,-8.23,29,.27]],[0,-1,0],oxide,inlay);
+        }
+        fold(m,[[0,11,3,1.18],[0,14.16,19,3.57],[0,13.8,29,2.84],[0,11,34,.5]],Y,ridge,core);
+        m.rod([0,11.65,4.6],[0,15.76,21],.28,fire,.94,5);
+        seal(m,16,23,6.25);
+        seal(m,-13.1,24,4.76,-1);
+        return;
+      case 'sleeve':
+        m.loft([[0,4.86],[4,5.6,5.6,core],[4.4,6,6,oxide],[9.77,6.6,6.92,plate],
+          [10.33,6.83,6.92,ridge],[15,7.4,7.4,core],[21,6,6,core]]);
+        return;
+      case 'pauldron':
+        for(let i=0;i<3;i++){
+          const z=-12+i*5.71,w=10.4+i*1.72;
+          m.loft([[z,w-1,w-.97],[z+.8,w,w-.38,i===2?inlay:ridge],[z+5,w-1,w-1.6,plate],
+            [z+8,w-5,w-4.9,ridge],[z+10,0,0,plate]],9);
+        }
+        for(const s of [-1,1]){
+          fold(m,[[0,s*13.35,1,1.46],[0,s*10.9,7,3.31],[0,s*4.6,10,3.17],
+            [0,s*2.7,14,.12]],[[0,s,0],[0,s,.6],[0,s,.83],Z],ridge,core);
+          m.rod([0,s*14.14,2],[0,s*10.76,8],.85,fire,.24,4);
+          for(const d of [-1,1]){
+            m.rod([s*3,d*11.21,2.5],[s*8.86,d*8.49,5.89],.93,oxide,.51,4);
+            m.bead(s*8.8,d*8.7,5.76,1.39,inlay);
+          }
+        }
+        return;
+      case 'bracer':
+        m.loft([[0,4.64],[3,5.22,5.27,core],[4,5.72,5.79,inlay],[11,7,7,plate],
+          [12,7.18,7.28,ridge],[16,5.21,5.32,core],[20,5.61,5.65,plate]]);
+        m.bead(0,-2.61,19,6.42,plate,6.46,7.54);
+        for(const s of [-1,1]){
+          fold(m,[[0,s*5.8,2,.8],[0,s*6.8,10,3.7],[0,s*6.43,16,.21]],[0,s,0],ridge,core);
+          m.rod([0,s*6.26,4],[0,s*8.43,11],.38,coal,.8,4);
+        }
+        return;
+      case 'fist':
+        m.loft([[-6.93,0],[-4.8,5.1,4.61,ridge],[-.5,5.74,5.7,core],[4,5,5.4,plate],
+          [7,6.15,6.5,ridge],[8.46,6.31,6.74,oxide],[8.52,4,4,core],[6.62,0,0,core]]);
+        m.bead(-4.6,2.1,1.16,2.89,plate,3.8,4.61,8);
+        m.rod([-4.9,4.1,2.82],[-2.8,5.6,-1.23],1.45,ridge,.53,5);
+        for(let i=-1.5;i<2;i++){
+          const x=i*2.48;
+          fold(m,[[x,4.66-i*i*.45,-5,1.03],[x,5.24-i*i*.45,-.36,1.38],
+            [x,5.23-i*i*.45,3,1.22]],Y,ridge,plate,.91);
+          m.bead(x,5.94-i*i*.45,.45,1.03,i===.5||i===-.5?fire:oxide,1,1.5,5);
+        }
+        return;
+      case 'head':
+        m.loft([[-6,0],[-4.47,8.19,10.5,core],[-2.2,9.5,12.8,ridge],[6.5,11,13,plate],
+          [10,11.7,12.86,core],[15,11.4,12.82,plate],[21,9,10.4,plate],
+          [23,5.81,7,plate],[24,0,0,ridge]],12);
+        for(const s of [-1,1]){
+          // Sloping brow and two deep cuts in a solid, bolted faceplate.
+          fold(m,[[s*.21,14.8,9,.9],[s*5.46,12.73,10.94,1.9],[s*10.64,6.34,13,.89]],
+            Y,oxide,ridge);
+          m.rod([s*.98,14.38,7.59],[s*5.7,12.74,9],1.09,fire,.89,5);
+          m.rod([s*5.7,12.74,9],[s*9.29,8,10.21],.89,coal,.19,4);
+          fold(m,[[s*.72,12.7,-3,.46],[s*2.93,14.22,3.2,2.67],
+            [s*8.23,10,7,3],[s*10.21,5,8,.28]],Y,ridge,plate);
+          fold(m,[[s*9,6.53,7,1.18],[s*11.31,2,14,3.42],[s*11,-2.41,23,2.61],
+            [s*12.41,-5.34,30,.19]],[s,.5,0],plate,ridge,.63);
+          m.rod([s*10.7,5.7,11],[s*11.56,-2,25],.89,oxide,.52,5);
+          m.bead(s*10.62,5.6,4.25,1.48,inlay);
+          for(let i=0;i<2;i++)m.rod([s*(1.59+i*2.39),13-i,-2.73],
+            [s*(2.61+i*2.32),14.7-i,4.74+i*.62],.54,core,.83,4);
+        }
+        fold(m,[[0,13,-4,.59],[0,15.31,6,1.39],[0,14.48,11,1.6],
+          [0,12.6,17,3.53],[0,7,24,2.31],[0,-3,27,1.49],[0,-11.2,18,.39]],
+          [Y,Y,Y,Y,[0,.82,.62],Z,[0,-1,.49]],ridge,core,.84);
+        m.rod([0,14,-1],[0,16.45,7],.23,coal,.57,4);
+        seal(m,14.81,16.85,3.17);
+        return;
+    }
+  }
+  function reliquary(m){
+    const {core,plate,ridge,edge,oxide,inlay,coal,fire}=ferric;
+    // The tall centre rib ends in the same angle as the helm's brow.
+    for(const s of [-1,1]){
+      const rim=[[0,6,27],[s*9,2,21],[s*18,0,23],[s*16,1,-2],[s*10,3,-17],[0,6,-31]];
+      const inner=rim.map(([x,y,z])=>[.83*x,y+1,z*.87]);
+      for(let i=1;i<rim.length;i++){
+        m.panel([rim[i-1],rim[i],[0,8,2]],plate);
+        m.panel([rim[i-1],rim[i],inner[i],inner[i-1]],ridge);
+        m.rod(rim[i-1],rim[i],1.29,core,1.31,5);
+        m.rod(inner[i-1],inner[i],.75,i%2?edge:inlay,.72,4);
+        m.bead(...add(rim[i],Y,.82),1.48,oxide,1.38,1.66,5);
+      }
+      for(let i=0;i<3;i++){
+        const z=15-8*i,x=s*(15-i*1.78);
+        fold(m,[[0,8.52,z-10,2.4],[s*8,6.42,z-5,3],[x,3.8,z+1,.31]],Y,core,ridge,.65);
+        m.rod([0,8.74,z-8],[x,4.27,z],.83,i===1?fire:coal,.37,4);
+      }
+      fold(m,[[s*6,7,9,1.75],[s*11,5.1,14,2.83],[s*17,2,22,.12]],Y,oxide,inlay);
+    }
+    fold(m,[[0,6.6,-29,.2],[0,8.8,-11,3.58],[0,9,5,4.5],[0,6.2,25,.5]],Y,ridge,edge);
+    m.rod([0,8,-23],[0,11.3,-1],.19,fire,.86,4);
+    m.rod([0,11.3,9],[0,7.44,23],.84,fire,.16,4);
+    seal(m,11.7,4,9.12);
+  }
+  function sealBlade(m){
+    const {core,plate,ridge,edge,oxide,inlay,coal,fire}=ferric;
+    m.loft([[-16,0],[-13,3.86,3.86,ridge],[-9.5,4,4,oxide],
+      [-8,2.67,2.67,ridge],[10,2.67,2.67,core],[13,5,4,inlay]]);
+    for(let i=0;i<5;i++)band(m,-7+3.4*i,2.73,ridge,.94);
+    bevel(m,[[12,-4,4],[22,-8.51,8.51],[30,-5.27,5.27],
+      [34,-6.84,6.84],[68,-5.1,5.1],[82,-4.71,4.71],[95,0,0]],plate,edge,1.78);
+    for(const s of [-1,1]){
+      m.rod([0,0,12],[s*13,0,8],4,oxide,2.79,6);
+      m.rod([s*13,0,8],[s*18.6,0,15],2.91,ridge,.08,4);
+      const n=[0,s,0];
+      fold(m,[[0,1.78*s,19,4.76],[0,1.78*s,29,2.63],[0,1.78*s,70,2.1],
+        [0,1.78*s,86,.15]],n,ridge,core);
+      fold(m,[[0,4*s,19,1],[0,3.12*s,30,1.14],[0,2.88*s,53,.81],[0,2.77*s,75,.09]],n,fire,coal);
+      for(const d of [-1,1]){
+        fold(m,[[d*3,3*s,12,2.72],[d*9,2.9*s,10,1.9],[d*14,2.88*s,8,.37]],n,core,ridge);
+        fold(m,[[d*3,3*s,14,2.3],[d*8,2*s,20,2.2],[d*11,0,26,.1]],n,oxide,inlay);
+        for(let i=0;i<3;i++)m.rod([0,s*3,32+i*5],[3.3*d,s*1.96,34+i*5],.53,coal,.33,4);
+      }
+      seal(m,4.13*s,14.6,6.05,s);
+    }
+  }
+  function shroudClasp(m){
+    const {core,ridge,oxide,inlay}=ferric;
+    for(const s of [-1,1]){
+      fold(m,[[s*17,-7,31,2.2],[s*11,-12.86,27,3.7],[0,-14.92,21,3.4],
+        [s*2,-16,10,.1]],[0,-1,0],core,ridge,.71);
+      m.rod([s*16,-9.6,31],[0,-17.5,21],.95,oxide,.72,4);
+      for(let i=0;i<3;i++)m.bead(s*(11-3*i),-15+i*1.27,28-i*2.39,1.22,inlay);
+    }
+    seal(m,-17.8,22,6.4,-1);
+  }
+  const sealStyles={legs:'ironBriefs',boots:'ironBoots',helm:'ironHelm',
+    chest:'ironChest',arms:'ironArms',gloves:'ironGloves'};
   function loadout(kind,gear={}) {
     if(kind==='boss'&&gear.order==='executioner')return executionerSuit();
     if(templeColors[gear.order]&&kind!=='hero'&&kind!=='ally')return templeSuit(kind,gear);
@@ -1384,14 +1603,22 @@
     const dye=cape&&cape[0]==='#'?cape:base[4];
     const cloth=material(parseInt(dye.slice(1),16),.069,.08);
     const suit={key,kind,helm,weapon,shield,armor,cloth,plume,player,ally,enemy,heavy,main,low,trim};
-    Object.assign(suit,{back:backType,offhandKey,twoHanded});
+    Object.assign(suit,{back:backType,offhandKey,twoHanded,shroud:style.back==='ironBack'});
     // A change to the weapon does not rebuild the whole wardrobe.
     const bare=armor==='bare'||armor==='rags';
     const piece=(name,make)=>{
+      const slot=armorPosition[name],id=style[slot];
+      // The briefs leave bare legs. The greaves grow with the boots and
+      // the thigh plates hang from the cuirass, even on a mixed outfit.
+      if(name==='shin'&&style.boots===sealStyles.boots)return part('seal/shin',m=>ironPiece(m,'shin'));
+      if(id&&id===sealStyles[slot]){
+        if(name==='shin')return part('skin/'+ally+'/shin',m=>barePart(m,name,ally));
+        const shape=name==='thigh'&&style.chest===sealStyles.chest?'cuisses':name;
+        return part('seal/'+shape,m=>ironPiece(m,shape));
+      }
       if(name==='head'?helm==='bare':bare){
         return part('skin/'+ally+'/'+name,m=>barePart(m,name,ally));
       }
-      const id=style[armorPosition[name]];
       if(ally&&armor==='leather'&&(!id||id==='hide'||id==='linen')&&linenParts[name]){
         return part('linen/'+name,linenParts[name]);
       }
@@ -1540,7 +1767,8 @@
       }
     });
     suit.offhand=part('shield/'+shield+'/'+style.off,m=>{
-      if(style.off==='sunShield')sunShield(m);
+      if(style.off==='ironShield')reliquary(m);
+      else if(style.off==='sunShield')sunShield(m);
       else buildShield(m,{shield,trim:brass,low:steel});
     });
     function held(type){
@@ -1589,7 +1817,7 @@
   const abyss=material(0x261232,.5,.18),hell=material(0xe438b0,.22,.9);
   const thrusts=new Set(['pike','trident','pitchfork','rapier','boarspear']);
   const chains=new Set(['flail','kisten']);
-  const swordTypes=new Set(['sword','broadsword','shashka','sabre','katana','claymore',
+  const swordTypes=new Set(['sword','ironSword','broadsword','shashka','sabre','katana','claymore',
     'flamberge','falchion','yataghan','sickleSword','rapier','bastard','hellfire','angelLight']);
   const shaftTypes=new Set(['shovel','bardiche','halberd','pike','scythe','trident',
     'glaive','boarspear','pitchfork','naginata','lucerne']);
@@ -1951,6 +2179,7 @@
   }
 
   function buildWeapon(m,{weapon,enemy,trim,ally}) {
+    if(weapon==='ironSword')return sealBlade(m);
     if(weapon==='verdict')return verdict(m);
     if(toolMesh(m,weapon)!==false)return;
     if(swordTypes.has(weapon)&&weapon!=='sword')return edgedWeapon(m,weapon);
@@ -2011,7 +2240,7 @@
   function mantle(e,torso,time,running,crouch,turn,travel) {
     const m=clothMesh; m.v.length=0; m.f.length=0;
     const short=e.enemy&&!e.heavy, bow=e.weapon==='bow';
-    const len=short?40:bow?53:74;
+    const len=short?40:bow?53:e.shroud?82:74;
     const streaming=running*.72+crouch*.24;
     const lateral=dot(torso[1],travel),forward=max(.13,dot(torso[2],travel));
     let prev;
@@ -2023,16 +2252,27 @@
         const swish=sin(t*3-time*2.84);
         const w=i*(14+t*(short?8:17));
         const trail=t*t*(8*swish-17+turn*22-lateral*streaming*len*.65);
-        const ragged=t===1?(j%3===0?8:j%2===1?3:0):0;
+        const ragged=e.shroud?abs(i)*t*t*10:t===1?(j%3===0?8:j%2===1?3:0):0;
         const h=32-len*t*(1-streaming*.38)+ragged+t*t*(6*abs(i)+swish*4);
         const y=-10-9*t-len*t*streaming*.77*forward+wave+t*i*4;
         const q=m.point([w+trail,y,h]);
-        if(j&&prev)m.quad(prev[j-1],prev[j],q,row[j-1],t===.95&&!e.enemy?e.trim:e.cloth);
         row.push(q);
+        if(!j||!prev)continue;
+        let dye=t===.95&&!e.enemy?e.trim:e.cloth;
+        if(e.shroud){
+          const n=abs(j-8.5);
+          if(t>.61&&n===4.5)continue;
+          dye=t===.95?ferric.oxide:n===7.5?ferric.core:n===6.5||n===.5?ferric.hem:ferric.shroud;
+        }
+        m.quad(prev[j-1],prev[j],q,row[j-1],dye);
       }
       prev=row;
     }
     draw(m,torso);
+    if(e.shroud){
+      draw(part('shroud-clasp',shroudClasp),torso);
+      if(torso[2][1]<-.23)glimmer(pos(torso,0,-18,22),'#c94106',10+sin(time*2.7));
+    }
   }
 
   // Back attachments. Each wing has a live root pivot on the shoulder blade.
@@ -2180,6 +2420,7 @@
   function weaponPose(mesh,weapon,frame,time,attack=0,icon=false){
     if(weapon==='unarmed'||weapon==='none')return;
     draw(mesh,frame);
+    if(weapon==='ironSword')glimmer(pos(frame,0,0,18),'#e04808',13+attack*7);
     if(chains.has(weapon)){
       const start=pos(frame,0,0,42);
       const rest=icon?unit(add(frame[1],frame[3],-.34)):
@@ -3353,6 +3594,9 @@
     const robes=templeColors[e.order]?[]:null;
     if(!robes)draw(e.skirt,sized(stance,legWidth,.94,crawl?.51:1.13));
     draw(e.chest,torso);
+    if(actor.gear?.styles?.chest===sealStyles.chest&&torso[2][1]>.23){
+      glimmer(pos(torso,0,18,23),'#c94106',11+sin(time*2.7));
+    }
     if(gifts&gift.marble)draw(part('marble-heart',marbleChest),torso);
     if(spiral)chaosLimbs(stance,torso,time,running,spiral,gifts&gift.marble);
     // The quiver belongs to the bow, independently of the Friend's body armour.
@@ -3631,7 +3875,7 @@
       paint(context,iconSlots.get(id),58);
       return true;
     }
-    const surfaceScale=S;
+    const surfaceScale=S,oldTilt=tilt,oldRise=rise;
     try {
       detail=true;
       S=key==='weapon'?2.1:key==='back'?2.6:4.6;
@@ -3639,6 +3883,11 @@
       lightPoints.length=0;
       const bitmap=document.createElement('canvas');
       const slot={bitmap,ctx:bitmap.getContext('2d',{willReadFrequently:true})};
+      // Look straight into the visor and belt, not down into the
+      // empty shells. The shared field projection is restored below.
+      if(gear.styles?.[key]===sealStyles[key]&&sealStyles[key]){
+        tilt=key==='boots'?.37:.22;rise=sqrt(1-tilt*tilt);
+      }
       const gearAxis=key==='boots'?1.03:1.34;
       const frontView=(x=0,y=0,z=0)=>axes([x,y,z],Z,right(gearAxis));
       const left=suit.left||suit,rightSide=suit.right||suit;
@@ -3661,13 +3910,14 @@
         case 'shield':draw(suit.offhand,frontView());break;
         case 'helm':{
           const id=gear.styles?.helm;
-          const mesh=id&&id!=='salet'?
+          const mesh=id&&id!=='salet'&&id!==sealStyles.helm?
             part('helm-icon/'+id,m=>historicHead(m,id,false,true)):suit.helmet;
           draw(mesh,frontView());
           break;
         }
         case 'chest':draw(suit.chest,frontView());break;
         case 'legs':
+          if(gear.styles?.legs===sealStyles.legs){draw(suit.skirt,frontView());break;}
           for(const [s,leg] of [[-1,left],[1,rightSide]]){
             draw(leg.thigh,frontView(s*8,0,0));
             if(gear.parts?.leftThigh!=='rags'&&gear.armor!=='rags'){
@@ -3692,8 +3942,10 @@
           break;
         case 'gloves':
           for(const [s,arm] of [[-1,left],[1,rightSide]]){
-            draw(equipment(kind,{...gear,armor:gear.parts?.leftFist||gear.armor}).bracer,
-              frontView(s*8,0,0),.53);
+            if(gear.styles?.gloves!==sealStyles.gloves){
+              draw(equipment(kind,{...gear,armor:gear.parts?.leftFist||gear.armor}).bracer,
+                frontView(s*8,0,0),.53);
+            }
             draw(arm.fist,frontView(s*8,0,-1));
           }
           break;
@@ -3709,7 +3961,7 @@
       iconSlots.set(id,slot);
       return true;
     }finally{
-      S=surfaceScale;
+      S=surfaceScale;tilt=oldTilt;rise=oldRise;
     }
   }
   window.drawItem=drawItem;
@@ -3726,7 +3978,11 @@
         if(giftMask(actor)&(gift.longarms|gift.tentacles))S=min(S,2.82);
         if(actor.gear?.devotion?.solace>24||actor.gear?.devotion?.ruin>24)S=min(S,2.79);
         if(actor.gear?.order==='bishop'||actor.gear?.order==='executioner')S=2.04;
-        if(actor.inspect&&S===3.88)S=giftMask(actor)||devotionKey(actor)?3.54:4.48;
+        if(actor.inspect&&S===3.88){
+          // Guard raises the long single-handed blade above the helmet.
+          const highGuard=actor.block&&actor.gear?.weapon==='ironSword';
+          S=highGuard||giftMask(actor)||devotionKey(actor)?3.54:4.48;
+        }
       }else S=1.82;
       // The shoulder view crops the legs outside the visible area. Use
       // the entire depth buffer for the upper body, down to the belt.

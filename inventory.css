@@ -50,6 +50,7 @@
 #inventory .rarity-1{--tone:#a9e0b0;--rim:#609567;--aura:#478b4a66}
 #inventory .rarity-2{--tone:#9fcffe;--rim:#4d89bf;--aura:#4174ac77}
 #inventory .rarity-3{--tone:#ffbe66;--rim:#e29538;--aura:#d5791b6b}
+#inventory .inv-iron{--tone:#ffbda4;--rim:#b56652;--aura:#cb53486e}
 #panel.arsenal .worn-slot{display:grid;justify-items:center;gap:.2rem;border:0;box-shadow:none;background:none;
  padding:0;font:400 var(--small)/1.12 PT,sans-serif;color:#decbb0;white-space:nowrap}
 #panel.arsenal .socket{
@@ -61,6 +62,8 @@
  position:absolute;inset:3%;width:94%;height:94%;filter:drop-shadow(0 .15rem .1rem #0009);pointer-events:none
 }
 #inventory .socket svg{inset:21%;width:58%;height:58%;stroke:#967953bb;stroke-width:1.23;fill:#9c755317;stroke-linejoin:round;stroke-linecap:round}
+#inventory .socket svg.inv-seal{inset:auto auto 0 0;width:36%;height:36%;stroke:#ffb78d;fill:#a45239;
+ background:#180f0edb;border-top-right-radius:38%}
 #panel.arsenal .worn-slot .socket{width:var(--size)}
 #inventory .occupied .socket canvas{opacity:.38}
 #panel.arsenal .worn-slot.fits .socket{border-style:dashed;border-color:#daad5d}
@@ -110,6 +113,7 @@
 #inv-notes>b{color:var(--gold);font:600 1rem Spectral,serif}
 #panel.arsenal #inv-notes button{display:flex;align-items:center;gap:.44rem;padding:.27rem .55rem;font-size:.91rem}
 #panel.arsenal #inv-notes #inv-claim{padding:.5rem .8rem;font-size:1.06rem}
+#panel.arsenal #inv-notes [data-iron-path]{border-color:#b56652;color:#ffbda4;background:linear-gradient(#482722,#1d1313)}
 #inv-notes .pic{width:1.27rem;height:1.27rem}
 #panel.arsenal #done{min-width:7.5rem;background:linear-gradient(#862e1e,#5b1c13);border-color:#d4a261;color:#fff0ce}
 .inv-training{height:14.7rem;padding:.2rem .5rem 0 0}
@@ -152,6 +156,12 @@
 .inv-effect svg{flex:none;transform:translateY(.13em);color:#87bcac}
 .inv-controls{display:grid;gap:.48rem;margin-top:auto;padding-top:.12rem}
 .inv-forge{border-top:1px solid var(--edge);padding-top:.4rem}
+.inv-blocked{color:#f5ae94;font-size:var(--small);align-self:center}
+.inv-growth{color:#eddbc4;margin-bottom:.3rem}
+.inv-growth b{color:#ffbda4}
+.inv-growth small{display:block;color:#debfa7;font-size:var(--small)}
+.inv-progress{display:flex;gap:3px;margin:0 0 .4rem}
+.inv-progress i{flex:1;height:4px;background:linear-gradient(to right,#f8916a var(--filled),#543931 var(--filled))}
 .inv-gain{display:flex;align-items:baseline;gap:.11rem .86rem;flex-wrap:wrap;color:#dec9aa;font-size:var(--small)}
 .inv-gain strong{font-size:var(--body);color:var(--tone,var(--gold))}
 .inv-gain b,.inv-new-effect{color:#94e0b4}
@@ -174,6 +184,7 @@
 #inv-confirm>svg{margin:auto;color:var(--gold);width:2.2rem;height:2.2rem}
 #panel.arsenal #inv-confirm h3{font-size:max(16px,1.26rem);margin:.6rem 0}
 #panel.arsenal #inv-confirm p{line-height:1.4;font-size:max(13px,1rem)}
+#panel.arsenal #inv-confirm p+p{margin:.65rem 0 1rem}
 #inv-confirm strong{color:#ffdd9b;display:block;padding:.57rem 0;margin:1rem 0;font-size:max(15px,1.14rem);
  background:var(--line) no-repeat top center/100% 1px,var(--line) no-repeat bottom center/100% 1px}
 #inv-confirm .inv-tools{gap:.67rem}

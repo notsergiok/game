@@ -59,3 +59,33 @@ jobs:
           gh release download "$TAG" --pattern BlackSun.html --dir "$RUNNER_TEMP/check"
           cmp BlackSun.html "$RUNNER_TEMP/check/BlackSun.html"
           gh release edit "$TAG" --draft=false --latest
+
+  pages:
+    if: github.repository == 'notsergiok/game' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check that the new version starts on GitHub Pages
+        run: |
+          url="https://notsergiok.github.io/game/?v=$GITHUB_SHA"
+          expected=$(grep '<title>' index.html)
+          for attempt in {1..18}; do
+            if curl -fsSL --max-time 12 "$url" -o "$RUNNER_TEMP/live.html" &&
+               grep -Fq "$expected" "$RUNNER_TEMP/live.html"; then
+              # The room count is empty in the HTML until startRun has built a dungeon.
+              if timeout 35s google-chrome --headless=new --disable-gpu --virtual-time-budget=1200 \
+                   --dump-dom "$url" > "$RUNNER_TEMP/game.html" 2> "$RUNNER_TEMP/chrome.log" &&
+                 grep -Fq "$expected" "$RUNNER_TEMP/game.html" &&
+                 grep -Eq 'id="mapBtn".*<b>1 / [0-9]+</b>' "$RUNNER_TEMP/game.html"; then
+                echo "Started $expected at $url"
+                exit 0
+              fi
+              tail -10 "$RUNNER_TEMP/chrome.log"
+            fi
+            sleep 10
+          done
+          echo "::error::Could not start $expected on GitHub Pages"
+          exit 1
