@@ -1,0 +1,61 @@
+name: Publish Black Sun
+on:
+  push:
+    branches: [main]
+    paths: [index.html, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: black-sun-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Read the version and check for an existing release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(python3 -c 'import re, pathlib; print("v"+re.search(r"([0-9]+(?:\.[0-9]+)+)</title>",pathlib.Path("index.html").read_text())[1])')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --json isDraft --jq '.isDraft' | grep -qx false; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify and pack
+        if: steps.version.outputs.published != 'true'
+        run: |
+          node --test tests/*.cjs
+          python3 export.py BlackSun.html
+          sha256sum BlackSun.html
+      - name: Publish the verified HTML
+        if: steps.version.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' | grep -qx true; then
+            gh release edit "$TAG" --target "$GITHUB_SHA"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --draft \
+              --title "Чёрное солнце ${TAG#v}" \
+              --notes "Скачайте [BlackSun.html](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/BlackSun.html) и откройте в браузере. Игра работает без сети."
+          fi
+          gh release upload "$TAG" BlackSun.html --clobber
+          gh release download "$TAG" --pattern BlackSun.html --dir "$RUNNER_TEMP/check"
+          cmp BlackSun.html "$RUNNER_TEMP/check/BlackSun.html"
+          gh release edit "$TAG" --draft=false --latest
