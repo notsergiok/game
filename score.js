@@ -1,7 +1,8 @@
 'use strict';
-// The two orchestrations share a 79.616 second period. They run in parallel
-// on the audio clock, so a change of intensity never seeks or restarts a cue.
-const SCORE_FILES=['explore','combat','gift','level','warden','bishop'];
+// Each chapter has its own synchronized pair. Only decode the pair for the
+// current floor. While entering the temple let the last prison chord decay.
+const SCORE_PAIRS={1:['explore','combat'],2:['nave','requiem']};
+const SCORE_CHANGE=1.35;
 const SCORE_HOLD=1.7;
 const SCORE_ACCENTS={
   // gain, time to hold the orchestra back, orchestra gain during the attack
@@ -40,19 +41,35 @@ function scoreRamp(param,start,duration,at){
     param.linearRampToValueAtTime(at(t),t);
   }
 }
-function scoreGraph(ctx,buffers,destination=ctx.destination){
+function scoreGraph(ctx,buffers,destination=ctx.destination,fade=.1){
   const stems=[],bus=ctx.createGain(),duck=ctx.createGain(),voices=new Set();
   const start=ctx.currentTime+.025;
-  bus.connect(duck).connect(destination);
+  const output=ctx.createGain();
+  output.gain.setValueAtTime(0,start);
+  output.gain.linearRampToValueAtTime(1,start+fade);
+  bus.connect(duck).connect(output).connect(destination);
+  const sources=[];
   const length=Math.min(buffers.explore.duration,buffers.combat.duration);
   for(const name of ['explore','combat']){
     const source=ctx.createBufferSource(),stem=ctx.createGain();
     source.buffer=buffers[name];source.loop=true;source.loopEnd=length;
     stem.gain.value=0;
     source.connect(stem).connect(bus);
-    source.start(start);stems.push(stem);
+    source.start(start);sources.push(source);stems.push(stem);
   }
   return {
+    retire(t){
+      // Release both decoded buffers after the crossfade. Start the old
+      // pair's fade from its actual gain even on a rapid chapter restart.
+      const level=output.gain.value;
+      output.gain.cancelScheduledValues(t);
+      output.gain.setValueAtTime(level,t);
+      output.gain.linearRampToValueAtTime(0,t+SCORE_CHANGE);
+      for(const source of sources){
+        source.onended=()=>source.disconnect();
+        source.stop(t+SCORE_CHANGE+.03);
+      }
+    },
     blend(t,span,amount){
       stems.forEach((s,i)=>scoreRamp(s.gain,t,span,at=>scoreBlend(amount(at))[i]));
     },
@@ -82,7 +99,7 @@ function scoreGraph(ctx,buffers,destination=ctx.destination){
 // A source checkout opened as file:// can't fetch its neighbouring MP3s.
 // Native media also covers browsers without an AudioContext.
 function nativeScore(media,report){
-  const loops=[media.explore,media.combat],ones=SCORE_FILES.slice(2).map(k=>media[k]);
+  const loops=[media.explore,media.combat],ones=Object.keys(SCORE_ACCENTS).map(k=>media[k]);
   let blend=()=>0,menu=()=>1,dip=()=>1;
   const play=el=>el.play()?.catch(e=>{if(e.name!=='AbortError')report(e);});
   return {
@@ -97,12 +114,14 @@ function nativeScore(media,report){
       loops.forEach((el,i)=>{el.volume=levels[i]*scale;});
     },
     clear(){ones.forEach(el=>el.pause());dip=()=>1;},
+    retire(){loops.forEach(el=>{el.pause();el.currentTime=0;});},
     pause(){loops.forEach(el=>el.pause());},
     resume(){loops.forEach(el=>{if(el.paused)play(el);});}
   };
 }
 
-function makeScore(ctx,media,initialMenu,report){
+function makeScore(ctx,media,initialMenu,report,initialChapter=1){
+  let chapter=initialChapter,playing,ready,request=0,accents;
   let current='explore',menu=initialMenu,muted=false,graph;
   let amount=()=>0,trim=()=>menu?.42:1,dip=()=>1;
   let lastCheck=-Infinity,lastThreat=-Infinity,boss,queued;
@@ -125,32 +144,42 @@ function makeScore(ctx,media,initialMenu,report){
     graph.accent(t,name,dip);cues[name]++;
   }
   function connect(output){
-    graph=output;
     const t=clock();
-    graph.blend(t,1.7,amount);graph.menu(t,.3,trim);
+    graph?.retire(t);
+    graph=output;
+    playing=chapter;
+    graph.blend(t,3.35,amount);graph.menu(t,.3,trim);
     graph.update?.(t);
     if(!muted)graph.resume?.();
     if(queued&&t-queued.t<1)accent(queued.name);
     queued=null;
   }
+  async function decode(name){
+    const response=await fetch(media[name].src);
+    if(!response.ok)throw Error('Music asset '+name+' · HTTP '+response.status);
+    return [name,await ctx.decodeAudioData(await response.arrayBuffer())];
+  }
   async function load(){
+    const token=++request;
+    if(playing===chapter)return;
+    const [explore,combat]=SCORE_PAIRS[chapter];
     if(ctx&&!(location.protocol==='file:'&&media.explore.src.startsWith('file:'))){
       try{
-        const buffers={};
-        await Promise.all(SCORE_FILES.map(async name=>{
-          const response=await fetch(media[name].src);
-          if(!response.ok)throw Error('Music asset '+name+' · HTTP '+response.status);
-          buffers[name]=await ctx.decodeAudioData(await response.arrayBuffer());
-        }));
-        connect(scoreGraph(ctx,buffers));return;
-      }catch(err){report(err);}
+        accents??=Promise.all(Object.keys(SCORE_ACCENTS).map(decode));
+        const [voices,a,b]=await Promise.all([accents,decode(explore),decode(combat)]);
+        if(token!==request)return;
+        const buffers={...Object.fromEntries(voices),explore:a[1],combat:b[1]};
+        connect(scoreGraph(ctx,buffers,ctx.destination,graph?SCORE_CHANGE:.1));
+        return;
+      }catch(err){if(token!==request)return;report(err);}
     }
-    connect(nativeScore(media,report));
+    connect(nativeScore({...media,explore:media[explore],combat:media[combat]},report));
   }
+  ready=load().catch(report);
   return {
-    ready:load().catch(report),
+    get ready(){return ready;},
     status(){
-      return {mode:current,muted,menu,cues:{...cues},blend:amount(clock()),native:!!graph?.update};
+      return {mode:current,chapter,playing,muted,menu,cues:{...cues},blend:amount(clock()),native:!!graph?.update};
     },
     accent,
     menu(open){
@@ -169,10 +198,14 @@ function makeScore(ctx,media,initialMenu,report){
         lastCheck=-Infinity;graph?.update?.(clock());graph?.resume?.();
       }
     },
-    reset(){
+    reset(nextChapter=chapter){
       const t=clock();
       lastThreat=lastCheck=-Infinity;boss=queued=null;
       switchTo('explore',t);dip=()=>1;graph?.clear(t);
+      if(nextChapter!==chapter){
+        chapter=nextChapter;
+        ready=load().catch(report);
+      }
     },
     update(run){
       if(muted)return;

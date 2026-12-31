@@ -16,9 +16,9 @@ test('Crossing into the temple keeps party progression but ends all prison comba
   h.gifts.push('longarms','grace');game.raiseSchool('solace',7);game.raiseSchool('spiral',12);
   h.perks.add('reach');game.ally.perks.add('frost');
   game.shots.push({life:1});game.hazards.push({t:.1});game.steps.push({t:1});h.swing=.26;
-  game.hasKey=true;game.elapsed=230;game.kills=11;game.pending=[3,4];game.parries=7;
+  game.hasKey=true;game.elapsed=230;game.kills=11;h.woundMisses=3;game.pending=[3,4];game.parries=7;
   assert.ok(game.enterTemple());assert.ok(!game.enterTemple());
-  assert.equal(game.chapter,2);assert.notEqual(game.seed,909);assert.equal(game.previous.seed,909);
+  assert.equal(game.hero.woundMisses,3);assert.equal(game.chapter,2);assert.notEqual(game.seed,909);assert.equal(game.previous.seed,909);
   assert.equal(game.visited.size,1);assert.equal(game.discovered.has('cell'),true);
   assert.equal(game.terrain.temple,true);assert.equal(game.terrain.at(game.hero.x,game.hero.y).room,'cell');
   assert.equal(game.hero.worn.main,nag);assert.equal(nag.rank,1);assert.equal(game.praise,17);
@@ -97,4 +97,20 @@ test('Boots drop in the chapel and forge. The bishop warns with a sequence of se
   r.hasKey=true;r.enterTemple();
   const b=r.foes.find(u=>u.order==='bishop');r.hero.x=b.x+117;r.hero.y=b.y;b.sermon=0;
   r.enemy(b,dt);assert.ok(b.casting>0);assert.ok(r.hazards.some(f=>f.seal&&f.t>1));
+});
+
+test('Footfall events land on alternating strides, with bounded cadence even in fast boots',()=>{
+  for(const speed of [365,530]){
+    const steps=[];
+    let i=0;
+    const r=new Run((kind,a)=>{if(kind==='step')steps.push([i,Math.sin(a.stride)]);},1);
+    const h=r.hero,start=h.x;
+    for(;i<360;i++)r.move(h,0,speed,dt);
+    assert.ok(steps.length>=16&&steps.length<=19);
+    assert.ok(h.x-start>speed*3.9);
+    for(let j=1;j<steps.length;j++){
+      assert.ok((steps[j][0]-steps[j-1][0])*dt>.2);
+      assert.ok(steps[j][1]*steps[j-1][1]<-.96);
+    }
+  }
 });

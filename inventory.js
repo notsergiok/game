@@ -58,13 +58,14 @@ function inventoryView(initialTab) {
   function turn(step,display=actor){
     facing[tab]=(facing[tab]+step)%16;
     const model=createModel(display);
-    model.dir+=facing[tab]*Math.PI/8;
+    model.inspect=true;
+    model.dir=(tab==='hero'?1.23:1.55)+facing[tab]*Math.PI/8;
     const ctx=$('#tryon').getContext('2d');
     // Keep the origin between the feet. Fitting the entire silhouette would
     // shrink the body whenever the player turned a polearm towards the camera.
     ctx.resetTransform();
     ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
-    const zoom=hasGift(actor,'tentacles')?2.16:2.5;
+    const zoom=hasGift(actor,'tentacles')?2.35:2.84;
     ctx.setTransform(zoom,0,0,zoom,280,hasGift(actor,'tentacles')?454:490);
     drawModel(ctx,model,.2,0);
   }
@@ -73,6 +74,80 @@ function inventoryView(initialTab) {
     return '<button class="inv-turn" data-turn="'+step+'" aria-label="'+text+'" title="'+text+'">'+
       '<svg viewBox="0 0 24 24"><path d="M4 11h16M12 4l8 7-8 7 2-7z" fill="currentColor"/>'+
       '<path d="M7 6l5 5-5 5M3 11h12" fill="none" stroke="currentColor"/></svg></button>';
+  }
+  // A stationary base and one scale per outfit keep rotations and the
+  // relative sizes of the two characters legible, even with a long spear.
+  function openStudy(){
+    const dialog=$('#inv-study');
+    const names={hero:'Узник',ally:'Друг'};
+    const views=['hero','ally'].map(key=>{
+      const a=run[key],model=createModel(a);
+      model.inspect=true;
+      return {key,model};
+    });
+    const section=({key})=>'<button data-look="'+key+'" aria-label="Рассмотреть · '+names[key]+'">'+
+      '<span class="study-title">'+names[key]+'<small>Уровень '+run[key].level+'</small></span>'+
+      '<canvas width="860" height="950"></canvas></button>';
+    dialog.innerHTML='<button class="tool close" aria-label="Закрыть">'+symbol('cross')+'</button>'+
+      '<div class="study-pair">'+views.map(section).join('')+'</div>'+
+      '<div class="study-turn">'+arrow(-1)+'<span>Повернуть</span>'+arrow(1)+'</div>'+
+      '<p>Нажмите на фигуру, чтобы приблизить</p>';
+    const pair=dialog.querySelector('.study-pair');
+    const caption=dialog.querySelector('p');
+    const ctxs=Array.from(pair.querySelectorAll('canvas'),c=>c.getContext('2d'));
+    let solo='',pointerId,startX,angle=0,dragged=false;
+    function rotate(by){
+      angle+=by;
+      views.forEach(({key,model},i)=>{
+        const c=ctxs[i];
+        if(solo&&solo!==key)return;
+        model.dir=(key==='hero'?1.18:1.92)+angle;
+        const g=model.gear;
+        const large=key==='hero'&&(g.twoHanded||g.gifts?.includes('tentacles')||g.back?.includes('Wings')||
+          Math.max(...Object.values(g.devotion||{}))>=18);
+        model.closeUp=!!solo;
+        const width=solo?1400:860;
+        if(c.canvas.width!==width)c.canvas.width=width;
+        const zoom=solo?8.6:large?4.35:5.52;
+        c.resetTransform();c.clearRect(0,0,width,950);
+        c.setTransform(zoom,0,0,zoom,width/2,solo?(key==='hero'?1190:1130):large?804:841);
+        drawModel(c,model,.2,0);
+      });
+    }
+    pair.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      startX=e.clientX;pointerId=e.pointerId;dragged=false;
+      e.target.setPointerCapture(pointerId);
+    };
+    pair.onpointermove=e=>{
+      if(pointerId!==e.pointerId||!e.target.hasPointerCapture(pointerId))return;
+      const dx=e.clientX-startX;
+      if(!dragged&&Math.abs(dx)<5)return;
+      dragged=true;startX=e.clientX;
+      rotate(dx*Math.PI/Math.max(120,pair.clientWidth*.34));
+    };
+    dialog.onclick=e=>{
+      e.stopPropagation();
+      const button=e.target.closest('button');
+      if(e.target===dialog||button?.classList.contains('close'))dialog.close();
+      else if(button?.dataset.turn)rotate(Number(button.dataset.turn)*Math.PI/8);
+      else if(button?.dataset.look&&(!dragged||!e.detail)){
+        solo=solo?'':button.dataset.look;
+        for(const child of pair.children)child.hidden=!!solo&&child.dataset.look!==solo;
+        pair.classList.toggle('solo',!!solo);
+        caption.textContent=solo?'Нажмите на фигуру, чтобы увидеть обоих':'Нажмите на фигуру, чтобы приблизить';
+        rotate(0);
+      }
+    };
+    dialog.onkeydown=e=>{
+      e.stopPropagation();
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        e.preventDefault();rotate((e.key==='ArrowLeft'?-1:1)*Math.PI/8);
+      }
+      if(e.code==='KeyI')dialog.close();
+    };
+    dialog.showModal();
+    rotate(0);
   }
   function paintIcon(node){
     const ctx=node.getContext('2d');
@@ -127,7 +202,8 @@ function inventoryView(initialTab) {
     return '<div class="inv-person"><div class="inv-outfit">'+
       '<div class="inv-rack">'+['helm','chest','legs','boots'].map(wornSlot).join('')+'</div>'+
       '<div class="inv-stage"><div class="inv-figure">'+symbol('sun')+
-      '<canvas id="tryon" width="560" height="560" aria-label="'+(tab==='hero'?'Узник':'Друг')+'"></canvas>'+arrow(-2)+arrow(2)+'</div>'+
+      '<canvas id="tryon" width="560" height="560" aria-label="'+(tab==='hero'?'Узник':'Друг')+'"></canvas>'+arrow(-2)+
+      '<button data-study title="Рассмотреть обоих героев">'+symbol('expand')+'Облик</button>'+arrow(2)+'</div>'+
       '<div class="inv-hands">'+wornSlot('main')+wornSlot('off')+'</div></div>'+
       '<div class="inv-rack">'+['back','arms','gloves'].map(wornSlot).join('')+'</div></div>'+
       '<dl class="inv-stats">'+metrics+'</dl></div>';
@@ -490,6 +566,7 @@ function inventoryView(initialTab) {
     '<button id="mira" data-person="ally"><i class="pic p1"></i>Друг<small>Ур. '+run.ally.level+'</small></button>'+
     '<button data-person="book"><i class="pic p7"></i>Кодекс</button></nav>'+
     '<div id="inv-main"></div><footer><div id="inv-notes"></div><button id="done">Готово</button></footer>'+
+    '<dialog id="inv-study" aria-label="Облик героев"></dialog>'+
     '<dialog id="inv-confirm" aria-labelledby="inv-question"></dialog></div>');
   panel.classList.add('arsenal');
   const root=$('#inventory');
@@ -514,6 +591,7 @@ function inventoryView(initialTab) {
     }
     if(button.id==='done')back();
     else if(button.id==='inv-claim')reward();
+    else if(data.study!=null)openStudy();
     else if(data.person)change(data.person);
     else if(data.turn)turn(Number(data.turn));
     else if(data.kind){category=data.kind;build();}

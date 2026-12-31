@@ -71,3 +71,20 @@
  #panel.map .note{margin-top:.34rem}
  #panel.map #dungeon{margin:.75rem auto .5rem}
 }
+
+/* Position in floor coordinates, fixed screen size for visibility on narrow maps. */
+#atlas-hero{position:absolute;z-index:5;pointer-events:none;transform:translate(-50%,-50%);
+ width:clamp(21px,2.03rem,36px);aspect-ratio:1;border-radius:50%;background:#571909;
+ border:1px solid #fff1ba;box-shadow:0 0 0 2px #311000,0 0 0 3px #ffa331,0 0 19px 4px #ff9102c9}
+#atlas-hero svg{width:100%;height:100%;overflow:visible}
+#atlas-hero::before{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid #ffd688;
+ animation:atlas-wave 2s ease-out infinite}
+@keyframes atlas-wave{0%{transform:scale(.85);opacity:.95}85%,100%{transform:scale(1.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){#atlas-hero::before{animation:none;opacity:.35}}
+#dungeon .here .pin{visibility:hidden}
+#panel.map #dungeon .place.here .room-name{background:#512308;color:#ffebb4;border-color:#ffca6d}
+#panel.map .map-key b{font:600 max(12px,.96rem) Spectral,serif;color:#ffda91}
+#panel.map .map-key b i{display:inline-grid;place-items:center;border-radius:50%;width:1.42em;height:1.42em;
+ background:#581a09;box-shadow:0 0 0 1px #ffcd6f;color:#ffdc82;margin-right:.35em;transform:rotate(-45deg)}
+@media(max-width:670px){#panel.map .map-key b{width:100%}}
+@media(max-height:500px){#atlas-hero{width:18px}#panel.map .map-key b{font-size:11px}}

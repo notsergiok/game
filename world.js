@@ -53,7 +53,7 @@ class Expedition {
     next.potions=Math.min(4,this.potions+1);
     for(const name of ['hero','ally']){
       const from=this[name],to=next[name];
-      for(const field of ['level','perks','worn','gifts','devotion','schoolPoints','max','shots']){
+      for(const field of ['level','perks','worn','gifts','devotion','schoolPoints','max','shots','woundMisses']){
         if(from[field]!==undefined)to[field]=from[field];
       }
       to.hp=Math.min(to.max,from.hp+Math.round(to.max*.35));

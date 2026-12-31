@@ -49,7 +49,7 @@ const traits = {
 };
 // Anatomical sides match the rig. The low two bits are arms (left, right),
 // followed by the two legs. Hero and companion are never dismembered.
-const severChance={cut:.30,arcane:.14,blunt:.08,pierce:.05};
+const severChance={cut:.34,arcane:.22,blunt:.18,pierce:.14,blast:.10};
 const bossLimbThresholds=[.82,.57,.34,.15];
 function attackStyleFor(e){
   const arms=e.lost&3;
@@ -87,9 +87,11 @@ class Run extends Expedition {
     a.x+=a.vx*dt; a.y+=a.vy*dt*ISO;
     const mag=Math.hypot(a.vx,a.vy);
     a.moving=clamp(mag/Math.min(a.speed*.8,180),0,1);
-    const step=Math.floor(a.stride/Math.PI);
-    a.stride+=mag*.055*dt;
-    if(a===this.hero && a.moving>.4 && Math.floor(a.stride/Math.PI)!==step){
+    // The forward foot contacts the floor at the crest of sin(stride).
+    // Keep the runner's cadence below 4.6 steps/s even with speed bonuses.
+    const step=Math.floor(a.stride/Math.PI+.5);
+    a.stride+=dt*(a===this.hero?Math.min(14.4,mag*.037):mag*.055);
+    if(a===this.hero && a.moving>.4 && Math.floor(a.stride/Math.PI+.5)!==step){
       this.event('step',a);
       if(a.worn.boots?.id==='horsemen'){
         const d=Math.atan2(a.vy,a.vx),s=step%2?11:-11;
@@ -213,15 +215,18 @@ class Run extends Expedition {
     // Projectiles already in flight and previously summoned seals persist.
     e.wind=e.swing=e.prep=e.combo=0;
     e.spin=e.salvo=false;
-    e.stun=Math.max(e.stun,e.kind==='boss'?.17:.32);
+    // Enough time to recoil, then try the new stance before the next blow.
+    // An existing stun, e.g. from a parry or hammer, still runs its course.
+    e.stun=Math.max(e.stun,.16);
+    e.cd=Math.min(e.cd,.24);
     e.attackStyle=attackStyleFor(e);
     if(bit&12)e.hopPhase=0;
     this.event('sever',e,bit,dir);
     return true;
   }
-  trySever(e,h,damageType,finisher){
+  trySever(e,h,damageType,finisher,damage=0){
     const lost=e.lost,base=severChance[damageType];
-    if(!base||lost===15)return;
+    if(!base||lost===15||e.hp<=0)return;
     if(e.kind==='boss'){
       const count=(lost&1)+(lost>>1&1)+(lost>>2&1)+(lost>>3&1);
       if(e.hp>e.max*bossLimbThresholds[count])return;
@@ -229,8 +234,18 @@ class Run extends Expedition {
     // Aim into the exposed side of the defender. A second cut on the
     // same side can only take a remaining limb.
     const dir=angle(h,e),side=diff(dir+Math.PI,e.dir);
-    const chance=base*(finisher?1.65:1)*(Math.abs(side)>1.36?1.24:1);
-    if(Math.random()>=chance)return;
+    // Count only clean, surviving melee contacts against intact opponents.
+    // Powerful weapons often get just one such contact per fight, so the
+    // guarantee follows the wielder between fights, not the target.
+    const fresh=!lost&&h===this.hero,misses=h.woundMisses||0;
+    const guaranteed=fresh&&misses>=3;
+    const impact=fresh&&damage>=e.max*.2 ? .15 : 0;
+    const chance=(base+impact)*(finisher?1.65:1)*(Math.abs(side)>1.36?1.24:1);
+    if(!guaranteed&&Math.random()>=chance){
+      if(fresh)h.woundMisses=misses+1;
+      return;
+    }
+    if(fresh)h.woundMisses=0;
     const left=Math.random()<.5+.45*Math.sin(side);
     const arm=(lost&12)===12||((lost&3)!==3&&Math.random()<.60);
     const bit=arm?(left?1:2):(left?4:8);
@@ -279,7 +294,7 @@ class Run extends Expedition {
       const hpBefore=e.hp;
       this.hit(e,h,amount,(finisher?430:145)*(style==='crush'?1.45:1));
       if(e.hp&&damageType==='blunt'&&Math.random()<.42)this.injure(e);
-      if(e.hp&&e.hp<hpBefore)this.trySever(e,h,damageType,finisher);
+      if(e.hp&&e.hp<hpBefore)this.trySever(e,h,damageType,finisher,hpBefore-e.hp);
       if(e.hp&&damageType==='cut'){
         if(!e.bleed)e.bleedTick=.93;
         e.bleed=3.02;e.bleedPower=Math.max(3,Math.round(damage*.12));
@@ -488,6 +503,7 @@ class Run extends Expedition {
       }
       for(const b of s.ally?this.foes:[this.hero,a]){
         if(b.hp<=0 || s.seen.has(b) || distance(s,b)>b.r+12 || b.entry>0 || b.dodge)continue;
+        const before=b.hp;
         s.seen.add(b);this.hit(b,s.a,s.power,50,'arrow',s.dir);
         if(s.ally){
           this.enchant(a,b,s.weapon);
@@ -495,6 +511,7 @@ class Run extends Expedition {
           if(a.perks.has('poison')){if(!b.poison)b.tick=.92;b.poison=3.02;}
           if(++a.shots%4===0 && a.perks.has('salve')){this.heal(a,6);this.heal(this.hero,6);}
           if(a.perks.has('blast')){
+            if(b.hp&&b.hp<before&&!b.lost)this.trySever(b,a,'blast',false);
             this.event('blast',b);
             for(const other of this.foes) if(other!==b && distance(b,other)<150&&!this.terrain.ray(b,other))this.hit(other,a,14,100);
           }

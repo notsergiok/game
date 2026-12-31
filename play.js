@@ -23,7 +23,7 @@ function unlock(){
   if(mix?.state==='suspended')mix.resume().catch(()=>{});
   if(!score){
     const files=Object.fromEntries(Array.from(document.querySelectorAll('audio[data-music]'),el=>[el.dataset.music,el]));
-    score=makeScore(mix,files,!!mode,err=>Reports.record('audioError',{message:String(err.message)}));
+    score=makeScore(mix,files,!!mode,err=>Reports.record('audioError',{message:String(err.message)}),run.chapter);
   }
   score.mute(false);
 }
@@ -57,7 +57,7 @@ function event(name,a,n,dir){
   const hero=a===run.hero;
   switch(name){
     case 'temple':
-      score?.reset();FX.reset();FX.marks=run.marks;$('#feed').replaceChildren();roomUI();showMedals();
+      score?.reset(run.chapter);FX.reset();FX.marks=run.marks;$('#feed').replaceChildren();roomUI();showMedals();
       Reports.save('chapter');
       show('chapter','Тёмный храм','<div class="sub">Глава II · За стенами тюрьмы</div>'+
         '<p>По свежему снегу к храму ведёт одна цепочка следов. Друг ступает рядом, но под её ногами снег не проминается.</p>'+
@@ -98,7 +98,7 @@ function event(name,a,n,dir){
       sound('block',a);FX.wave(a,'#ffecb6',137);FX.burst(a,'#ffffca',22);FX.text(a,'Твердыня','#ffecb6');break;
     case 'blink':
       sound('heavy',a,.64);FX.wave(a,'#d7a2ff',192);FX.burst(a,'#dbbbff',46,290,7);break;
-    case 'step': sound('step',a,.73);break;
+    case 'step': sound('step',a,a.worn.boots?.56:.49);break;
     case 'drop': FX.burst(a,ratingColors[n.rarity],8,120,4);break;
     case 'collect':feed('+ '+shortName(n),ratingColors[n.rarity]);sound('click',a);break;
     case 'allyItem':feed('Друг · '+shortName(n),'#86d4d1');break;
@@ -121,8 +121,8 @@ function event(name,a,n,dir){
     case 'swallow':FX.wave(a,'#ca85fa',53);FX.burst(a,'#d7adff',12,145,50);break;
     case 'sever':{
       FX.sever(a,n,dir);FX.freeze=.065;
-      const limb={1:'Левая рука',2:'Правая рука',4:'Левая нога',8:'Правая нога'}[n];
-      FX.text({...a,y:a.y-56},'− '+limb,'#ff9b7c',20);
+      const foe=a.name||({guard:'Стражник',brute:'Громила',archer:'Лучник'})[a.kind]||'Противник';
+      feed(foe+' · '+({1:'Нет левой руки',2:'Нет правой руки',4:'Нет левой ноги',8:'Нет правой ноги'})[n],'#ffb093');
       sound('heavy',a,.64);break;
     }
     case 'injury':
@@ -225,8 +225,10 @@ function hudUpdate(){
   }
 }
 function startRun(chapter=1,withIrr=false){
-  score?.reset();equipTab='hero';$('#feed').replaceChildren();
-  run=chapter===2?Run.templeStart(event,undefined,withIrr):new Run(event);Reports.begin();FX.reset();FX.marks=run.marks;showMedals();roomUI();closePanel();
+  equipTab='hero';$('#feed').replaceChildren();
+  run=chapter===2?Run.templeStart(event,undefined,withIrr):new Run(event);
+  score?.reset(run.chapter);Reports.begin();FX.reset();FX.marks=run.marks;
+  showMedals();roomUI();closePanel();
 }
 function resetInput(){
   keys.clear();holds.clear();taps={};pointer=null;stick=null;$('#stick').hidden=true;
@@ -291,7 +293,8 @@ function help(){
       ['G','Преображения. Талант даёт 1 ступень, молитва даёт 3. Во второй главе помолитесь снова, чтобы усилить первый дар или взять другой.'],
       ['Тайники','Ищите трещины с бирюзовыми искрами. Подойдите и нажмите E.'],
       ['F8','Скачать состояние и журнал боя. Снимок прошлого забега доступен на паузе.'],
-      ['M · Alt','Карта уровня. Удерживайте Alt, чтобы увидеть добычу и трещины.'],
+      ['M · Alt','Золотая стрелка на карте показывает, где вы и куда смотрите. Удерживайте Alt, чтобы увидеть добычу и трещины.'],
+      ['Колесо · + / −','Приблизить или отдалить камеру. 0 возвращает исходный обзор. В снаряжении нажмите «Облик», чтобы рассмотреть героев.'],
       ['U','Изучить талант Узника. Друг развивается сама.'],
       ['Esc · N · F','Пауза, звук и полный экран.']
     ].map(([label,txt])=>'<div><b>'+label+'</b><span>'+txt+'</span></div>').join('')+
@@ -307,6 +310,31 @@ function createModel(a){
   m.dir=a.kind==='hero'?(hasGift(a,'tentacles')?1.58:.94):1.35;m.gear=a.gear;
   return m;
 }
+function positionCompass(){
+  if(mode!=='map')return;
+  const map=$('#dungeon'),compass=$('#atlas-hero');
+  const angle=run.hero.dir-Math.PI/4;
+  const dx=Math.cos(angle)*map.clientWidth,dy=Math.sin(angle)*map.clientHeight;
+  compass.firstChild.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
+  const rect=compass.getBoundingClientRect(),top=map.getBoundingClientRect().top;
+  const labels=Array.from(map.querySelectorAll('.room-name'));
+  for(const label of labels)label.style.transform='';
+  const bounds=labels.map(label=>label.getBoundingClientRect());
+  // A lifted name fits above the room on tall maps. On short screens
+  // move it to the side of the marker in the same row instead.
+  bounds.forEach((b,i)=>{
+    if(b.left>=rect.right+4||b.right<=rect.left-4||b.top>=rect.bottom+4||b.bottom<=rect.top-4)return;
+    const above=rect.top-5-b.height;
+    const clear=above>=top-4&&
+      !bounds.some(other=>other!==b&&other.bottom>above-2&&other.top<rect.top&&other.right>b.left&&other.left<b.right);
+    if(clear)labels[i].style.transform='translateY('+(above-b.top)+'px)';
+    else{
+      const shift=b.left+b.right>innerWidth?rect.left-6-b.right:rect.right+6-b.left;
+      labels[i].style.transform='translateX('+shift+'px)';
+    }
+  });
+}
+window.addEventListener('resize',positionCompass);
 function atlas(){
   menuFrom=mode;
   const rooms=run.rooms;
@@ -314,7 +342,7 @@ function atlas(){
   const unit=25/22;
   for(const name of run.discovered){
     const room=rooms[name],[x,y]=room.pos;
-    const here=name===run.map,seen=run.visited.has(name),done=run.resolved(name);
+    const here=!run.inHall&&name===run.map,seen=run.visited.has(name),done=run.resolved(name);
     if(seen){
       // Trace only outer edges so the floor plan reads at small sizes.
       let perimeter='',interior='';
@@ -326,7 +354,7 @@ function atlas(){
           perimeter+='M'+(i+(n===0?1:0))+' '+(j+(n===1?1:0))+(n%2?'h1':'v1');
         });
       }
-      const col=here?'#ffd27d':done?'#80ccc5':'#e5bf83';
+      const col=here?'#ffc360':done?'#80ccc5':'#e5bf83';
       footprints+='<g transform="scale('+unit+')" fill="'+col+'"><path d="'+interior+'" opacity=".2"/><path fill="none" stroke="'+col+'" stroke-width=".28" d="'+perimeter+'"/></g>';
     }
     for(const to in room.doors){
@@ -344,19 +372,23 @@ function atlas(){
     const attr='class="'+cn+'" style="--hue:'+(god?.color||'#88eae1')+';left:'+x+'%;top:'+y+'%"';
     nodes+=isNext?'<button '+attr+' data-to="'+name+'">'+el+'</button>':'<div '+attr+'>'+el+'</div>';
   }
-  if(run.inHall){
-    const t=run.terrain.at(run.hero.x,run.hero.y);
-    footprints+='<circle cx="'+t.i*unit+'" cy="'+t.j*unit+'" r="1.25" fill="#ffe5a0" stroke="#351701" stroke-width=".4"/>';
-  }
+  // Invert the diamond projection without rounding to a room or tile centre.
+  // Keep the compass above the clickable room labels even at a threshold.
+  const h=run.hero,px=(h.x/200+h.y/124)*unit,py=(h.y/124-h.x/200)*unit;
+  const position=run.inHall?(run.temple?'Крытая галерея':'Тюремный ход'):run.area.title;
+  const marker='<div id="atlas-hero" role="img" aria-label="Вы здесь · '+position+'" style="left:'+px+'%;top:'+py+'%">'+
+    '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M29 16 5 5l5 11-5 11Z" fill="#ffc047" stroke="#411403" stroke-width="2"/>'+
+    '<path d="M27 16 7 7l4 9Z" fill="#fffad0"/></svg></div>';
   const current=run.states[run.map];
   const note=current.sceneResult||(current.gift?'Принят дар «'+GIFTS[current.gift].name+'». '+GIFTS[current.gift].benefit:run.temple?run.area.text:journal[run.map]);
   const secrets=run.locks.filter(s=>s.open).length;
   show('map',run.temple?'Карта храма':'Карта тюрьмы','<div class="sub"><span>Залы '+run.visited.size+' / '+run.roomCount+
     '</span><span>Тайники '+secrets+' / 2</span><span>Молитвы '+Object.values(run.states).filter(s=>s.gift).length+' / 3</span></div>'+
-    '<div id="dungeon"><svg preserveAspectRatio="none" viewBox="0 0 100 100">'+paths+footprints+'</svg>'+nodes+'</div>'+
-    '<div class="map-key"><b>◆ Вы здесь</b> <span>◆ Завершено</span> <em>◇ Не завершено</em> <i>? Неизвестно</i></div>'+
+    '<div id="dungeon"><svg preserveAspectRatio="none" viewBox="0 0 100 100">'+paths+footprints+'</svg>'+nodes+marker+'</div>'+
+    '<div class="map-key"><b><i aria-hidden="true">➤</i> Вы здесь · '+position+'</b> <span>◆ Завершено</span> <em>◇ Не завершено</em> <i>? Неизвестно</i></div>'+
     '<p>Нажмите на соседний зал, чтобы дойти до него. Движение отменит маршрут.</p>'+
     '<p class="note"><b>'+run.area.title+' · </b>'+note+'</p>');
+  positionCompass();
   for(const btn of panel.querySelectorAll('[data-to]'))btn.onclick=()=>{
     closePanel();
     run.goal=rooms[btn.dataset.to];
@@ -444,6 +476,16 @@ function release(e){
 }
 window.addEventListener('pointerup',release);
 window.addEventListener('pointercancel',release);
+// Scenery pages are cached at their display scale. Coalesce trackpad
+// bursts so a single gesture doesn't invalidate the floor every frame.
+let lastZoom=-Infinity;
+canvas.addEventListener('wheel',e=>{
+  if(mode||e.ctrlKey||e.metaKey||!e.deltaY)return;
+  e.preventDefault();
+  if(e.timeStamp-lastZoom<180)return;
+  lastZoom=e.timeStamp;
+  cameraZoom(-Math.sign(e.deltaY));
+},{passive:false});
 canvas.addEventListener('mousedown',e=>{
   if(!mode&&(e.button===0||e.button===2))press('mouse'+e.button,e.button===2?'guard':'attack');
 });
@@ -491,6 +533,9 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mode)return;
+  if(k==='Equal'||k==='NumpadAdd')return cameraZoom(1);
+  if(k==='Minus'||k==='NumpadSubtract')return cameraZoom(-1);
+  if(k==='Digit0'||k==='Numpad0')return cameraZoom(0);
   keys.add(k);
   if(k==='KeyQ')taps.drink=true;
   if(k==='KeyE')taps.use=true;

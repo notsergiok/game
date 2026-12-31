@@ -8,13 +8,20 @@ for(const name of ['stone','brick','relics','props','solace','ruin','spiral','cr
   maps[name]=new Image();
   maps[name].src='assets/'+name+'.webp';
 }
-const view={x:0,y:0,s:1,w:0,h:0,dpr:1};
+const view={x:0,y:0,s:1,w:0,h:0,dpr:1,zoom:0};
+const cameraScales=[1,1.28,1.62,2];
+function cameraZoom(change){
+  const next=change?clamp(view.zoom+change,0,cameraScales.length-1):0;
+  if(view.zoom===next)return;
+  view.zoom=next;view.s=view.base*cameraScales[next];camera(run.hero);
+}
 function resize(){
   const v=view;
   v.dpr=Math.min(window.devicePixelRatio || 1,1.65,2160/innerWidth);
   v.w=innerWidth;v.h=innerHeight;
   canvas.width=Math.round(v.w*v.dpr);canvas.height=Math.round(v.h*v.dpr);
-  v.s=Math.max(.38,Math.min(v.w/2320,v.h/1260),v.h/1910,v.w/3280);
+  v.base=Math.max(.38,Math.min(v.w/2320,v.h/1260),v.h/1910,v.w/3280);
+  v.s=v.base*cameraScales[v.zoom];
 }
 resize();window.addEventListener('resize',resize);
 function worldPoint(x,y){
@@ -67,15 +74,27 @@ const FX={
     this.marks.push([a.x,a.y,21]);
   },
   text(a,value,color='#ffe3a2',size=23){
-    this.words.push({x:a.x+rand(-19,19),y:a.y-109,c:color,v:value,t:.84,size});
+    // The archer and the hero often land hits together. Give each number
+    // its own line above the health bar, leaving room for the injury badge.
+    const foe=a.kind&&a.kind!=='hero'&&a.kind!=='ally';
+    const x=a.x+rand(-19,19);
+    let y=foe?healthBarY(a)-43:a.y-109;
+    for(let i=this.words.length-1;i>=0;i--){
+      const other=this.words[i];
+      if(Math.abs(other.x-x)>60)continue;
+      const top=other.y-(.84-other.t)*61-other.size;
+      if(y>top&&y<top+other.size+size)y=top-3;
+    }
+    this.words.push({x,y,c:color,v:value,t:.84,size});
   },
   sever(a,bit,dir){
     const arm=!!(bit&3),side=bit&5?-1:1;
-    const bearing=dir+side*rand(.52,1.27),speed=rand(138,208);
+    const bearing=dir+side*rand(.72,1.30),speed=rand(202,267);
     const z=((a.lost&12)===12&&arm)?35:arm?65:29;
     const p={x:a.x+side*Math.sin(a.dir)*15,y:a.y-side*Math.cos(a.dir)*15*ISO,z,
-      vx:Math.cos(bearing)*speed,vy:Math.sin(bearing)*speed*ISO,vz:rand(139,192),spin:rand(6,11)*side,
-      rot:bearing,bit,a,t:10,bounce:false};
+      vx:Math.cos(bearing)*speed,vy:Math.sin(bearing)*speed*ISO,vz:rand(198,241),spin:rand(6,11)*side,
+      rot:bearing,bit,a,t:10,bounce:false,notice:1.85};
+    for(const part of this.pieces)if(part.a===a)part.notice=0;
     this.burst(p,'#9b251e',12,168,z);
     this.pieces.push(p);
     if(this.pieces.length>14)this.pieces.shift();
@@ -90,11 +109,15 @@ const FX={
     });
     if(this.pieces.length)this.pieces=this.pieces.filter(p=>{
       if((p.t-=dt)<=0)return false;
+      if(p.notice>0)p.notice-=dt;
       if(p.z<=0)return true;
       const x=p.x+p.vx*dt,y=p.y+p.vy*dt;
       if(run.terrain.hits(x,y,false,3)){p.vx*=-.23;p.vy*=-.23;}
       else {p.x=x;p.y=y;}
       p.rot+=p.spin*dt;p.z+=dt*p.vz;p.vz-=772*dt;
+      if(!p.bounce&&Math.floor(p.t*16)!==Math.floor((p.t+dt)*16)){
+        this.dots.push({x:p.x,y:p.y,z:p.z,dx:p.vx*.34,dy:p.vy*.34,dz:-32,t:.4,color:'#bc3731',w:4});
+      }
       if(p.z<=0){
         if(p.bounce){p.z=0;return true;}
         p.bounce=true;p.z=1;p.vz=-p.vz*.23;p.spin*=.53;p.vx*=.4;p.vy*=.4;
@@ -179,19 +202,20 @@ function thrustFX(a,p,col){
   for(const sign of [-1,1])line(tip*.54,sign*w,tip,sign*w,col,1.8);
   line(tip,-w,tip,w,col,2);
   g.restore();
+  // The floor projects the full hit test. Keep airborne light on the actual
+  // steel, including off-hand thrusts, so a reach bonus cannot stretch it.
+  const point=weaponTip(a);
+  if(!point)return;
   const origin=thrustOrigin(a);
-  g.save();g.translate(origin.x,origin.y);g.scale(1,ISO);g.rotate(a.dir);
+  const x=(point.x-origin.x)*Math.cos(a.dir)+(point.y-origin.y)/ISO*Math.sin(a.dir);
+  if(x<18||x>length+8)return;
+  g.save();g.translate(point.x,point.y);g.scale(1,ISO);g.rotate(a.dir);
   g.globalCompositeOperation='lighter';
-  const trail=g.createLinearGradient(0,0,tip,0);
-  trail.addColorStop(0,col+'00');trail.addColorStop(.65,col+'66');trail.addColorStop(1,'#fff5d5');
-  for(const offset of w>=32&&['trident','pitchfork'].includes(s.id)?[-17,0,17]:[0]){
-    const x=tip-(offset?13:0);
-    g.globalAlpha=opacity*(offset ? .67 : 1);
-    line(tip*.15,offset,x,offset,trail,offset?4:6);
-    g.beginPath();g.moveTo(x,offset);g.lineTo(x-32,offset-6);g.lineTo(x-23,offset);g.lineTo(x-32,offset+6);
-    g.closePath();g.fillStyle=col;g.fill();
-  }
-  g.globalAlpha=opacity;glow(tip,0,34,col,.51);g.restore();
+  const trail=g.createLinearGradient(-43,0,0,0);
+  trail.addColorStop(0,col+'00');trail.addColorStop(1,'#ffedb8');
+  g.globalAlpha=opacity*extend*.73;
+  line(-43,0,0,0,trail,3);
+  glow(0,0,17,col,.41);g.restore();
 }
 function swingFX(a){
   const p=a.swing;
@@ -201,17 +225,25 @@ function swingFX(a){
   const r=isHero?(a.strike?.range||a.stats.range):a.reach;
   const col=isHero?magicColors[a.strike?.effect]||(a.strike?.style==='hell'?'#d935eb':a.strike?.style==='light'?'#fffbd9':heavy?'#ffb236':'#ffdd8e'):'#ff6638';
   if(isHero&&a.strike?.style==='thrust'){thrustFX(a,p,col);return;}
-  g.save();g.translate(a.x,a.y-36);g.scale(1,ISO);
+  // Separate the floor arc from the tiny glint at the physical blade tip.
+  const physical=isHero&&!['light','hell'].includes(a.strike?.style);
+  const point=physical&&weaponTip(a);
+  if(point)glow(point.x,point.y,16,col,Math.sin((p-.19)/.63*Math.PI)*.44);
+  g.save();g.translate(a.x,physical?a.y:a.y-36);g.scale(1,ISO);
   g.rotate(a.dir);if(a.combo===1)g.scale(1,-1);
   const part=(p-.19)/.63;
   const arc=isHero&&a.strike?a.strike.arc:heavy?(a.spin||a.perks.has('reach')?Math.PI:1.83):1.41;
   const start=-arc+2*arc*Math.max(0,part*1.52-.52), end=-arc+2*arc*Math.min(1,part*1.52);
-  g.globalAlpha=Math.sin(part*Math.PI)*.82;
+  g.globalAlpha=Math.sin(part*Math.PI)*(physical?.46:.82);
   g.globalCompositeOperation='lighter';
   const grad=g.createRadialGradient(0,0,0,0,0,r);
   grad.addColorStop(0,'transparent');grad.addColorStop(.68,'transparent');grad.addColorStop(.96,col);grad.addColorStop(1,'#ffffde');
   g.fillStyle=grad;g.beginPath();g.arc(0,0,r,start,end);g.arc(0,0,r*.58,end,start,true);g.fill();
   g.beginPath();g.arc(0,0,r+4,start-.1,end);g.lineWidth=2;g.strokeStyle=col;g.stroke();g.restore();
+}
+function healthBarY(a){
+  const boss=a.kind==='boss';
+  return a.y-((a.lost&12)===12?(boss?106:82):boss?181:a.kind==='brute'?141:124);
 }
 function actor(a,t){
   if(!a.hp){
@@ -244,7 +276,7 @@ function actor(a,t){
   swingFX(a);
   if(hero&&a.counter)label('Ответный удар',a.x,a.y-145,'#b3fffe',22);
   if(!friend){
-    const y=a.y-((a.lost&12)===12?(boss?106:82):boss?181:a.kind==='brute'?141:124);
+    const y=healthBarY(a);
     if(!boss){
       const w=a.kind==='brute'?63:51;
       g.shadowColor='#080504';g.shadowBlur=4;
@@ -301,7 +333,51 @@ function paintPiece(p){
   g.save();g.globalAlpha=Math.min(1,p.t);
   oval(p.x,p.y,21,6,'#0c0505aa');
   g.translate(p.x,p.y-p.z);if(!p.z)g.scale(1,.8);
+  if(p.z&&!p.bounce)glow(0,0,51,'#ef351b',.5);
+  g.scale(1.08,1.08);
   g.rotate(p.rot);drawSeveredLimb(g,p.a,p.bit);g.restore();
+}
+const limbNames={1:'Левая рука',2:'Правая рука',4:'Левая нога',8:'Правая нога'};
+// Keep the injury readable alongside the health bar, away from damage
+// numbers and the parry signal. The silhouette persists until death.
+function woundStatus(a,p){
+  const fresh=p?.notice>0;
+  if(!a.hp&&!fresh)return;
+  const margin=a.fatigue||a.attackRate<1?53:a.kind==='brute'?34:28;
+  const offset=margin*view.s+14;
+  const x=(a.x-view.x)*view.s;
+  let side=x<view.w/2?-1:1;
+  if(Math.min(x,view.w-x)<offset+108)side*=-1;
+  g.save();
+  g.translate(a.x,healthBarY(a)+2);
+  g.scale(1/view.s,1/view.s);
+  g.translate(side*offset,0);
+  if(!a.hp)g.globalAlpha=Math.min(1,p.notice*3);
+  if(fresh){
+    const paired=p.bit&3?(a.lost&3)===3:(a.lost&12)===12;
+    const text=paired?(p.bit&3?'Без рук':'Без ног'):'− '+limbNames[p.bit];
+    g.save();g.globalAlpha=Math.min(1,p.notice*3);
+    g.font='bold 13px PT,sans-serif';
+    const w=g.measureText(text).width+22;
+    g.fillStyle='#210c08ed';g.fillRect(0,-9,side*w,18);
+    line(0,-9,side*w,-9,'#b65037',1);
+    line(0,9,side*w,9,'#763122',1);
+    g.textAlign=side>0?'left':'right';
+    g.fillStyle='#ffc3a4';g.fillText(text,side*14,4.5);g.restore();
+  }
+  const bone='#f3dec0';
+  oval(0,0,10,10,'#210c08',fresh?'#ff9f72':'#b65037',1.2);
+  g.lineCap='round';
+  oval(0,-5.5,1.7,1.7,bone);
+  line(0,-2.5,0,2,bone,2.4);
+  for(const sign of [-1,1]){
+    // Facing the player, a fighter's own left appears on the right.
+    if(a.lost&(sign>0?1:2))line(3*sign,-3,5*sign,0,'#ff4b32',2.4);
+    else line(0,-2.5,5*sign,0,bone,1.7);
+    if(a.lost&(sign>0?4:8))line(3*sign,3,5*sign,5,'#ff4b32',2.4);
+    else line(0,2,3*sign,6,bone,1.8);
+  }
+  g.restore();
 }
 function render(run,t){
   const v=view;
@@ -396,9 +472,11 @@ function render(run,t){
   }
   for(const p of FX.words){
     g.globalAlpha=Math.min(1,p.t*3);
-    label(p.v,p.x,p.y-(1-p.t)*61,p.c,p.size);
+    label(p.v,p.x,p.y-(.84-p.t)*61,p.c,p.size);
   }
   g.globalAlpha=1;
+  for(const a of units)if(a.lost)woundStatus(a,FX.pieces.find(p=>p.a===a&&p.notice>0));
+  for(const p of FX.pieces)if(!p.a.hp&&p.notice>0&&onScreen(p.a))woundStatus(p.a,p);
   // A small pointer keeps threats and the destination legible on narrow screens.
   for(const a of [run.ally,...run.foes.filter(u=>u.alert&&u.wind),run.goal]){
     if(!a||a.hp===0)continue;

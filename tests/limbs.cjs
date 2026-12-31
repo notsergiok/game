@@ -57,6 +57,55 @@ test('Only clean contacts qualify. Cut type, finishing swing and exposed side af
   rolls([.34,.5,.9],()=>game.trySever(e,h,'cut',false));
   assert.equal(e.lost,1|8); // flank, right leg
 });
+test('A strong hit improves the first wound roll. Three misses carry across opponents',()=>{
+  const {game,h,e}=encounter();
+  rolls([.27],()=>game.trySever(e,h,'pierce',false,e.max*.2));
+  assert.equal(e.lost,1);
+  const targets=Array.from({length:5},()=>createActor('guard',h.x+80,h.y));
+  for(const target of targets){
+    target.home='cell';target.dir=Math.PI;
+    game.foes=[target];
+    rolls([.99,.8,.9],()=>game.attack(h));
+    assert.ok(target.hp>0&&target.hp<target.max);
+  }
+  assert.deepEqual(targets.map(a=>a.lost),[0,0,0,8,0]);
+});
+test('A killing blow is never downgraded to produce a sever, even after three misses',()=>{
+  const {game,h,e,events}=encounter();
+  rolls([.99,.99,.99],()=>{for(let i=0;i<3;i++)game.attack(h);});
+  e.hp=1;
+  game.attack(h);
+  assert.equal(e.hp,0);
+  assert.equal(game.kills,1);
+  assert.ok(!events.some(([name])=>name==='sever'));
+});
+test('A real cell guard survives a club wound and begins a one-handed counterattack',()=>{
+  const events=[];
+  const game=new Run((...args)=>events.push(args),52),h=game.hero;
+  const e=game.foes.find(a=>a.home==='cell');
+  Object.assign(e,{x:h.x+120,y:h.y,dir:Math.PI});
+  rolls(Array(100).fill(.08),()=>{
+    game.update(dt,{...idle,attack:true,aim:e});
+    for(let i=0;i<90&&!e.wind;i++)game.update(dt,idle);
+  });
+  assert.equal(h.worn.main.id,'club');
+  assert.equal(e.lost,1);assert.ok(e.hp>0&&e.hp<e.max);
+  assert.ok(e.wind>0&&e.attackStyle==='onehand');
+  assert.ok(events.some(([name,a])=>name==='sever'&&a===e));
+});
+test('Only an explosive arrow can take the first limb, without spending melee progress',()=>{
+  const {game,h,e}=encounter();
+  const a=game.ally;
+  Object.assign(a,{x:e.x-40,y:e.y,hp:a.max});
+  const fire=()=>{game.shoot(a,0,8);game.arrows(dt);};
+  rolls([],()=>{
+    fire();assert.equal(e.lost,0);
+    a.perks.add('blast');
+    fire();assert.equal(e.lost,1);
+    fire();assert.equal(e.lost,1);
+  });
+  assert.ok(!h.woundMisses);
+});
 test('A disarmed archer cancels the draw and closes to land a dagger strike with the surviving arm',()=>{
   const {game,h,e}=encounter('archer',212);
   for(let i=0;i<120&&e.swing<.2;i++)game.update(dt,idle);

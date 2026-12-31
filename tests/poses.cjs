@@ -105,3 +105,33 @@ test('All twelve higher ranks grow distinct attachments on each path',()=>{
     assert.equal(frames.size,13,school);
   }
 });
+
+test('Inspecting both party members changes the camera and restores the game projection',()=>{
+  const party=[
+    {kind:'hero',gear:{weapon:'club',shield:'none',helm:'bare',armor:'rags',cape:'none'}},
+    {kind:'ally',gear:{weapon:'bow',armor:'leather',styles:{main:'shortBow',chest:'hide'}}}
+  ];
+  for(const actor of party){
+    actor.dir=1.48;
+    const live=pose(actor);
+    rig.drawModel(ctx,actor,.2,0);
+    const iso=ctx.frame;
+    actor.inspect=true;
+    rig.drawModel(ctx,actor,.2,0);
+    assert.notEqual(ctx.frame.hash,iso.hash);
+    assert.ok(ctx.frame.top<iso.top,'lower camera keeps the full height of the body');
+    assert.deepEqual(pose(actor),live,'the next game frame uses the original projection');
+  }
+});
+
+test('Turning an ascended character with two polearms keeps the inspection buffer intact',()=>{
+  const actor={inspect:true,kind:'hero',gear:{
+    gifts:['longarms','tentacles','grace','horns'],devotion:{solace:30,ruin:30,spiral:30},
+    helm:'bare',armor:'rags',weapon:'pike',offhand:'naginata',shield:'none'
+  }};
+  for(const dir of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+    actor.dir=dir;
+    rig.drawModel(ctx,actor,.2,420);
+    assert.ok(ctx.frame.top<0&&ctx.frame.bottom>0);
+  }
+});

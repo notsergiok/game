@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const file=path.resolve(process.argv[2]||'../BlackSun-8.html');
+const file=path.resolve(process.argv[2]||'../BlackSun-9.html');
 const url='http://localhost/BlackSun.html';
 
 (async()=>{
@@ -42,6 +42,7 @@ const url='http://localhost/BlackSun.html';
     await page.evaluate(async()=>{await score.ready;});
     await checkErrors();
     assert.equal((await status()).native,false,'the packaged MP3s should decode in Web Audio');
+    assert.equal((await status()).playing,1);
     assert.equal((await status()).blend,0);
     assert.equal((await status()).menu,true);
     assert.equal((await status()).mode,'explore');
@@ -134,10 +135,19 @@ const url='http://localhost/BlackSun.html';
           const exit=run.doors.find(d=>d.exit);
           Object.assign(run.hero,{x:exit.x,y:exit.y});run.toggle(exit);
         });
+        await page.evaluate(()=>score.ready);
+        assert.equal((await status()).playing,2);
+        assert.equal((await status()).native,false);
         await page.click('#enter-temple');
         assert.equal(await page.evaluate(()=>run.chapter),2);
       }
     }
+    await page.evaluate(()=>{startRun(1);return score.ready;});
+    assert.equal((await status()).playing,1);
+    await page.evaluate(()=>{startRun(2,true);return score.ready;});
+    assert.equal((await status()).playing,2);
+    assert.equal((await status()).native,false);
+    await checkErrors();
     console.log('Passed: audio unlock, mute, menu, combat and release, gift, level, both boss approaches and re-entry.');
   }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

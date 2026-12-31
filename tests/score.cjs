@@ -8,7 +8,7 @@ function harness(){
   const state={performance:{now:()=>now*1000},scoreThreat:run=>run};
   vm.runInNewContext(fs.readFileSync(require.resolve('../score.js'),'utf8'),state);
   const media={};
-  for(const name of ['explore','combat','gift','level','warden','bishop']){
+  for(const name of ['explore','combat','nave','requiem','gift','level','warden','bishop']){
     media[name]={
       paused:true,starts:0,
       play(){this.paused=false;this.starts++;return Promise.resolve();},
@@ -76,4 +76,21 @@ test('boss warnings survive retreat but reset at the start of another run',()=>{
   assert.equal(step(6,threat).cues.bishop,1);
   score.reset();
   assert.equal(step(7,threat).cues.bishop,2);
+});
+
+test('native chapter changes stop both old tracks and respect silent starts',async()=>{
+  const {media,score,step}=harness();
+  score.reset(2);await score.ready;
+  assert.equal(score.status().playing,2);
+  assert.ok(media.explore.paused&&media.combat.paused);
+  assert.ok(!media.nave.paused&&!media.requiem.paused);
+  step(.1,{});step(2,{});
+  assert.ok(media.requiem.volume>media.nave.volume);
+  score.mute(true);
+  score.reset(1);await score.ready;
+  assert.ok(Object.values(media).every(el=>el.paused));
+  score.mute(false);step(6);
+  assert.equal(media.explore.starts,2);
+  assert.ok(media.nave.paused&&media.requiem.paused);
+  assert.ok(media.explore.volume>media.combat.volume);
 });

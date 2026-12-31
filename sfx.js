@@ -141,11 +141,11 @@
         chain(.173, 4, .018, .049);
         break;
       case 'step':
-        noise(0, .008, .112, 171, 66, .84, .124);
-        noise(.019, .005, .109, 355, 167, .51, .082);
-        shatter(0, 12, .087, .055);
-        noise(.03, .014, .123, 1140, 220, .83, .043);
-        chain(.049, 4, .017, .027);
+        // A padded heel, then a softer brush of the sole on dusty stone.
+        noise(0, .012, .119, random(165,216), 83, .98, .122);
+        noise(.008, .012, .082, 485, 205, .96, .067);
+        noise(random(.022,.046), .018, .126, 980, 446, .8, .031);
+        noise(.017, .009, .061, 1840, 890, .93, .014);
         break;
       case 'bow':
         noise(0, .002, .061, 3440, 660, .69, .216);
@@ -282,7 +282,7 @@
     return (name, pan = 0, volume = 1) => {
       if (!(volume > 0) || !Object.hasOwn(lengths, name)) return;
       const varied = ['step', 'hit', 'sword', 'bow'].includes(name);
-      const key = varied ? name + Math.floor(Math.random() * 3) : name;
+      const key = varied ? name + Math.floor(Math.random() * (name === 'step' ? 7 : 3)) : name;
       if (!cache.has(key)) cache.set(key, synthesize(context, name));
       const source = context.createBufferSource();
       const panner = context.createStereoPanner();
