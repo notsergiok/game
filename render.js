@@ -366,7 +366,7 @@ function actor(a,t){
     }
   }
   if(a.wind){
-    g.translate(-3*Math.cos(a.dir),0);
+    if(boss)g.translate(-3*Math.cos(a.dir),0);
     glow(0,-54,87,'#ff4a19',.43);
   }
   drawActor(g,a,t);

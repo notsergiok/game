@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const file=path.resolve(process.argv[2]||'../BlackSun-13.html');
+const file=path.resolve(process.argv[2]||'../BlackSun-14.html');
 const url='http://localhost/BlackSun.html';
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -38,6 +38,12 @@ const url='http://localhost/BlackSun.html';
     await click('[data-equip=legs]');
     assert.equal(await count('#inv-confirm[open] [data-bind]'),1);
     await page.keyboard.press('Escape');
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await reach(),before);
+    await page.mouse.move(8,8);
+    await page.hover('[data-equip=legs]');
+    assert.notEqual(await reach(),before);
+    await page.mouse.move(8,8);
     assert.equal(await reach(),before);
     assert.equal(await page.evaluate(()=>run.hero.worn.legs.id),'rags');
     await page.dragAndDrop('[data-bag="0"]','#tryon');

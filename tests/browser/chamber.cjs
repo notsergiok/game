@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const file=path.resolve(process.argv[2]||'../BlackSun-13.html');
+const file=path.resolve(process.argv[2]||'../BlackSun-14.html');
 const url='http://localhost/BlackSun.html';
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
@@ -55,8 +55,21 @@ const url='http://localhost/BlackSun.html';
       Object.assign(run.ally,{x:room.x-310,y:room.y+188});
       run.worldStep(.01);
     });
+    await page.evaluate(()=>score.ready);
+    const music=()=>page.evaluate(()=>score.status());
+    const before=await music();
+    assert.deepEqual(before.pair,['depositions','warrant']);
+    assert.equal(before.native,false);
+    assert.equal(before.phase,0);
+    const checkMovement=async phase=>{
+      await page.waitForFunction(n=>score.status().phase===n,phase);
+      const state=await music();
+      assert.equal(state.movement,[null,'knife','talons','inferno'][phase]);
+      assert.equal(state.cues.warden,before.cues.warden);
+    };
     await begin();
     await page.waitForSelector('#chamber-skip');
+    await checkMovement(1);
     await page.setViewportSize({width:390,height:844});
     await page.waitForSelector('#chamber-answer');
     assert.match(await page.textContent('#chamber-voice'),/Ты тоже из инквизиции/);
@@ -76,11 +89,14 @@ const url='http://localhost/BlackSun.html';
       await kill();
       await page.waitForSelector('#chamber');
       assert.equal((await stat()).cut.boss.phase,phase);
+      await checkMovement(phase);
       await page.waitForFunction(()=>run.cut===null);
       await page.waitForFunction(phase=>document.querySelector('#boss>span').textContent.includes(phase),phase===2?'Клыки':'Демон');
       assert.equal((await stat()).hasKey,false);
     }
     await kill();await begin();
+    await checkMovement(0);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(Reports.serialize()).log.filter(e=>e.type==='audioError')),[]);
     const after=await stat();
     assert.ok(after.states.vault.defeated);assert.equal(after.cut,null);
     assert.equal(after.kills,1);assert.equal(after.hasKey,false);

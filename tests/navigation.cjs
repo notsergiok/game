@@ -79,3 +79,18 @@ test('Stepping behind a braced guard bypasses the frontal defence. Trading blows
   assert.equal(h.energy,energy-23);
   assert.equal(h.swing,0);assert.equal(h.chain,0);assert.ok(h.break>0);
 });
+
+test('A reversing guard pivots into a turn but commits to the exact attack bearing',()=>{
+  const game=new Run(()=>{},31);
+  const h=game.hero,guard=game.foes.find(e=>e.home==='cell');
+  game.foes=[guard];game.awake=true;
+  game.ally.hp=0;game.ally.revive=99;
+  Object.assign(guard,{x:h.x+76,y:h.y,dir:0,cd:1,alert:true});
+  game.update(dt,{x:0,y:0});
+  assert.ok(Math.abs(guard.bodyDir)>0&&Math.abs(guard.bodyDir)<=dt*12);
+  assert.ok(Math.abs(guard.dir)>3);
+  guard.cd=0;
+  game.update(dt,{x:0,y:0});
+  assert.ok(guard.wind>0);
+  assert.equal(guard.bodyDir,guard.dir);
+});

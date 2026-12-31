@@ -387,6 +387,7 @@ function show(type,title,content,closable=true){
   if(closable)panel.querySelector('.close').onclick=back;
 }
 function back(){
+  if(mode==='bestiary'){pause();return;}
   if(mode==='lore'){
     if(menuFrom==='pause')pause();
     else if(menuFrom==='ironBind')ironBindDialog();
@@ -417,11 +418,12 @@ function pause(){
   show('pause','Пауза','<div class="sub">'+run.area.title+' · '+formatTime(run.elapsed)+'</div>'+
     '<div class="menu"><button class="primary" id="resume">Продолжить</button><button id="bag">Снаряжение</button><button id="route">'+(run.arena?'Уровни арены':'Карта уровня')+'</button>'+
     '<button id="guide">Управление</button><button id="audioSwitch">Звук '+(muted?'выключен':'включён')+'</button>'+
-    '<button id="lore-open">Двое в железе · Летопись</button>'+
+    '<button id="lore-open">Двое в железе · Летопись</button><button id="bestiary-open">Бестиарий</button>'+
     '<button id="log-menu">Состояние и журнал · F8</button>'+
     '<button id="act-two">Начать с Тёмного храма</button><button id="act-three">Начать с застенков</button><button id="arena-start">'+(run.arena?'Начать арену заново':'Арена · 15 уровней')+'</button><button id="again">'+(run.arena?'Вернуться в тюрьму':'Новый забег')+'</button></div>');
   $('#arena-start').onclick=arenaIntro;
   $('#lore-open').onclick=()=>openLore('pause');
+  $('#bestiary-open').onclick=openBestiary;
   $('#log-menu').onclick=Reports.menu;
   $('#act-three').onclick=()=>{
     show('confirm','Застенки инквизиции','<div class="sub">Глава III · Отдельный забег</div>'+
@@ -698,6 +700,7 @@ window.addEventListener('keydown',e=>{
   if(k==='KeyN'){toggleSound();if(mode==='pause')pause();return;}
   unlock();
   if(k==='KeyF'){toggleFull();return;}
+  if(mode==='bestiary'&&k.startsWith('Arrow')){bestiaryArrow(k);return;}
   if(!mode&&run.cut){
     if(k==='Escape'||k==='KeyP')pause();
     if(run.cut.line&&['KeyE','Space','Enter'].includes(k)){

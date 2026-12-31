@@ -36,7 +36,7 @@ function inventoryView(initialTab) {
   };
   let tab,actor,category='all',selection,drag,observer,confirming;
   const facing={hero:0,ally:0};
-  let fitting;
+  let fitting,skipHover;
   const found=item=>run.found.has(item.id);
   const codexStatus=item=>{
     if(Object.values(run.hero.worn).some(i=>i?.id===item.id))return 'На Узнике';
@@ -344,9 +344,13 @@ function inventoryView(initialTab) {
     dialog.showModal();
   }
   function promptBinding(item){
+    const hovering=$('#inv-detail [data-equip]:hover');
     compare(null);
     inspect(selection);
     $('.inv-hint').textContent=dragHint();
+    // Closing a modal can dispatch pointerenter at the button under it.
+    // Wait for the cursor to leave before offering this fitting again.
+    skipHover=hovering&&$('#inv-detail [data-equip]');
     confirming={bind:item};
     const dialog=$('#inv-confirm');
     dialog.innerHTML=symbol('sun')+'<h3 id="inv-question">Надеть «'+item.name+'»?</h3>'+
@@ -529,6 +533,7 @@ function inventoryView(initialTab) {
       detail.scrollTop+=actions.getBoundingClientRect().top-y;
   }
   function inspect(next){
+    skipHover=null;
     selection=next;
     const item=current();
     if(fitting)showOutfit(null);
@@ -562,8 +567,13 @@ function inventoryView(initialTab) {
     for(const btn of detail.querySelectorAll('[data-equip]')){
       btn.title=item.iron?'Примерить можно без последствий. Для надевания потребуется подтверждение.':
         'Наведите для примерки. Нажмите, чтобы сменить снаряжение.';
-      btn.onpointerenter=e=>{if(e.pointerType==='mouse')compare(run.preview(item,btn.dataset.equip));};
-      btn.onpointerleave=e=>{if(e.pointerType==='mouse')compare(null);};
+      btn.onpointerenter=e=>{
+        if(e.pointerType==='mouse'&&btn!==skipHover&&!confirming)compare(run.preview(item,btn.dataset.equip));
+      };
+      btn.onpointerleave=e=>{
+        if(skipHover===btn&&!confirming)skipHover=null;
+        if(e.pointerType==='mouse')compare(null);
+      };
     }
     paint(detail);
     detail.scrollTop=0;
@@ -699,6 +709,7 @@ function inventoryView(initialTab) {
     d.frame=requestAnimationFrame(scrollToModel);
   }
   function moveDrag(e){
+    if(skipHover&&!confirming&&!skipHover.contains(e.target))skipHover=null;
     const d=drag;
     if(!d||d.id!==e.pointerId)return;
     d.cx=e.clientX;d.cy=e.clientY;

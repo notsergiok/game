@@ -1020,6 +1020,67 @@
     zealot:[penance,black,bronze,31],eunuch:[indigo,violetSilk,gilt,33],
     bishop:[violetSilk,wax,gilt,53]
   };
+  // Distinct cloth in the shadow of each pleat and a lighter warp along its
+  // crest. Bind colours to the garment, so the detail moves with the cloth.
+  const habitDyes={
+    monk:[material(0x743c26,.08,.14),material(0xd48541,.08,.14)],
+    nun:[material(0x121321,.06,.12),material(0x514764,.15,.15)],
+    zealot:[material(0x6a1422,.12,.12),material(0xd44c39,.09,.16)],
+    eunuch:[material(0x161b30,.09,.12),material(0x455279,.18,.17)]
+  };
+  // Four raised strips articulate the knuckles closed over the haft.
+  function clenchedHand(m,base,edge,r=1){
+    m.loft([[-6*r,0],[-4*r,5*r,5*r,base],[2*r,5.6*r,5.9*r,base],
+      [5*r,4*r,5*r,base],[6*r,0,0,base]],8);
+    for(let i=0;i<4;i++){
+      const z=(3.53-i*2.35)*r,b=(i===3?.85:1)*r;
+      fold(m,[[-4.7*b,2*b,z,1.08*b],[-3.4*b,5.5*b,z,1.2*b],
+        [.1*b,6.14*b,z,1.17*b],[3.1*b,4.96*b,z,.86*b]],Y,base,edge,.57);
+    }
+    fold(m,[[3.2*r,-.5*r,4*r,1.58*r],[4.4*r,4*r,3.8*r,1.7*r],
+      [1*r,6.4*r,1*r,1.25*r]],Y,edge,base,.54);
+  }
+  // The choir archer wears a dark veil under the white wimple. A monk's
+  // tonsure is cut unevenly around the ears, with a split beard below it.
+  function templeFace(m,nun){
+    const skinTone=nun?linen:skinMid,shade=nun?greyFold:skinDark;
+    m.loft([[-8,6,6],[-1,6,7,shade],[3,7.4,8.5,skinTone,2.4],
+      [7,8.5,10,skinTone,1.6],[12,9.3,10.4,skinTone,.7],
+      [17,9.3,10.2,skinTone],[21,7,7.6,skinTone],[23,0,0,skinTone]],12);
+    m.loft([[5.3,1.9,.8,null,11],[6.36,1.36,2.1,skinTone,11.67],
+      [10.5,1.04,1.5,skinTone,10.53],[12,1,1,skinTone,10]],8);
+    for(const s of [-1,1]){
+      const p=(x,y,z)=>[x*s,y,z];
+      m.panel([p(1,11.9,9),p(4,11.4,11.7),p(8,7.5,10),p(4,11.6,7)],walnut);
+      m.panel([p(1.7,12.1,9.3),p(4.1,11.8,10.23),p(7,9.1,10.45),p(3.69,11.9,8.73)],scarlet);
+      m.bead(s*3.93,11.84,9.5,.61,ember,.39,.69,4);
+      fold(m,[[s*1.1,11.2,10.68,.74],[s*4.85,10.41,12.33,1.11],[s*8,6.5,11.98,.2]],Y,walnut,hair,.81);
+      if(nun){
+        fold(m,[[s*9,6.1,9,1.43],[s*5.2,11.3,5.34,1.12],[0,13,5.13,3.41]],Y,soot,sable);
+        continue;
+      }
+      m.bead(9.51*s,1.6,7,1.81,skinMid,2.2,3.59);
+      m.bead(10*s,2.3,7.4,1.21,skinDark,1.58,2,4);
+      fold(m,[[s*7.3,7.1,8.2,.26],[s*5.15,10.29,6.89,1.14],[s*4,10.85,3.85,.1]],Y,skinDark,skinMid);
+      fold(m,[[0,11.56,4.28,.86],[s*3.01,11.28,4.2,1.42],[s*4.8,11,1.17,.71]],Y,hair,walnut,.8);
+      for(let i=0;i<3;i++){
+        const x=s*(i*2.45+.96),y=11.97-i*.71;
+        fold(m,[[x,y,1.59,1.92],[x*.75,y+.1,-2,2.1],
+          [x*.48+.5*s,y+1,-9+i*2.17,.16]],Y,i===2?walnut:hair,i===1?hazel:auburn,.64);
+      }
+    }
+    if(nun){
+      m.loft([[-6,9,9],[-2,9,11,soot,3],[3,9.4,12,midnight,2],[6,9.5,12,soot,1.4]],9);
+      return;
+    }
+    m.loft([[11.5,10,11],[14,11,12,hair],[17,10.63,11.8,hair],[18.6,8.6,9.21,hair]],14);
+    for(let i=0;i<16;i++){
+      const a=i*PI/8,x=sin(a),y=cos(a);
+      fold(m,[[8*x,8.9*y,18.42,.84],[10.5*x,11.68*y,16.87,2.08],
+        [11*x,12*y,14.4,2.15],[9.46*x,10.7*y,10+2.6*y+cos(i*4),.15]],
+        [x,y,.46],i%3?hair:walnut,i%3?auburn:hair,.48);
+    }
+  }
   function templeSuit(kind,gear){
     const order=gear.order,bishop=order==='bishop',nun=order==='nun',
       monk=order==='monk',zealot=order==='zealot',eunuch=order==='eunuch';
@@ -1028,6 +1089,7 @@
     const key='temple/'+order+'/'+kind+'/'+weapon;
     if(cache.has(key))return cache.get(key);
     const [cloth,facing,trim]=templeColors[order];
+    const [shadow,lit]=habitDyes[order]||[cloth,cloth];
     const suit={...equipment(kind,{weapon:monk||bishop?'unarmed':weapon}),
       key,order,weapon,cloth,trim,twoHanded:monk||bishop||eunuch,back:bishop?'cape':'none'};
     const piece=(id,build)=>part('vestments/'+order+'/'+id,build);
@@ -1037,6 +1099,12 @@
       if(!bishop){
         m.bead(0,0,67,6.4,steel,6.4,8);
         band(m,67,7.6,brass,3);
+        for(const s of [-1,1]){
+          fold(m,[[s*2.9,0,45,1.56],[s*3.1,0,51,2.4],[s*4.3,0,61,1.2]],
+            [s,0,0],brass,gilt);
+          m.rod([0,0,67],[s*8.6,0,67],2.42,brass,1.45);
+          m.rod([s*8,0,67],[s*2.4,0,77],1.53,gilt,.49);
+        }
         return;
       }
       // The bishop carries a cage shaped like the eclipsed sun.
@@ -1055,41 +1123,75 @@
       }
     });
     suit.helmet=piece('cowl',m=>{
-      const face=eunuch?cadaver:bishop?bone:monk?skinMid:black;
-      m.loft([[-8,6,6],[-1,6.5,7,face],[3,8.2,9.6,face,2],[11,10,11,face,1],
-        [16,9.6,10.4,face],[21,7,7.6,face],[23,0,0,face]],10);
-      if(monk||eunuch||bishop){
-        m.bead(0,11.4,6.11,1.75,face,2.7,3.19);
-        m.rod([-3,11.4,3],[3,11.4,3],.63,black);
-        for(const s of [-1,1])m.bead(9.72*s,0,7,1.82,face,2.2,3.8);
+      if(monk||nun)templeFace(m,nun);
+      else{
+        const face=eunuch?cadaver:bishop?bone:black;
+        m.loft([[-8,6,6],[-1,6.5,7,face],[3,8.2,9.6,face,2],[11,10,11,face,1],
+          [16,9.6,10.4,face],[21,7,7.6,face],[23,0,0,face]],10);
+        if(eunuch||bishop){
+          m.bead(0,11.4,6.11,1.75,face,2.7,3.19);
+          m.rod([-3,11.4,3],[3,11.4,3],.63,black);
+          for(const s of [-1,1])m.bead(9.72*s,0,7,1.82,face,2.2,3.8);
+        }
       }
+      if(monk)return;
       if(eunuch){
         // A heavy, blind brass visor on a shaven head.
         m.loft([[6,10.6,12.7],[7.4,11.5,13.9,gilt],[14,11.6,13.6,brass],[15,11.4,13.5,gilt]],12);
         disc(m,0,13.4,10,4.1,ruby,gold);
-        for(const s of [-1,1])m.rod([s*10,0,5],[s*12,1,-1.4],1.6,gilt,2.2);
+        for(const s of [-1,1]){
+          m.rod([s*10,0,5],[s*12,1,-1.4],1.6,gilt,2.2);
+          fold(m,[[s*5,12,15,2],[s*6,11.9,18,1.87],[s*3,9,20,.14]],Y,bronze,gold);
+          m.rod([s*5.2,12.4,5.6],[s*3.81,10.98,1.55],1.42,greyFold,.12,4);
+        }
+        for(let i=2;i<=14;i++){
+          const a=i*PI/8,x=sin(a),y=cos(a);
+          fold(m,[[x*11.8,y*14,7.5,.17],[x*11.84,y*14.1,10.73,1.46],
+            [x*11.86,y*14.15,13.87,.17]],[x,y,0],walnut,bronze,.42);
+        }
         return;
       }
-      for(const s of [-1,1]){
+      if(!nun)for(const s of [-1,1]){
         m.rod([1.3*s,12.1,8],[7.5*s,10,10.5],2.35,black,1.65);
         m.rod([1.6*s,13.68,8],[6.4*s,11.3,9.6],1.07,red,.59);
       }
-      if(monk){
-        m.loft([[10,10,11],[13,11.2,12.2,hair],[17,10,10.7,hair],[18,7,8,hair]],12);
-        for(const s of [-1,1])m.rod([s*8,6,9],[s*5,8,-2],1.93,hair,2.47);
-        m.rod([0,9,2],[0,11,-10],5.12,hair,.93);
-      }else if(nun){
+      if(nun){
         m.loft([[-8,18,16],[-3,14,14,wax],[4,12,13,wax],[14,11,13,wax],[20,8,8,wax]],
           12,[O,X,Y,Z],.69,tau-.69);
         m.loft([[12,11.8,14],[16,12,14,wax],[20,10,13,wax],[22,0,0,wax]],12);
         m.loft([[-34,21,17,null,-8],[-30,19,17,greyFold,-9],[0,14,15,soot,-3],
           [17,14,15,soot],[22,11,12,soot],[25,0,0,soot]],12,[O,X,Y,Z],.92,tau-.92);
         m.loft([[17,13.8,15],[19,13,14,soot],[24,10,11,soot],[25,0,0,soot]],12);
+        for(const s of [-1,1]){
+          fold(m,[[s*9,8,19,.68],[s*9.41,10,14,1.12],[s*9.84,10.53,3,1.5],
+            [s*15.51,7.52,-6,2.21]],Y,linen,wax,.51);
+          fold(m,[[s*12,7,19,.5],[s*13,8,10,1.73],[s*14.9,8,-4,1.51],
+            [s*19,3,-19,.41]],[s,1,0],lit,greyFold,.33);
+          for(let j=0;j<3;j++){
+            const a=j*.42,x=s*sin(a+.27),y=-cos(a+.27);
+            fold(m,[[x*7,y*8,24,.36],[x*13,y*15,18,2.27],[x*15,y*16-3,-1,2.38],
+              [x*19,y*18-9,-30+8*sin(j*4),3.71]],[x,y,0],shadow,lit,.64);
+          }
+        }
+        fold(m,[[0,15,16,.47],[0,15,20,1.96],[0,12,23,.32]],Y,steelLight,moonstone,.26);
       }else if(zealot){
         m.loft([[-7,15,13],[8,13,14,cloth],[17,12.7,14,cloth]],
           12,[O,X,Y,Z],.59,tau-.59);
-        m.loft([[12,13,14],[19,12.2,14,cloth],[34,6.6,8,cloth,-2],[48,0,0,cloth,-9]],9);
+        m.loft([[12,13,14],[19,12.2,14,cloth],[29,8.4,10,cloth,-1],
+          [37,6.2,7,cloth,-4],[44,3.1,3.5,cloth,-10],[46,0,0,cloth,-16]],11);
+        for(let j=0;j<9;j++){
+          const a=j*tau/9,x=sin(a),y=cos(a);
+          fold(m,[[x*13,y*14,14,.34],[x*12.23,y*14.36,19,1.75],
+            [x*8.9,y*10-1,29,1.94],[x*6.28,y*7-4,37,1.21],[x*2.6,y*3-11,44,.1]],
+            [x,y,.54],j%2?shadow:wine,j%2?cloth:lit,.52);
+        }
         for(const s of [-1,1]){
+          fold(m,[[0,14.4,19,.7],[s*7,12.5,21,1.44],[s*12,2,24,.36]],
+            [[0,1,.41],[s*.5,1,.53],[s,0,.4]],bronze,gilt,.57);
+          for(let j=0;j<3;j++){
+            const x=(j*2+2)*s,y=16.95-j*1.12;
+            m.rod([x,y,-.6+j*.92],[x,y-.45,5.5+j*.78],.69,walnut,.41,4);
+          }
           m.panel([[0,15,8],[s*8,12,12],[s*9,11,1],[0,16,-3]],brass);
           m.rod([0,16,12],[s*9,11,17],1.28,gilt,1);
         }
@@ -1118,8 +1220,40 @@
       m.loft([[-3,15,11],[6,15,11,base],[18,19,13,base],
         [26,21,13,base],[32,16,11,base],[35,7,7,base]],10);
       m.loft([[-1,16,12],[2,16,12.3,facing],[5,16,12.2,trim]],10);
+      if(!bishop&&!eunuch){
+        for(const s of [-1,1]){
+          // Surplice and scapular gather into a girdle at the waist.
+          fold(m,[[s*13,9.7,22,.95],[s*11,10.64,16,2.41],[s*7,11,8,1.38],
+            [s*9,10,3,.78]],Y,shadow,lit,.76);
+          fold(m,[[s*13,-10,28,2.29],[s*8,-12,21,2.48],[s*10,-10.54,10,1.67],
+            [s*6,-11,3,.57]],[s*.32,-1,0],shadow,lit);
+          fold(m,[[s*17,-7,26,.67],[s*9,-13,22,1.43],[0,-14,18,1.34]],
+            [s*.38,-1,0],facing,trim,.51);
+          if(!nun)fold(m,[[s*3.74,-13.7,19,1.36],[s*3.68,-13.4,13,2.26],
+            [s*3.81,-12.1,4,2.16],[s*3.94,-13,-7-s*2,.15]],[0,-1,0],facing,shadow,.19);
+        }
+        m.loft([[1,16.3,12.57],[3,16.48,12.88,hide],[4,16.41,12.7,leather]],12);
+        m.bead(0,12.46,2.58,3.35,trim,1.9,2.73,6);
+      }
       if(eunuch){
-        for(const s of [-1,1])m.bead(s*9,10,22,11,cadaver,6.21,8);
+        for(const s of [-1,1]){
+          m.bead(s*9,10,22,11,cadaver,6.21,8);
+          for(let j=0;j<3;j++){
+            const z=8+3.1*j;
+            fold(m,[[s*4,-13,z,.59],[s*9,-11.5,z+2,1.9],[s*16,-7,z+5,.21]],
+              [s*.34,-1,0],greyFold,cadaver,.62);
+          }
+          fold(m,[[s*14,-9,30,1.9],[s*8,-12,23,3.05],[s*2,-13,17,1.75],
+            [s*9,-10,4,2.43]],[s*.25,-1,0],violetSilk,slate);
+          m.rod([s*13,-10.42,28],[s*5,-14,18],1.07,brass,.58);
+          fold(m,[[s*16,10.05,22,.44],[s*10.83,15.77,18,1.08],[s*5,13.43,17,.14]],
+            Y,greyFold,ashShade);
+          for(let j=0;j<3;j++){
+            const z=8+2.72*j;
+            fold(m,[[s*10,8.85,z,.27],[s*8,10.6,z+.21,1.21],[s*1.6,12.35,z+1,.04]],
+              Y,greyFold,cadaver);
+          }
+        }
         m.loft([[27,21,15],[30,20,14,gilt],[33,16,12,brass],[35,11,10,gilt]],10);
         m.rod([15,11,31],[-12,17,7],3.82,facing);
       }else{
@@ -1148,6 +1282,11 @@
       const r=eunuch?12:bishop?14:9,base=eunuch?cadaver:cloth;
       m.loft([[-8,r,r],[-6,r+1,r+1,trim],[0,r,r,base],
         [5,r*.89,r*.89,base],[10,0,0,base]],9);
+      if(!bishop&&!eunuch)for(let i=0;i<8;i++){
+        const a=i*PI/4,x=sin(a),y=cos(a);
+        fold(m,[[x*3,y*3,8,.35],[x*7.9,y*7.9,5,1.97],
+          [x*9.3,y*9.3,.24,1.82],[x*9.54,y*9.54,-6,.43]],[x,y,.43],shadow,lit,.52);
+      }
       if(bishop){
         m.loft([[1,15],[3,15,15,gilt],[7,11,11,wax],[10,4,4,gilt],[11,0,0,gilt]],9);
         m.bead(0,0,11,3.64,ruby,3.64,2.82);
@@ -1155,20 +1294,120 @@
       if(eunuch){
         for(let j=0;j<3;j++)m.rod([-7+j*4.2,10.2,4],[-1+j*4.2,11,-4],.87,blood,.28,4);
         m.loft([[-8,12.7],[-6,13,13,gilt],[-3,12.84,12.84,brass]],10);
+        for(let i=0;i<8;i++){
+          const a=i*PI/4,x=sin(a),y=cos(a);
+          fold(m,[[x*13.4,y*13.4,-5,.9],[x*13.2,y*13.2,-1,2.13],
+            [x*11.4,y*11.4,4,.18]],[x,y,.26],brass,gilt);
+        }
       }
     });
     suit.sleeve=piece('sleeve',m=>{
       const base=eunuch?cadaver:cloth;
-      m.loft([[-3,8],[-1,9,9,trim],[3,9,9,base],[16,8.5,8.5,base],[20,7,7,base]],8);
+      if(bishop)m.loft([[-3,8],[-1,9,9,trim],[3,9,9,base],[16,8.5,8.5,base],[20,7,7,base]],8);
+      else if(eunuch){
+        m.loft([[-3,7],[-1,7.7,7.7,brass],[3,7.2,7.2,greyFold],
+          [10,8.71,9.3,base],[16,8.3,8.62,base],[20,7,7,base]],9);
+        fold(m,[[1,7.78,1,.6],[2,9.7,8,2.53],[1,8.41,16,.47]],Y,greyFold,cadaver);
+      }else{
+        m.loft([[-2,7],[0,8,8,shadow],[3,8.4,8.4,cloth],[5,7.43,7.43,lit],
+          [7,7.29,7.29,shadow],[14,8.45,8.45,cloth],[20,7,7,base]],8);
+        for(const s of [-1,1])fold(m,[[s*6,5,11,.48],[s*7.6,1,9,1.86],[s*6,-4,7,.6]],
+          [s,0,.33],shadow,lit,.61);
+      }
     });
     suit.bracer=piece('cuff',m=>{
       const base=eunuch?cadaver:cloth;
       m.loft([[0,5],[4,6,6,facing],[7,7,7,trim],[16,8,8,base],[21,7.3,7.3,base]],8);
+      if(!bishop)for(let i=0;i<6;i++){
+        const a=i*PI/3,x=sin(a),y=cos(a);
+        fold(m,[[x*6.86,y*6.86,7,.35],[x*7.64,y*7.64,13,1.52],
+          [x*7.9,y*7.9,18,.48]],[x,y,0],eunuch?greyFold:shadow,eunuch?cadaver:lit);
+      }
     });
+    if(!bishop){
+      suit.fist=piece('fingers',m=>clenchedHand(m,eunuch?greyFold:walnut,eunuch?cadaver:leather));
+      suit.shin=piece('wraps',m=>{
+        const dye=eunuch?slate:shadow;
+        m.loft([[0,5],[3,5.7,5.7,hide],[5,5.91,5.91,leather],[12,6.8,6.8,dye],
+          [17,6.92,6.92,dye],[18,6.85,6.85,trim],[24,5.93,6,dye]],8);
+        for(const s of [-1,1]){
+          fold(m,[[s*5.65,0,4,.79],[s*4.27,4.84,7,1.02],[0,6.76,10,1.37],
+            [-s*5.17,4.39,13,1.14],[-s*6.99,0,15,.71]],Y,hide,leather,.38);
+        }
+      });
+    }
     cache.set(key,suit);
     return suit;
   }
+  // The lower folds follow the knee and the ankle or the remaining thigh.
+  const pleats=Array.from({length:25},(_,i)=>{
+    const a=PI*i/12,x=sin(a),y=cos(a);
+    return {x,y,k:sat(.5+x*1.5),rise:cos(3*a),swing:sin(3*a),fold:cos(8*a),side:sin(8*a)};
+  });
+  function choirHem(e,stance,legs,time,running){
+    const [cloth,facing,trim,length]=templeColors[e.order],[shadow,lit]=habitDyes[e.order];
+    const m=clothMesh;m.v.length=m.f.length=0;
+    const [,side,front]=stance,twist=sin(time*2.9),sway=cos(time*2.9);
+    const bend=min(.58,29/length),thread=e.order==='nun'?wine:trim;
+    // The lozenge is woven into both centre strips. Each half follows its
+    // own knee in a lunge or a one-legged hop.
+    const blendPoint=(a,b,f)=>{
+      const v=m.v,t=1-f;
+      return v.push(v[a]*t+v[b]*f,v[a+1]*t+v[b+1]*f,v[a+2]*t+v[b+2]*f)-3;
+    };
+    function stitch(tip,edge,centre,hem){
+      const base=blendPoint(centre,hem,.32),inner=blendPoint(centre,hem,.54);
+      const outer=blendPoint(centre,hem,.78),mid=blendPoint(centre,tip,.36);
+      const high=blendPoint(centre,tip,.69);
+      m.face(mid,centre,base,thread);
+      m.face(mid,base,inner,facing);
+      m.face(mid,inner,high,facing);
+      m.face(high,inner,outer,thread);
+      m.face(high,outer,tip,thread);
+      m.face(tip,outer,edge,facing);
+      m.face(edge,outer,hem,facing);
+    }
+    let prev;
+    for(const t of [0,.24,bend,.84,.9,.946,1]){
+      const l=legs[0],r=legs[1],h=t*length/29;
+      const left=h<=1?lerp(l[0],l[1],h):lerp(l[1],l[2],h-1);
+      const right=h<=1?lerp(r[0],r[1],h):lerp(r[1],r[2],h-1);
+      const row=[];
+      for(let i=0;i<=24;i++){
+        const {x,y,k,rise,swing,fold,side:ridge}=pleats[i];
+        const crease=(fold+.27*ridge*twist*t)*(.93+t*1.34);
+        const travel=t*t*(swing*sway+rise*twist);
+        const a=x*(9.26+5.33*t+crease),b=y*(12.42+4.4*t+crease)-running*t*t*1.92;
+        const lift=3.16-2*t+1.6*travel+running*t*t*1.5;
+        const q=m.v.push(left[0]*(1-k)+right[0]*k+side[0]*a+front[0]*b,
+          left[1]*(1-k)+right[1]*k+side[1]*a+front[1]*b,
+          left[2]*(1-k)+right[2]*k+side[2]*a+front[2]*b+lift)-3;
+        row.push(q);
+        if(!prev||!i)continue;
+        const j=min(i,25-i);
+        const mat=t===.946?trim:t===.9?shadow:j<=2?facing:
+          j===3&&t<.84?shadow:i%3===2?shadow:i%3===0?cloth:lit;
+        if(j===1&&(t===bend||t===.84)){
+          const u=i===1?0:24,v=i===1?1:23;
+          const start=t===bend?prev:row,end=t===bend?row:prev;
+          stitch(start[u],start[v],end[u],end[v]);
+          continue;
+        }
+        if(j===2||j===11){
+          // A single woven thread along each side of the panel.
+          const inner=j===2?i>12:i<12;
+          const u=inner?i-1:i,v=inner?i:i-1;
+          const a=blendPoint(prev[u],prev[v],.23),b=blendPoint(row[u],row[v],.23);
+          m.quad(prev[u],a,b,row[u],trim);
+          m.quad(a,prev[v],row[v],b,mat);
+        }else m.quad(prev[i-1],prev[i],q,row[i-1],mat);
+      }
+      prev=row;
+    }
+    draw(m,[O,X,Y,Z]);
+  }
   function robe(e,stance,legs,time,running){
+    if(habitDyes[e.order])return choirHem(e,stance,legs,time,running);
     const [cloth,facing,trim,length]=templeColors[e.order];
     const m=clothMesh;m.v.length=m.f.length=0;
     const [,side,front]=stance;
@@ -1224,6 +1463,22 @@
           m.loft([[11,11,12],[12,24,24,funeral],[14,24,24,trim],[17,12,12,funeral],
             [20,12,12,lining],[21,12,12,trim],[31,8,8,funeral],[32,0,0,slate]],12);
           disc(m,0,10,23,4.2,ruby,gilt);
+          // A split black feather bound into the hatband catches the light
+          // when the pikeman lowers the shaft and turns his head.
+          for(let j=0;j<3;j++){
+            const t=j*2.7;
+            fold(m,[[-11,1,18,1.35],[-16,1-t,26,2.14],[-20,1-t*2,36-t,4.43],
+              [-22,-10-t*2,43-t,3.83],[-25-t,-24-t,39-t,.07]],
+              [[-1,.54,0],[-1,.61,.14],[-1,.69,.32],[-1,.23,.7],Z],
+              j===0?oxblood:sable,j===0?rust:slate,.37);
+          }
+          m.rod([-12,2,20],[-22,0,36],.94,oldGold,.23,4);
+          for(let j=0;j<8;j++){
+            const a=j*PI/4,x=sin(a),y=cos(a);
+            fold(m,[[x*11.83,y*11.83,17,.74],[x*23.4,y*23.4,14,.32]],[x,y,1],walnut,brass);
+            fold(m,[[x*11.84,y*11.84,20,.62],[x*8,y*8,31,1.17],[0,0,32,.1]],
+              [x,y,.78],maskBlack,slate);
+          }
         }else{
           m.loft([[-8,17,17],[2,14,16,lining],[15,14,17,lining],[21,13,14,lining],
             [24,11,11,lining,-2],[28,0,0,lining,-6]],12,[O,X,Y,Z],.6,tau-.6);
@@ -1234,14 +1489,32 @@
               linen,wax,.47);
             m.rod([s*8,13,16],[s*11,14,4],.66,oldGold,.52);
           }
+          // A double row of padded folds frames the hood, down to the
+          // neck. Raised darts in the back keep it off the shoulder caps.
+          for(let j=0;j<9;j++){
+            const a=(j-4)*.49,x=sin(a),y=-cos(a);
+            fold(m,[[x*15,y*16,-6,.43],[x*14.36,y*16.85,3,2.16],
+              [x*14,y*17.11,15,2.59],[x*11.32,y*13.4-2,24,1.62],
+              [x,y-6,28,.32]],[x,y,.46],linen,j%2?wax:ashen,.6);
+          }
           m.rod([0,17,13],[0,13,22],2,oxblood,1.7);
           m.rod([-4,15,19],[4,15,19],1.3,oxblood);
         }
         for(const s of [-1,1]){
           const a=[s*10,10,13],b=[s*9,11,1],c=[0,24,-7],d=[0,17,14];
-          m.panel([a,b,c,d],pike?brass:steelLight);
-          m.rod([s*2,18.3,8],[s*9,12.3,10],2,black,1.6);
-          m.rod([s*2,19.5,8],[s*8,13.4,10],.82,scarlet,.68);
+          const cheek=[s*4.85,18.34,3];
+          m.panel([a,b,cheek],pike?iron:pewter);
+          m.panel([a,d,cheek],pike?bronze:steelLight);
+          m.panel([b,c,cheek],dark);
+          m.panel([d,c,cheek],pike?brass:steel);
+          m.rod([s*2,18.94,8],[s*9,12.3,10],2,black,1.6);
+          m.rod([s*2,20.23,8],[s*8,13.4,10],.97,scarlet,.68);
+          fold(m,[[s*1.17,20.09,10.05,.41],[s*6,16.75,11.44,1.61],[s*10.4,9.43,13.86,.52]],
+            [s*.6,1,.4],trim,pike?gilt:silver);
+          for(let i=0;i<3;i++){
+            const x=6.9-i*1.4,y=16.95+i*1.56;
+            m.rod([s*x,y,2.04-i*1.05],[s*x,y+.41,4.74-i*.86],.6,black,.71,4);
+          }
           m.rod(b,c,.9,trim);
         }
         m.rod([0,17,14],[0,24,-7],1.2,trim,.44);
@@ -1255,6 +1528,17 @@
           m.rod([s*4,15,21],[s*4,13,0],.85,trim);
           for(let j=0;j<3;j++)m.bead(s*7,14,7+j*5,1.16,gilt);
         }
+        for(const s of [-1,1]){
+          fold(m,[[s*20,5,28,.18],[s*17,12,24,3.43],[s*12,13,15,2.31],
+            [s*12,11,7,.35]],Y,slate,funeral,.68);
+          fold(m,[[s*16,-6,26,.36],[s*20,1,34,2.9],[s*14,7,37,3.72],
+            [s*10,8,35,.18]],[[s,-1,0],[s,0,.7],[s,.4,1],Z],funeral,lining,.66);
+          m.rod([s*19,3,36],[s*8,12,32],1.17,trim,.54,4);
+          // A pair of engraved edges follows the full cut of each lapel.
+          fold(m,[[s*14,12,30,1.31],[s*9.6,14.22,23,1.89],[s*9.5,13.51,14,1.63],
+            [s*10.1,12.45,3,.18]],Y,pike?wine:linen,lining,.63);
+        }
+        m.loft([[-1,17,13],[1,17.41,13.61,leather],[4,17.16,13.57,hide],[5,16,13,trim]],10);
         disc(m,0,15,22,5,black,trim);
         m.rod([0,20,17],[0,20,26],.94,oldGold);
         m.rod([-3,20,23],[3,20,23],.97,oldGold);
@@ -1263,7 +1547,10 @@
         m.loft([[-7,18,14],[0,17,12,funeral],[4,16,12,hide],[5,15,12,trim]],10);
         for(const s of [-1,1]){
           fold(m,[[s*9,11,1,6],[s*14,13,-12,6],[s*17,10,-29,3.8],[s*16,9,-33,.2]],Y,lining,lining,.15);
-          m.rod([s*12,10,0],[s*22,8,-27],.84,trim);
+          fold(m,[[s*13,10,0,.91],[s*19,12,-12,1.46],[s*21.2,9,-28,.75]],Y,trim,trim,.73);
+          fold(m,[[s*5,12,1,.52],[s*9,14,-12,1.12],[s*15,11,-29,.61]],Y,trim,trim,.73);
+          fold(m,[[s*14,14,-13,.71],[s*16,13,-21,2.15],[s*17,11,-26,.21]],Y,funeral,pike?brass:oxblood);
+          m.rod([s*12,13.66,-17],[s*19,13.3,-17],.94,pike?brass:oxblood,.64,4);
         }
         disc(m,0,12,1,4,oxblood,trim);
       });
@@ -1272,6 +1559,16 @@
           const z=i*5-9,r=9+i;
           m.loft([[z,r,r],[z+1.6,r+.4,r+.4,trim],[z+5,r-1,r-1,i===2?lining:slate],
             [z+9,0,0,i===2?lining:slate]],9);
+        }
+      });
+      suit.fist=piece('fingers',m=>clenchedHand(m,walnut,iron));
+      suit.bracer=piece('vambrace',m=>{
+        m.loft([[0,4.8],[3,5.3,5.3,hide],[4,5.49,5.49,trim],[14,7.23,7.23,slate],
+          [15,7.38,7.38,trim],[18,6.41,6.41,lining],[21,6,6,funeral]],9);
+        for(let i=0;i<6;i++){
+          const a=i*PI/3,x=sin(a),y=cos(a);
+          fold(m,[[x*5.58,y*5.58,4,.41],[x*7,y*7,12,2.36],[x*7.32,y*7.32,14,.06]],
+            [x,y,0],dark,trim,.42);
         }
       });
       if(pike)suit.hand=piece('lancet',m=>{
@@ -1296,7 +1593,22 @@
           m.rod([x,17-i*i*.57,11],[x,16.3-i*i*.57,16],1.42,black);
         }
         m.loft([[-6,13,14],[-4,14,15,brass],[-1,14,15,dark]],10);
-        for(const s of [-1,1])m.bead(15*s,0,12,3,oldGold);
+        for(const s of [-1,1]){
+          m.bead(15*s,0,12,3,oldGold);
+          m.rod([s*11.5,11,8],[s*14,1,-4],1.66,iron,1.21,5);
+          m.rod([s*2.8,17.54,12],[s*6.66,16.43,13],.86,scarlet,.28,4);
+          m.rod([s*13,9,4],[s*10,13,-2],1.2,brass,.6,5);
+          for(let j=0;j<3;j++){
+            const x=j*2.76+1.1,y=14.26-j*.46,z=j-2.73;
+            m.panel([[s*(x-1.42),y,z],[s*(x+1.47),y,z+.6],[s*x,y+1,z+4]],bone);
+          }
+        }
+        for(let i=0;i<10;i++){
+          const x=sin(i*PI/5),y=cos(i*PI/5);
+          fold(m,[[x*14.8,y*16,17,.58],[x*11.26,y*12.23,23,1.52],
+            [x*3,y*4,26,.17]],[x,y,.78],dark,pewter,.52);
+          if(i%2===0)m.bead(x*14.7,y*16,18.8,1.44,pewter,1.44,1.3,4);
+        }
       });
       suit.chest=piece('harness',m=>{
         m.loft([[-13,14,14],[-7,25,24,bruise,4],[2,29,25,blubber,5],
@@ -1317,6 +1629,36 @@
           disc(m,...p(16,25,21),4.4,hide,brass);
         }
         m.bead(0,30,1,1.73,skinDark,1.2,1.4);
+        // Old scars disappear into the harness, away from the live wound.
+        for(const s of [-1,1]){
+          fold(m,[[s*18,20.86,13,.44],[s*11,26.4,13.2,1.36],[s*5,28,13.8,.22]],
+            Y,walnut,bruise,.37);
+          fold(m,[[s*23,17,5,.46],[s*19,23.79,4,2.38],[s*13,27.78,1,1.87],
+            [s*10,29.3,-1,.21]],Y,bruise,blubber,.55);
+          fold(m,[[s*20,20.89,1,.21],[s*16,25.89,-4,1.58],[s*9,28.24,-6,1.82],
+            [0,29.76,-5,.46]],Y,bruise,blubber,.48);
+          for(let j=0;j<3;j++){
+            const x=8+j*2.32,y=27.47-j*.81;
+            m.rod([s*x,y,11.87],[s*(x-1.6),y-.24,15.08],.39,rose,.17,4);
+          }
+          // Crossed back straps, with a scarred ridge at each shoulder blade.
+          fold(m,[[s*15,-11.3,30,3.4],[s*14,-15.86,24,3.76],[s*6,-18.95,17,2.89],
+            [0,-19.62,13,3.3],[-s*9,-19.33,6,3.24],[-s*20,-15.34,-3,3.31]],
+            [0,-1,0],walnut,hide,.42);
+          for(let i=0;i<3;i++){
+            const x=(4+i*3.06)*s,y=-16.83+i*.67;
+            m.rod([x,y,23],[x-s*2.87,y+.54,28],.75,rose,.13,4);
+          }
+          for(let i=0;i<4;i++){
+            const z=-2+i*4.68;
+            fold(m,[[s*22,-12.1,z,.16],[s*19,-15.15,z+1,2.38],
+              [s*13,-17.29,z+2,.28]],[s*.54,-1,0],bruise,blubber,.81);
+          }
+          fold(m,[[s*25.55,11,4,.26],[s*26.7,9,10,1.43],[s*24.4,4,21,.18]],
+            [s,.29,0],rose,bruise);
+        }
+        m.loft([[0,4.71],[2,5.4,5.4,oldGold],[3,3.6,3.6,pewter],[4,0,0,iron]],
+          10,axes([0,-20,13],[0,-1,0],X));
       });
       suit.gash=piece('gash',m=>{
         // Follow the curvature of the exposed belly, with a split flap on
@@ -1346,20 +1688,40 @@
           m.bead(x,y+1,-13,1.3,brass);
         }
         for(let i=0;i<4;i++)m.rod([11+i*2,22,-16],[8+i*2,22,-30+i*3],1,wine,.14);
+        // Steel hooks hanging from the belt and crossed repairs in the hide.
+        for(let i=0;i<3;i++){
+          const x=-19+i*4.23,y=18+i*2.21,z=-19-i*2.56;
+          m.rod([x,y,-11],[x-1,y+1,z],1,pewter,.81);
+          m.rod([x-1,y+1,z],[x+1,y+1.6,z-1.3],.93,iron,.94);
+          m.rod([x+1,y+1.6,z-1.3],[x+2.42,y+2.3,z+2.41],1,silver,.07);
+        }
+        for(let j=0;j<4;j++)m.rod([-5,23.2,-17-j*3],[1,23.6,-19-j*3],.62,flax,.26,4);
       });
       suit.shoulder=piece('shoulder',m=>{
         m.loft([[-9,12],[-6,14,14,bruise],[1,15,15,blubber],[9,9,9,bruise],[11,0,0,bruise]],10);
         m.loft([[-5,15],[-3,15.5,15.5,brass],[2,15.5,15.5,hide],[4,15,15,brass]],10);
-        for(let i=0;i<8;i++)m.bead(sin(i*PI/4)*15,cos(i*PI/4)*15,0,1.84,steel);
+        for(let i=0;i<8;i++){
+          const x=sin(i*PI/4),y=cos(i*PI/4);
+          m.bead(x*15,y*15,0,1.84,steel);
+          fold(m,[[x*14.6,y*14.6,4,.54],[x*9,y*9,9,1.56],[x*3,y*3,11,.16]],
+            [x,y,.73],bruise,blubber,.37);
+        }
       });
-      suit.sleeve=piece('biceps',m=>m.loft([[-1,8],[4,10,10,bruise],[10,12,13,blubber],
-        [16,12,12,bruise],[21,9,9,bruise]],10));
+      suit.sleeve=piece('biceps',m=>{
+        m.loft([[-1,8],[4,10,10,bruise],[10,12,13,blubber],
+          [16,12,12,bruise],[21,9,9,bruise]],10);
+        for(let i=0;i<3;i++){
+          const x=4-i*3;
+          fold(m,[[x+2,10.81,5,.24],[x,13.2,10,1.18],[x-3,11.75,16,.03]],
+            Y,rose,bruise,.43);
+        }
+      });
       suit.bracer=piece('mitt',m=>{
         m.loft([[0,6],[4,8,8,dark],[6,8,8,brass],[14,11,11,hide],[15,11,11,brass],
           [16,11,11,bruise],[20,9,9,blubber]],10);
         for(let j=0;j<3;j++)band(m,7+j*2.7,9+j,iron,1.3);
       });
-      suit.fist=piece('grip',m=>m.bead(0,0,0,7.5,bruise,8,8,9));
+      suit.fist=piece('grip',m=>clenchedHand(m,bruise,blubber,1.36));
       suit.hand=piece('cleaver',m=>{
         woodHilt(m,-17,24,3.25);
         bevel(m,[[21,-9,4],[26,-12,15],[62,-12,16],[70,-8,16],[76,-12,16],
@@ -2012,11 +2374,310 @@
   }
   const sealStyles={legs:'ironBriefs',boots:'ironBoots',helm:'ironHelm',
     chest:'ironChest',arms:'ironArms',gloves:'ironGloves'};
+  // Prison uniforms. Tailor the panels in bone coordinates so hems, folds
+  // and rivets stay fixed to the wearer even in a detached limb or a turn.
+  const watchIron=material(0x75818b,.66,.08),blued=material(0x3f495a,.62,.08),
+    oxhide=material(0x59322b,.135,.09),buff=material(0xbf8047,.24,.14),
+    madder=material(0xa43927,.055,.14),wineWool=material(0x5c1f23,.045,.09),
+    moss=material(0x666346,.04,.16),fern=material(0x42422f,.045,.13),
+    hessian=material(0xc1aa80,.05,.22),stubble=material(0x4a3830,.06,.12);
+  function watchHead(m,kind,main,trim){
+    const brute=kind==='brute',bow=kind==='archer',darkHelm=main===dark;
+    const plate=main===iron?watchIron:main,edge=darkHelm?brass:steelLight;
+    const p=(s,x,y,z)=>[x*s,y,z];
+    // Faces below an open kettle hat or hood. The brow sits well inside the
+    // opening. Shadow, cheek and nose have their own planes in profile.
+    if(!brute){
+      m.loft([[-6,6,6],[1,6,6,skinDark],[2,5.7,6,skinDark,4.4],
+        [6,8.5,8.8,olive,2.4],[9,8.6,9,olive,1.4],[14,8.5,10,olive,.3],[18,0,0,umber]],12);
+      for(const s of [-1,1]){
+        m.panel([p(s,1.25,10.42,9.45),p(s,7.1,7.99,10.84),p(s,5.62,9.24,7.49),p(s,2.8,10.47,7.89)],umber);
+        m.panel([p(s,1.8,10.55,8.65),p(s,4.3,9.96,9.27),p(s,6.1,9.15,9.41),p(s,4.1,10.18,8.14)],sclera);
+        m.bead(3.96*s,10.16,8.68,.78,lipLine,.39,.79,4);
+        fold(m,[[s*.97,10.56,9.79,.74],[s*4.25,9.86,10.58,.99],[s*7,8.13,10.58,.28]],Y,walnut,stubble);
+        m.panel([p(s,.07,13.23,5.52),p(s,1.9,11.4,5.84),p(s,.62,10.53,10.67)],s<0?warmSkin:skinMid);
+        if(!bow){
+          m.bead(8.13*s,3.8,7.1,1.7,skinDark,1.68,2.87,4);
+          fold(m,[[s*8.15,4.81,10.6,1.38],[s*7,7.54,4.63,1.52],[s*4.7,9.12,.5,2.3],[s*.14,11.03,-1,2.71]],Y,stubble,walnut);
+          fold(m,[[s*.08,11.67,4.37,.79],[s*2.7,10.91,4.1,1.23],[s*4.56,9.7,1.7,.26]],Y,walnut,auburn);
+        }
+      }
+      if(!bow){
+        m.loft([[-3.4,1.52,1.53,null,8.54],[.18,5.13,3.41,stubble,8.7],[2.5,4.84,2.82,walnut,8.7]],8);
+        for(let i=-1;i<=1;i++)fold(m,[[i*2.5,11.25,1.7,1.41],[i*1.1,11.06,-3+i%2,.07]],Y,stubble,hairEdge);
+      }
+    }
+    if(bow){
+      // A folded wool hood with a trailing point, stitched brow and a wrap
+      // gathered over the mouth. The scooped front leaves the eyes visible.
+      m.loft([[-6,14.4,13],[-3,13,13,fern],[6,11.6,12,moss],[13,11.3,12,moss,-1],
+        [19,10.2,12,moss,-3],[22,6,9,fern,-6],[23,1.7,2,moss,-11]],12,undefined,.81,tau-.81);
+      m.loft([[15,1,1,null,-7],[17,10.88,13.71,moss,.14],[21,9.24,13.63,moss,-2],[23.36,5,7.61,moss,-6],[24.48,0,0,moss,-10]],10);
+      fold(m,[[0,14.4,16,.47],[0,8.75,22.17,.54],[0,-9,24.49,.62],[0,-16,20.11,.57],[0,-13.3,1,.42]],
+        [Y,Z,Z,[0,-1,0],[0,-1,0]],fern,leather,.4);
+      for(const s of [-1,1]){
+        const rim=[[0,14.86,16,1.29],[s*6,13.45,14.63,1.51],[s*9.18,10,10.16,2],[s*9.42,9.78,.6,2.11],[s*12.7,9.82,-4.4,2.6]];
+        fold(m,rim,Y,fern,moss,.8);
+        fold(m,rim.map(([x,y,z])=>[x,y+1.67,z,.48]),Y,buff,hessian);
+        fold(m,[[s*1,-10,24,.21],[s*6,-15,19,1.92],[s*9.11,-9,12,1.03],[s*11.7,-8,-3,.29]],[0,-1,0],fern,moss);
+        m.panel([[0,15,16],p(s,9.61,10.35,10.5),p(s,10.74,5,17),[0,9.4,21.87]],moss);
+        m.panel([p(s,9.12,10.11,-3.3),p(s,9.6,10.06,10.42),p(s,10.74,5,17),p(s,11.91,2.1,-3)],moss);
+        fold(m,[[s*9.71,10,9.34,.53],[s*11.41,5,6.51,1.15],[s*12.23,-4.1,1.6,.37]],[s,0,0],fern,moss,.65);
+        for(let i=0;i<5;i++){
+          const x=s*(i*.98+.3),z=16.78-.24*i;
+          m.panel([[x,14.71,z],[x+.26*s,14.89,z+.44],[x+.5*s,14.71,z-.28]],hessian);
+        }
+      }
+      m.loft([[-5,12,13],[-1.4,11.2,13.75,wineWool],[4.1,10.1,13,madder],[6.76,9.7,12.58,wineWool]],8,undefined,-1.34,1.34);
+      fold(m,[[-9.26,9.1,1.87,.63],[0,13.8,3.89,1.61],[8.8,9.43,5.93,.44]],Y,wineWool,madder,.45);
+      fold(m,[[-10.21,7.89,3.17,.65],[-1,14.12,.75,1.36],[8.88,10.71,-2.62,.49]],Y,madder,wineWool);
+      return;
+    }
+    if(!brute){
+      m.loft([[-5.7,10,11],[-3.8,10.5,11.92,edge],[4.5,10.79,11.54,blued],[13,10.9,11.72,plate]],10,undefined,1.06,tau-1.06);
+      m.loft([[10,10.77,12],[11.79,15.46,16.9,dark],[12.72,15.61,16.98,edge],
+        [14,10.86,11.67,plate],[15.9,10.6,11.65,darkHelm?madder:wineWool],[19,9.61,11,plate],
+        [22.2,6.71,7.87,plate],[23.41,0,0,plate]],14);
+      fold(m,[[0,16.81,12.58,1.7],[0,11.8,14.63,1.38],[0,11.48,18,1.32],[0,6.33,22.64,1.15],[0,0,23.71,1.26],
+        [0,-8,21.98,1.46],[0,-12.07,15.2,1.79],[0,-16.46,12.42,1.3]],[Z,Y,Y,Z,Z,[0,-1,0],[0,-1,0],Z],edge,trim,.84);
+      if(darkHelm)fold(m,[[0,13.8,4.52,1.65],[0,13.35,9.73,1.41],[0,14.82,12.19,1.97]],Y,steel,brass);
+      for(const s of [-1,1]){
+        if(darkHelm){
+          m.panel([p(s,10.1,6,9),p(s,7,9,7.31),p(s,4.87,9.86,-1.7),p(s,8.4,7.25,-3.31)],plate);
+          fold(m,[[s*7,9.09,7.31,.48],[s*4.87,10.13,-1.7,.63],[s*8.4,7.42,-3.31,.51]],Y,brass,iron);
+        }
+        m.bead(10.43*s,4.8,8.78,1.53,brass,1.5,1.8,5);
+        fold(m,[[s*10.26,4.9,9,1.21],[s*9.3,6.09,2.1,1.18],[s*5.1,9.21,-2.4,.74]],[s,0,0],hide,leather);
+        for(const z of [1,4,7])m.panel([[s*3,-11.74,z],[s*8,-8.2,z+1.28],[s*3,-11.88,z+1.5]],dark);
+      }
+      return;
+    }
+    // The axe carrier looks through the bars of a bolted iron muzzle.
+    m.loft([[-6,9,11],[-3,11.6,12.6,plate],[.35,11.63,13.44,blued],[10,11,12,black],[14,11.9,12.9,plate],
+      [20,9.46,10.84,plate],[22.46,4.48,6.21,plate],[23.7,0,0,blued]],12);
+    m.loft([[.1,12,13],[7.38,12.32,13.4,plate],[8.46,12.7,13.5,blued],[10.35,12.4,13.74,plate]],
+      10,undefined,.87,tau-.87);
+    m.loft([[10,13,14],[12,13.4,14.7,edge],[13,13,14.4,plate]],12);
+    m.loft([[-4.5,12,15],[-2.2,12.7,16,edge],[-1,12.3,15.43,dark]],12);
+    for(const s of [-1,1]){
+      fold(m,[[0,15.4,8.89,1.03],[s*7,12.6,10.66,1.48],[s*12.11,4.3,12,1.86]],Y,brass,plate);
+      m.panel([p(s,1.18,13.21,7.02),p(s,5,12,6.41),p(s,7.7,10,8.17),p(s,4.61,12.45,8.17)],red);
+      m.bead(s*11.69,3.67,10,2.13,steel,2.38,2.43);
+      for(let j=1;j<=3;j++){
+        const a=.31*j;
+        m.rod(p(s,12*sin(a),15.65*cos(a),-2.6),p(s,11.9*sin(a),15.14*cos(a),j===3?10:4.71),1,plate,1.23,4);
+      }
+      const root=p(s,9,0,15),tip=p(s,15,-3,21);
+      m.rod(root,tip,4.1,iron,3.18,7);
+      m.rod(tip,p(s,18,-9,29.3),3.18,buff,.1,7);
+      m.rod(root,p(s,11,-1,17),4.63,edge,4.5);
+    }
+    m.rod([0,16,-3],[0,15.32,10],1.27,steel,2.1,4);
+    fold(m,[[0,14.42,12,1.38],[0,10.57,19,1.41],[0,0,23.83,1.71],[0,-10.61,19,1.41],[0,-14,11,1.6]],
+      [Y,Y,Z,[0,-1,0],[0,-1,0]],brass,iron,.81);
+  }
+  function watchCoat(m,kind,main){
+    const brute=kind==='brute',bow=kind==='archer';
+    const plate=main===iron?watchIron:main,edge=brute?brass:steelLight;
+    const leatherCoat=bow?oxhide:brute?indigo:wineWool;
+    m.loft([[-5,12,8],[-1,14,9,hide],[6,13,9,leatherCoat],
+      [20,brute?20:17,11.67,leatherCoat],[26,brute?20:18,11.45,leatherCoat],[31,14,10,leatherCoat],[32,8,7,leatherCoat]],10);
+    if(bow){
+      // Alternating quilt panels of a buff jack, cross-laced with a cord.
+      for(let j=-4;j<4;j++){
+        const a=tau*j/15,b=tau*(j+1)/15;
+        const path=(t,r,d,z)=>[r*sin(t),d*cos(t),z];
+        const dy=j%2?hide:leather;
+        const panels=[[13.2,9.28,5,2.7],[15,11.41,12,3.21],[18.31,12.49,22,3.5],[17.31,11.28,29,3.44]];
+        fold(m,panels.map(([r,d,z,w])=>[...path((a+b)*.5,r,d,z),w]),[sin(a),cos(a),0],dy,leather,.27);
+        for(const z of [11,21,26]){
+          const r=z===11?15.6:18.46,d=z===11?12:12.9;
+          m.panel([path(a,r,d,z),path(a+.08,r,d,z+1.23),path(a+.16,r,d,z-.19),path(a+.08,r,d,z-.92)],buff);
+        }
+      }
+      for(const s of [-1,1]){
+        fold(m,[[s*12.98,7.99,29,2.29],[s*7,12.6,22,1.08],[s*1.24,13.13,18,1.62],[s*1.62,10.8,5,.83]],Y,hide,buff);
+        for(const z of [9,13,17]){
+          const y=10.6+z*.17;
+          m.rod([s*2.35,y,z],[-s*2.44,y+.37,z+2.6],.42,hessian,.37,4);
+        }
+      }
+      m.loft([[25,15,12],[28.24,16,13.1,fern],[31.2,15,13,moss],[34,10,11,fern]],12);
+      fold(m,[[-12,8,30,1.49],[0,13.94,28.96,2.11],[12,8,27.88,1.12]],Y,moss,fern);
+    }else if(brute){
+      // A black brigandine. Brass studs sit on the individual lames.
+      for(let row=0;row<4;row++){
+        const z=5.1+row*5.82,w=15.16+1.88*row,d=10.86+1.03*row;
+        m.loft([[z,w,d],[z+1.1,w+.29,d+.23,row===2?edge:iron],[z+5.88,w+.58,d+.25,plate]],12);
+        for(let i=-3;i<=3;i++){
+          const a=i*.46,x=sin(a),y=cos(a);
+          m.panel([[x*(w+1),y*(d+.82),z+1.91],[x*(w+1)-1,y*(d+.82),z+3.44],
+            [x*(w+1),y*(d+.82),z+4.78],[x*(w+1)+1,y*(d+.82),z+3.44]],edge);
+        }
+      }
+      for(const s of [-1,1]){
+        fold(m,[[s*14.19,7.61,30,3.22],[s*10.67,12.78,22.07,2.77],[s*6.32,12.87,14.22,2.35],[0,11.57,5,2.39]],Y,oxhide,leather,.43);
+        m.rod([s*6.8,14.41,21.32],[s*12.93,12.61,19.41],.86,brass,.94,4);
+        m.rod([s*4.86,14.41,18.3],[s*11.23,12.99,16.33],.86,brass,.94,4);
+        m.panel([[0,15,26],[s*6,14.86,28],[s*4.6,15,21],[0,15.44,15.12]],iron);
+        m.panel([[0,15.44,25],[s*3.71,15.13,26.7],[s*3.47,15.44,21],[0,15.93,18.13]],wineWool);
+      }
+      m.bead(0,16.2,23.5,2.34,brass,.7,2.46,6);
+      m.loft([[27.36,20.56,14],[30.13,20.11,14.97,iron],[32.31,16,13,plate],[33,13.94,13,edge],[34,12,12,oxhide]],12);
+    }else{
+      // Fluted plate with an embossed prison key. Keep strong vertical
+      // ridges readable at the default isometric projection.
+      m.loft([[6.1,12,9.9],[8,14,10.57,edge],[12.4,14.5,10.8,blued],
+        [13.52,15.14,11.36,iron],[15.27,15,11.74,blued],[22.75,18.8,13.85,plate],
+        [28.2,19.46,12.31,plate],[30.1,16.73,11.92,blued],[31.69,9.8,10.08,blued]],12);
+      for(const s of [-1,1]){
+        for(let j=1;j<=3;j++){
+          const a=.317*j;
+          fold(m,[[s*2.04*j,11.41-.34*j,10,.21],[s*13.8*sin(a),12.32*cos(.7*a),16.7,.74],
+            [s*19.2*sin(a),13.58*cos(a),23.31,.87],[s*18.72*sin(a),12.21*cos(a),28.3,.09]],[s*sin(a),cos(a),0],blued,steelLight,.63);
+        }
+        m.rod([s*2.9,14.51,25],[s*12.67,10,28.48],.97,brass,.64,5);
+        m.bead(11.13*s,10.77,27.91,1.54,brass,.8,1.66,5);
+        m.panel([[0,14.29,27],[s*5.56,13.66,24.26],[s*4,13.65,18.3],[0,13.15,13.62]],wineWool);
+        fold(m,[[0,14.62,27,.56],[s*5.51,13.99,24,.61],[s*3.87,13.83,18.43,.57],[0,13.26,13.49,.18]],Y,iron,brass);
+      }
+      m.bead(0,14.56,23.38,2.6,gilt,.65,2.27);
+      m.bead(0,15.28,23.38,1.17,wineWool,.22,1.03);
+      m.rod([0,14.13,16.57],[0,14.71,21.84],.68,brass,.84,4);
+      m.rod([0,14.13,17.41],[2.12,14.13,17.41],.62,gilt,.87,4);
+      m.loft([[27,12,11],[30.87,14.71,12.8,wineWool],[33.4,12.16,11.65,madder],[34.8,10.5,10.3,wineWool]],10);
+    }
+    // A broad belt, an offset purse and a ring of keys on the sword side.
+    m.loft([[-1.42,14,10.14],[-.56,15,11.46,buff],[4.67,15.36,11.54,oxhide],[5.49,14.91,11.34,leather]],12);
+    for(const s of [-1,1]){
+      m.rod([-4,11.94,2+s*2.57],[4,11.94,2+s*2.57],.66,brass,.69,4);
+      m.rod([s*3.6,11.94,-.44],[s*3.6,11.94,4.52],.72,brass,.74,4);
+    }
+    m.rod([-3.64,12.4,1.86],[1.82,12.4,1.86],.51,edge,.57,4);
+    m.loft([[-6,3.67,2.13,null,7.13,-13.6],[-4.31,4.79,4.17,hide,7.41,-13.56],
+      [1.71,4.27,3.71,leather,7.79,-13.73],[4,3.19,3.21,hide,7.13,-13.41]],6);
+    m.panel([[-18,10.71,3.73],[-9.14,11.81,3.73],[-13.65,12.43,-1.47]],buff);
+    m.bead(-13.65,12.31,-.48,.93,brass,.82,1,4);
+    if(kind==='guard'){
+      for(let i=0;i<8;i++){
+        const q=t=>[12.64+2.68*cos(t),10.63,-1+2.68*sin(t)];
+        m.rod(q(i*PI*.25),q((i+1)*PI*.25),.52,brass,.52,3);
+      }
+      for(let i=0;i<3;i++){
+        const x=10.57+i*2.08,z=-11.22-i%2*2.23;
+        m.rod([x,10.88,-1.9],[x+i,11.37,z],.61,steelLight,.74,4);
+        m.rod([x+i,11.37,z+1.1],[x+i-1.6,11.37,z+1.1],.71,steelLight,.96,4);
+      }
+    }
+  }
+  function watchLoft(rows,n=8,frame,start,stop){
+    const sides=n<=4?n:n<=7?4:n<=10?6:8;
+    Mesh.prototype.loft.call(this,rows,sides,frame,start,stop);
+  }
+  function watchPart(m,name,kind,main,trim){
+    const brute=kind==='brute',bow=kind==='archer';
+    const plate=main===iron?watchIron:main,edge=main===gold?gold:brute?brass:steelLight;
+    const wool=bow?fern:brute?indigo:wineWool,seam=bow?moss:brute?blued:madder;
+    switch(name){
+      case 'head':return watchHead(m,kind,main,trim);
+      case 'chest':return watchCoat(m,kind,main);
+      case 'skirt':{
+        const len=bow?19:brute?18:14;
+        m.loft([[-len,19,12],[-len+1.6,18.86,12.41,seam],[-6,16,11,wool],[1,14,9,oxhide]],12);
+        for(let i=0;i<12;i++){
+          const a=tau*i/12,x=sin(a),y=cos(a);
+          fold(m,[[14*x,10*y,0,.2],[17.31*x,11.42*y,-8,2.1],[19.71*x,13.4*y,-len-i%2*1.6,2.99]],[x,y,0],wool,seam,.26);
+        }
+        if(bow)return;
+        for(const s of [-1,1]){
+          const a=brute?15:13;
+          for(let j=0;j<3;j++){
+            const x=a+1.48*j,y=8.12+.78*j,z=-5.4*j;
+            m.panel([[x*s,y,z],[(x+1.44)*s,y+.83,z-5.3],[6.4*s,13.74,z-3.54],[6.4*s,11.87,z+1.67]],j%2?blued:plate);
+            fold(m,[[(x+1.7)*s,y+.83,z-5.3,.52],[6.4*s,13.87,z-3.54,.56]],Y,edge,iron);
+          }
+          m.panel([[0,11.7,1.3],[s*7,11,1.41],[s*6,14,-len-3],[0,14.62,-len-8]],wineWool);
+          fold(m,[[s*6.37,11.66,.3,.62],[s*5.73,14.25,-len-3,.71],[0,14.7,-len-8,.74]],Y,brass,buff,.64);
+        }
+        fold(m,[[0,11.75,0,.54],[0,13.97,-len+1,2.67],[0,14.73,-len-6,.03]],Y,madder,wineWool);
+        return;
+      }
+      case 'pauldron':{
+        if(bow){
+          m.loft([[-7.7,7.36,8.17],[-6.3,7.73,8.21,leather],[-4.3,8.17,8.57,moss],[-1.3,8.83,8.84,fern],
+            [2.91,8.37,8.54,moss],[6.12,5.86,6.12,fern],[7.74,0,0,moss]],10);
+          for(let i=0;i<8;i++){
+            const a=tau*i/8,x=sin(a),y=cos(a);
+            fold(m,[[0,0,7.97,.41],[x*7,y*7,5.26,1.11],[x*8.94,y*8.94,1.23,.81],[x*8.44,y*8.44,-5.7,.26]],[x,y,.33],moss,fern,.52);
+          }
+          return;
+        }
+        const w=brute?13.5:10,h=brute?10:7;
+        m.loft([[-11,w,w*.89],[-10,w,w*.91,edge],[-6,w-1,w*.86,blued],
+          [-5.47,w+1,w,iron],[-1.43,w,w-.58,plate],[-.54,w+1.52,w+1.21,edge],
+          [1.32,w+1.41,w+1.2,plate],[h*.76,w*.78,w*.73,plate],[h+1.43,0,0,plate]],10);
+        for(let j=0;j<8;j++){
+          const a=tau*j/8,x=sin(a),y=cos(a);
+          fold(m,[[0,0,h+1.69,.06],[x*w*.84,y*w*.8,h*.74,1.03],[x*(w+1.56),y*(w+1.41),.75,.41]],
+            [x,y,.36],blued,edge,.49);
+          m.bead(x*(w+1.17),y*(w+1.17),.88,1.02,brass,1.07,1.25,4);
+        }
+        if(brute)for(let j=-1;j<2;j++){
+          const root=[0,j*7,7];
+          m.rod(root,[0,j*8,10.44],3.54,brass,3.18,5);
+          m.rod([0,j*8,10.44],[0,j*13,20-abs(j)*3],3.21,steel,.14,5);
+        }
+        return;
+      }
+      case 'sleeve':
+      case 'thigh':{
+        const r=(name==='sleeve'?5.64:6.62)+(brute?.46:0);
+        m.loft([[0,r*.81],[2,r,r,wool],[6,r+.37,r+.32,seam],[7,r+.22,r+.24,wool],
+          [9,r+.87,r+.76,seam],[15,r+1.21,r+1.26,wool],[21,r+.37,r+.46,wool],[24,r,r,wool]],7);
+        for(const s of [-1,1]){
+          fold(m,[[-r*.67,r*.78*s,7.5,.23],[0,(r+.71)*s,5.77,.94],[r*.77,r*.63*s,3.83,.24]],[0,s,0],wool,seam,.61);
+          fold(m,[[-r*.82,r*.74*s,9.43,.17],[0,(r+1)*s,10.85,1.1],[r*.81,r*.73*s,11.76,.21]],[0,s,0],seam,wool,.48);
+        }
+        return;
+      }
+      case 'fist':
+        m.bead(0,0,0,5.37,oxhide,5.87,6.34);
+        m.bead(0,2.23,1.42,5.71,bow?hide:plate,3.82,5.44);
+        for(let i=0;i<4;i++){
+          const x=(i-1.5)*2.22;
+          m.rod([x,4.91,2.84],[x,4.93,-3.3+abs(x)*.25],1.28,bow?leather:iron,1.11,4);
+        }
+        m.rod([4.34,2,2.7],[1.87,6.46,-.17],1.97,hide,1.61,4);
+        return;
+      case 'boot':
+        m.loft([[-10,0,0,null,4],[-10,5.61,10.62,black,4],[-8.23,5.85,11.78,oxhide,4],
+          [-6.83,5.89,11.57,hide,4],[-4.42,5.72,10.62,bow?hide:plate,4],[-2,5.12,8.21,hide,2],[5,4.91,5,oxhide]],8);
+        fold(m,[[-5,4.3,-4,.64],[0,8.3,-2.14,1.27],[5,4.3,-4,.74]],Z,leather,buff,.33);
+        return;
+      case 'bracer':
+      case 'shin':{
+        const shin=name==='shin',r=shin?5.12:4.71,h=shin?17:13;
+        const leatherBand=bow?leather:edge;
+        m.loft([[0,r],[2,r+.36,r+.4,hide],[3.3,r+.62,r+.6,leatherBand],
+          [7,r+1,r+1,bow?oxhide:blued],[h-1,r+1.71,r+1.63,bow?hide:plate],
+          [h,r+1.91,r+1.96,leatherBand],[h+1,r+.91,r+.92,hide],[shin?24:20,r+.29,r+.34,wool]],8);
+        for(const s of [-1,1]){
+          fold(m,[[s*2.88,4.68,3.3,.46],[s*2.86,5.51,7.66,.64],[s*1.24,r+1.74,h-.46,.73]],Y,bow?leather:blued,leatherBand);
+          fold(m,[[s*4.74,-2.74,3.2,.62],[s*5.14,-4.88,9,.84],[s*5.64,-3.35,h,.61]],[s,-.28,0],hide,leather);
+        }
+        if(shin){
+          m.bead(0,4.71,22.07,6.23,bow?hide:plate,4.83,7.65,7);
+          fold(m,[[0,8.03,16.33,.23],[0,9.72,22.84,1.8],[0,7.57,27.75,.44]],Y,bow?oxhide:blued,leatherBand,.68);
+        }else m.bead(0,-2.32,18.77,5.21,bow?hide:plate);
+      }
+    }
+  }
   function loadout(kind,gear={}) {
     if(tribunalWeapons[gear.order]&&kind!=='hero'&&kind!=='ally')return tribunalSuit(kind,gear.order);
     if(kind==='boss'&&gear.order==='executioner')return executionerSuit();
     if(templeColors[gear.order]&&kind!=='hero'&&kind!=='ally')return templeSuit(kind,gear);
-    const suit=equipment(kind,gear);
+    const watch=(kind==='guard'||kind==='brute'||kind==='archer')?(S>1.5?'inspect':'field'):null;
+    const suit=equipment(kind,gear,watch);
     if(!gear.parts)return suit;
     const key=suit.key+'|'+JSON.stringify(gear.parts);
     if(cache.has(key))return cache.get(key);
@@ -2024,7 +2685,7 @@
     function resolve(name,slot) {
       const armor=gear.parts[slot];
       if(slot==='helmet'&&armor==='bare')return equipment(kind,{...gear,helm:'bare'})[name];
-      return armorColors[armor]?equipment(kind,{...gear,armor})[name]:suit[name];
+      return armorColors[armor]?equipment(kind,{...gear,armor},watch)[name]:suit[name];
     }
     for(const name of bodyParts)dressed[name]=resolve(name,name);
     if(suit.relic)dressed.left.relic=dressed.right.relic=suit.relic;
@@ -2037,7 +2698,7 @@
     cache.set(key,dressed);
     return dressed;
   }
-  function equipment(kind,gear) {
+  function equipment(kind,gear,watch=false) {
     const base=outfits[kind]||outfits.hero;
     const {helm=base[0],weapon=base[1],shield=base[2],armor=base[3],cape=base[4],plume=base[5]}=gear;
     const backType=gear.back||(cape==='none'||kind==='archer'?'none':'cape');
@@ -2045,13 +2706,13 @@
     const offhandKey=gear.offhand&&gear.offhand!=='none'&&!twoHanded?gear.offhand:null;
     const style=gear.styles||{};
     const {spikes=0,bladeRank=0,feathers=0}=gear;
-    const key=[kind,helm,weapon,shield,armor,cape,plume,backType,offhandKey,twoHanded,spikes,bladeRank,feathers,JSON.stringify(style)].join(':');
+    const key=[kind,helm,weapon,shield,armor,cape,plume,backType,offhandKey,twoHanded,spikes,bladeRank,feathers,watch,JSON.stringify(style)].join(':');
     if(cache.has(key))return cache.get(key);
     const player=kind==='hero',ally=kind==='ally',enemy=!player&&!ally,heavy=kind==='boss'||kind==='brute';
     const [main,low,trim]=armorColors[armor]||armorColors.iron;
     const dye=cape&&cape[0]==='#'?cape:base[4];
     const cloth=material(parseInt(dye.slice(1),16),.069,.08);
-    const suit={key,kind,helm,weapon,shield,armor,cloth,plume,player,ally,enemy,heavy,main,low,trim};
+    const suit={key,kind,helm,weapon,shield,armor,cloth,plume,player,ally,enemy,heavy,main,low,trim,watch};
     Object.assign(suit,{back:backType,offhandKey,twoHanded,spikes,bladeRank,feathers,shroud:style.back==='ironBack'});
     // A change to the weapon does not rebuild the whole wardrobe.
     const bare=armor==='bare'||armor==='rags';
@@ -2070,6 +2731,14 @@
       }
       if(ally&&armor==='leather'&&(!id||id==='hide'||id==='linen')&&linenParts[name]){
         return part('linen/'+name,linenParts[name]);
+      }
+      if(watch&&!id&&(name!=='head'||helm===base[0])){
+        return part('watch/'+watch+'/'+kind+'/'+armor+'/'+name,m=>{
+          // Small sprites keep the same folds and silhouette. Tessellate
+          // unseen round surfaces less densely, once per cached attachment.
+          if(watch==='field')m.loft=watchLoft;
+          watchPart(m,name,kind,main,trim);
+        });
       }
       const variant=name==='head'?[helm,plume,dye]:
         name==='skirt'?[dye]:['chest','pauldron'].includes(name)?[weapon==='bow']:[];
@@ -2666,8 +3335,15 @@
         const blade=[[0,0,53],[12,0,56],[18,0,64],[23,0,53],[20,0,38],[12,0,28],[12,0,39],[0,0,42]];
         for(const s of [-1,1]){
           const center=[11,s*3,48];
-          for(let j=0;j<blade.length;j++)m.panel([center,blade[j],blade[(j+1)%blade.length]],iron);
-          for(let j=2;j<5;j++)m.panel([blade[j],blade[j+1],lerp(blade[j+1],center,.4),lerp(blade[j],center,.3)],silver);
+          // Share the bevel boundary. Two coplanar faces flicker as the
+          // axe swings, especially at the closer viewing angle.
+          for(let j=0;j<blade.length;j++){
+            const a=blade[j],b=blade[(j+1)%blade.length];
+            if(j<2||j>=5){m.panel([center,a,b],iron);continue;}
+            const u=lerp(a,center,.35),v=lerp(b,center,.35);
+            m.panel([center,u,v],iron);
+            m.panel([a,b,v,u],silver);
+          }
           m.rod([0,s*2,48],[-15,0,51],5,iron,.2);
         }
         m.rod([0,0,49],[0,0,63],4.7,trim,.1);
@@ -2720,11 +3396,17 @@
         const trail=t*t*(8*swish-17+turn*22-lateral*streaming*len*.65);
         const ragged=e.shroud?abs(i)*t*t*10:t===1?(j%3===0?8:j%2===1?3:0):0;
         const h=32-len*t*(1-streaming*.38)+ragged+t*t*(6*abs(i)+swish*4);
-        const y=-10-9*t-len*t*streaming*.77*forward+wave+t*i*4;
+        const y=e.watch&&!t?-9.62+3.16*i*i:-10-9*t-len*t*streaming*.77*forward+wave+t*i*4-(e.watch?5.8:0);
         const q=m.point([w+trail,y,h]);
         row.push(q);
         if(!j||!prev)continue;
         let dye=t===.95&&!e.enemy?e.trim:e.cloth;
+        if(e.watch){
+          const rib=abs(j-8.5);
+          if(rib===7.5||t===.95)dye=wineWool;
+          else if(rib===6.5||t===.93)dye=madder;
+          else if(t===.16&&rib<2)dye=brass;
+        }
         if(e.shroud){
           const n=abs(j-8.5);
           if(t>.61&&n===4.5)continue;
@@ -3976,13 +4658,55 @@
     return add(shoulder,v,d2>limit*limit?limit/sqrt(d2):1);
   }
 
+  // Distances in unscaled skeleton units. The same guard can appear in the
+  // prison or on the arena. Never use a room number to select a walk.
+  //                 cycle, support, lift, sway, lean, stance width, arm swing
+  const marches={
+    guard:     [90,.54,12,2.4,.11,10, .96],
+    brute:     [84,.60,10,4.7,.19,13, .73],
+    archer:    [86,.54,12,2.7,.13,10, .82],
+    monk:      [89,.56, 9,1.9,.05,11, .46],
+    nun:       [77,.55, 9,2.2,.06, 9, .61],
+    zealot:   [106,.46,19,3.8,.34,10,1.35],
+    eunuch:    [91,.57,13,3.9,.16,13, .59],
+    tormentor: [74,.63, 8,6.6,.15,18, .64],
+    piker:     [96,.53,10,1.9,.07,12, .43],
+    hook:      [88,.52,15,3.1,.19,11,1.08]
+  };
+  // Run.move advances enemy stride by .055 radians per world unit. During
+  // support the sole retreats at exactly floor speed, even when slowed.
+  // A cubic return matches that velocity at toe-off and at heel contact.
+  function marchingFoot(gait,cycle,s,travel,running,foot,dir,backward){
+    const [length,support,height]=gait;
+    const u=(cycle+(s<0?.5:0))%1;
+    const lift=sat((u-support)/(1-support));
+    const swing=sin(PI*lift),swing2=swing*swing;
+    const along=length*(support*.5-u+ease(lift));
+    const pitch=swing*(.14+.43*cos(PI*lift))*backward*running;
+    const ankle=add(foot,travel,along*running);
+    ankle[2]+=running*(height*swing2+5*swing);
+    const toes=right(dir-s*.13);
+    return {ankle,foot:axes(ankle,add(Z,front(dir),pitch),toes)};
+  }
+  // Keep the sole planted also at the corners of a wide combat stance.
+  // Crouch the pelvis just far enough for both leg chains to close.
+  function supportHeight(hips,side,spread,feet){
+    let z=hips[2];
+    for(let i=0;i<2;i++){
+      const {ankle}=feet[i];
+      const delta=sub(add(hips,side,spread*(2*i-1)),ankle);
+      z=min(z,ankle[2]+sqrt(max(0,60.5**2-delta[0]**2-delta[1]**2)));
+    }
+    return z;
+  }
   /**
    * Draw a modular humanoid, centred between its feet. The pose has no effect
    * on simulation state. Time is in seconds, dir and stride are in radians.
    * Each entry of actor.gear overrides the corresponding default in outfits.
    */
   function drawActor(context,actor,time=0,fit=0) {
-    const {dir:aim=0,kind='hero',stride=0,combo=0,swing:progress=0,moving=0,hurt=0,dodge=0}=actor;
+    const {dir:targetDir=0,kind='hero',stride=0,combo=0,swing:progress=0,moving=0,hurt=0,dodge=0}=actor;
+    const aim=actor.bodyDir??targetDir;
     const devotion=devotionKey(actor),levels=kind==='hero'?devotion:0;
     const solace=levels&31,ruin=levels>>5&31,spiral=levels>>10;
     const suit=loadout(kind,actor.gear),slot=surface(actor);
@@ -3991,6 +4715,10 @@
     const armless=arms===3,crawl=legs===12;
     const style=actor.attackStyle,kickSide=actor.kickSide,phase=actor.hopPhase||0;
     const executioner=e.order==='executioner';
+    const role=e.order||kind,gait=marches[role];
+    const march=gait&&!legs&&!(style==='kick'&&(progress||actor.wind||actor.recoil));
+    const cycle=march?stride/(.055*1.08*(sizes[role]||sizes[kind])*gait[0])%1:0;
+    const bracing=role==='piker',zealot=role==='zealot',monk=role==='monk';
     const captive=e.order==='possessed',flayed=e.order==='flayed',demon=e.order==='infernal',
       large=e.order==='tormentor',bound=captive&&actor.bound,hook=e.order==='hook';
     const growth=flayed?ease(actor.emerge??1):0;
@@ -3999,7 +4727,9 @@
     const width=large?1.12:demon?1.18:executioner?.96:e.heavy?.98:(e.ally||e.order==='nun')?.8:.9;
     const legWidth=large?1.36:demon?1.13:e.heavy?.98:e.ally?.89:.95;
     const headSize=large||demon?.98:flayed?1.14:executioner?.94:e.ally?.895:e.player?.89:.806;
-    const running=sat(moving),bow=e.weapon==='bow',blocking=actor.block?1:0;
+    // Slowing a pursuer alters cadence, not the distance under a planted
+    // foot. Blend out a partial step only as the actor comes to rest.
+    const running=march?ease(moving/.4):sat(moving),bow=e.weapon==='bow',blocking=actor.block?1:0;
     const gifts=giftMask(actor);
     const grasping=!!(gifts&gift.tentacles);
     const extended=grasping||!!(gifts&gift.longarms);
@@ -4010,18 +4740,19 @@
     const action=progress>0||dodge>0||casting>0||recoil>0||actor.wingGuard>0;
     const selected=combo===1&&e.offhandKey?e.offhandKey:e.weapon;
     const stab=!bow&&!armless&&(hook||captive||(actor.strike?actor.strike.style==='thrust':thrusts.has(selected)));
-    const interval=action?0:(running>.03||hurt>0||actor.wind)?(e.enemy?.035:.026):
+    const interval=action?0:(running>.03||hurt>0||actor.wind)?(gait?.024:e.enemy?.035:.026):
       (gifts||devotion)?.042:e.enemy?.102:.081;
     const ageSeconds=time-slot.time;
     if(slot.trialPose===trialPose&&slot.growth===growth&&slot.riseOut===riseOut&&slot.pickup===pickup&&slot.winding===winding&&slot.recoil===recoil&&slot.lost===lost&&slot.style===style&&slot.kickSide===kickSide&&
       (!legs||abs(slot.phase-phase)<.19)&&slot.suit===e&&slot.devotion===devotion&&slot.gifts===gifts&&slot.scale===S&&slot.tilt===tilt&&slot.blocking===blocking&&slot.action===action&&
       ageSeconds>=0&&ageSeconds<=interval&&abs(aim-slot.aim)<.055&&
+      (!march||abs(slot.cycle-cycle)<.04)&&
       abs(slot.running-running)<.15&&abs(slot.hurt-hurt)<.18&&
       slot.combo===combo&&slot.stab===stab&&slot.frozenSwing===progress&&slot.frozenDodge===dodge){
       paint(context,slot,fit);
       return;
     }
-    Object.assign(slot,{time,aim,lost,trialPose,growth,riseOut,pickup,rig:null,style,kickSide,phase,blocking,action,running,hurt,suit:e,gifts,devotion,tip:null,guard:null,winding,recoil,
+    Object.assign(slot,{time,aim,lost,trialPose,growth,riseOut,pickup,rig:null,style,kickSide,phase,blocking,action,running,hurt,suit:e,gifts,devotion,tip:null,guard:null,winding,recoil,cycle,
       combo,stab,frozenSwing:progress,frozenDodge:dodge});
     // Keep the cost of large encounters bounded. The party, bosses and
     // all close-ups get curved lighting, rank-and-file keep flat shading.
@@ -4069,18 +4800,25 @@
     const press=plant*(1-deflect);
     const settle=footwork?ease((swing-.30)/.16)*(1-ease((swing-.50)/.34))*(1-deflect):0;
     const brace=overhead?1:weight*.53;
-    const drawBow=bow?ease((swing-.04)/.255):0;
+    const drawBow=bow?ease((swing-(gait?.105:.04))/(gait?.18:.255)):0;
+    const nocking=bow&&gait?ease((swing-.075)/.04):attack;
     const release=bow?ease((swing-.4)/.13):0;
     const duck=sin(PI*dodge);
-    const step=crawl?pose.crawlStep:legs?-.7*pose.air:sin(stride)*running;
+    const tread=march?(cycle-gait[1]*.5)*tau:0;
+    const step=crawl?pose.crawlStep:legs?-.7*pose.air:march?-sin(tread)*running:sin(stride)*running;
+    const sway=march?cos(tread)*running:0;
+    const shift=march?gait[3]*sway:0;
+    // The wounded torturer curls around the gash while recovering the blade.
+    const wounded=large&&actor.gutted&&!crawl?1-attack*.78:0;
     const lunge=stab?launch:0;
     const crouch=.32*blocking+duck*.82+.32*launch+.22*hurt;
-    const rhythm=sin(time*2.85);
+    const rhythm=sin(time*(gait?zealot?4.7:large?2.05:2.55:2.85));
     const inhale=(1-running)*(1-attack)*rhythm;
     const bite=flayed&&actor.bite?launch:0;
     const hipHeight=crawl?13+2*abs(pose.crawlStep)+inhale*.6-3*launch:
       68+growth*29-17*bite-32*pickup-14*riseOut+(bound?-8:0)+inhale*.7-abs(step)*4-14*crouch-4*lunge+(pose?pose.bounce:0)
-      +brace*((overhead?2:-6)*load-6*plant-6*settle);
+      +brace*((overhead?2:-6)*load-6*plant-6*settle)
+      +(march?(zealot?4.5:2.2)*sway*sway-2*(e.heavy?1:0)-4*wounded:0);
     const facing=front(dir),side=right(dir);
     // Allow attacking across the direction of travel and walking backwards.
     const travel=(!dodge&&running&&(actor.vx||actor.vy))?
@@ -4089,16 +4827,35 @@
     const ram=pose?.butt?pose.snap*28-pose.cock*8:0;
     const transfer=(stab?.7:brace)*(-7*load+5*press+6*settle)-deflect*9;
     const hips=add([0,0,hipHeight],facing,launch*6+lunge*9+duck*5-hurt*4+ram-(crawl?13:0)+transfer+(armless?10:43)*bite+growth*launch*15);
+    let feet;
+    if(march){
+      for(let i=0;i<2;i++)hips[i]+=side[i]*(shift+(load-press)*3*hand);
+      // Plant the lead foot before contact. Keep the rear foot where it
+      // started, transferring weight over the new base of support.
+      feet=[];
+      for(const s of [-1,1]){
+        const lead=s===(mainSide<0?1:-1);
+        const travelStep=lead?plant*(1-running):0;
+        const length=stab?28:monk?21:zealot?24:11+brace*14;
+        const advance=-s*mainSide*(1-running)*(bow?12:8)+travelStep*length;
+        const out=s*(gait[5]-running*2+travelStep*(e.heavy?5:3));
+        const height=10+travelStep*(1-travelStep)*31;
+        const foot=add(add([0,0,height],facing,advance),side,out);
+        feet.push(marchingFoot(gait,cycle,s,travel,running,foot,dir,forwardSpeed<0?-1:1));
+      }
+      hips[2]=supportHeight(hips,side,large?12:7.55,feet);
+    }
     const stance=[hips,side,facing,Z];
     const twist=armless?pose.kick*(pose.cock*.51-pose.snap*.33):
       bow?-.31-attack*(.42+.45*drawBow+.15*release):
       stab?hand*(.73*lunge-.26*attack):chop?-.27*attack-.18*load+.59*settle:
       hand*(attack*(arc*2-1)*.84+.23*press-.19*deflect);
-    const torsoDir=dir+step*.23*forwardSpeed+twist-.42*blocking;
+    const torsoDir=dir+step*(march?.19*gait[6]:.23)*forwardSpeed+twist-.42*blocking;
     const lean=pickup*1.52+riseOut*.71+(bound?.4:large?.11:flayed?.42*growth+1.32*bite:0)+duck*.68+launch*.29-hurt*.42+.04*blocking+(pose?pose.lean:0)
       +brace*(-.24*load+.42*settle)-deflect*.48
-      +(crawl?.49+.58*running-attack*.22:0);
-    const upright=pose?add(Z,side,pose.roll):Z;
+      +(crawl?.49+.58*running-attack*.22:0)
+      +(gait&&!armless?(zealot?.17+.29*launch:monk?-.055:hook?-.21*load+.22*launch:bracing?.12*launch:0)+.33*wounded:0);
+    const upright=pose?add(Z,side,pose.roll):march?add(Z,side,shift*.017-wounded*.14):Z;
     const dual=!!e.secondary&&!bow,empty=e.weapon==='unarmed';
     const strikesLeft=dual&&(empty||reverse);
     const rightSwing=strikesLeft&&!chop?0:attack;
@@ -4115,13 +4872,13 @@
       const torch=type==='torch',staff=type==='crozier';
       const paired=grasping&&dual;
       const raised=actor.inspect&&e.bladeRank;
-      const heldHigh=raised?.76+e.bladeRank*.13:torch||staff?1.56:demon?.5-riseOut*.4:captive?-.44+.51*pickup:executioner?(both?.75:.31):both?.91:paired?1.49:grasping?.93:crawl?.41:e.enemy?-.44:.58;
-      const outward=raised?.61:(torch||staff)?.36:paired?1:dual?.84:.56;
+      const heldHigh=raised?.76+e.bladeRank*.13:torch||staff?1.56:demon?.5-riseOut*.4:captive?-.44+.51*pickup:executioner?(both?.75:.31):bracing?.21:monk?1.19:zealot?.72:both?.91:paired?1.49:grasping?.93:crawl?.41:large?-.24:e.enemy?-.44:.58;
+      const outward=raised?.61:(torch||staff)?.36:paired?1:dual?.84:bracing?.15:monk?.45:.56;
       const trailing=dual&&!drive&&!blocking?attack:0;
       const parry=blocking&&e.shield==='none';
       const x=parry?-s*(both?1:.6):s*outward;
       const y=parry?.06:staff?.21:(paired?.16:.63)-duck*1.6-trailing*.92;
-      const z=parry?.92:heldHigh-step*s*.29+blocking*.32-duck*.65-trailing*.48;
+      const z=parry?.92:heldHigh-step*s*(march?bracing?.042:.21*gait[6]:.29)+blocking*.32-duck*.65-trailing*.48;
       const restYaw=-Math.atan2(x,y);
       const restPitch=Math.atan2(z,sqrt(x*x+y*y))+(staff?casting*.14:0);
       const span=spinning?PI/2:min(1.78,actor.strike?.arc||1.48);
@@ -4141,7 +4898,10 @@
       }
       pitchAim+=deflect*(overhead?1.32:.92);
       const yaw=dir+restYaw+(yawAim-restYaw)*drive;
-      const pitch=restPitch+(pitchAim-restPitch)*drive;
+      // Lower the point below the cut before crossing back to guard.
+      // Otherwise the return looks like a second, untelegraphed blow.
+      const returnLow=gait&&!stab&&!chop?.51*ease((swing-.57)/.17)*(1-ease((swing-.76)/.24)):0;
+      const pitch=restPitch+(pitchAim-restPitch)*drive-returnLow;
       const axis=add(mul(front(yaw),cos(pitch)),Z,sin(pitch));
       // The derivative of front(yaw) is -right(yaw). Follow that tangent
       // during a sweep and turn the same blade down for an overhead blow.
@@ -4156,16 +4916,17 @@
     const [otherAxis,otherEdge]=dual?bladePose(-1,e.offhandKey,leftSwing):[null,null];
     // Hold the full extension across the 40% hit frame, long enough for a
     // fast weapon to show the open elbow even at a modest frame rate.
-    const extension=extended&&!bow?ease((swing-.18)/.19)*(1-ease((swing-.445)/.21)):0;
-    const gap=both?gripGap(e.weapon):0;
+    const extension=(extended||gait)&&!armless&&!bow?ease((swing-.18)/.19)*(1-ease((swing-.445)/.21)):0;
+    const gap=both?(monk?27:bracing?30:gripGap(e.weapon)):0;
     const shoulderOffset=large?25:demon?20:e.heavy?19:17;
-    let body=axes(hips,add(add(upright,facing,lean),travel,running*.2),right(torsoDir));
-    const drive=extended&&both?unit(add(facing,mainAxis,.52)):null;
+    let body=axes(hips,add(add(upright,facing,lean),travel,running*(march?gait[4]:.2)),right(torsoDir));
+    const drive=(extended||gait)&&both?unit(add(facing,mainAxis,.52)):null;
     if(drive&&extension)body=shoulderLead(body,drive,mainAxis,gap,width,extension);
     const torso=sized(body,width,e.ally?.883:.94,1.14);
     const heading=add(pos(torso,0,2,e.ally?35.5:33.8),Z,inhale*.48);
     const liftGaze=bound?-.42:flayed?.42+.67*bite:demon?.24:pose?.butt?.1-pose.snap*1.52:tilt<.3?.095:e.ally?.36:e.player?.31:.1;
-    const gaze=axes(heading,add(Z,facing,lean*.33-liftGaze),right(dir+twist*.18+step*.096));
+    const gazeLead=aim===targetDir?0:max(-.56,min(.56,Math.atan2(sin(targetDir-aim),cos(targetDir-aim))));
+    const gaze=axes(heading,add(Z,facing,lean*(march?.17:.33)-liftGaze),right(dir+gazeLead+twist*(gait&&bow?.06:.18)+step*(march?.033:.096)));
     const head=sized(gaze,headSize);
     if(!crawl)backPiece(e,torso,time,running,duck,twist,travel,
       solace>6||ruin>6||gifts&(gift.grace|gift.horns),min(6,max(0,solace-12)),actor.wingGuard);
@@ -4240,20 +5001,25 @@
         if(robes)robes.push([hip,lerp(hip,end,.43),end]);
         continue;
       }
-      const leading=s===(reverse&&e.offhandKey?1:-1);
-      const advance=plant*(1-running);
-      const emergeStep=sin(PI*riseOut);
-      const strideForward=s*(step*25*forwardSpeed-(1-running)*8-(footwork?0:launch*6)-duck*18)
-        +advance*(leading?(stab?28:6+13*brace):-3)+s*(riseOut*14-13*pickup);
-      const strideSide=s*((large?16:demon?14:10.25)-3*running+3*crouch+step*14*sideSpeed+advance*brace*4);
-      const lift=max(0,cos(stride)*s)*running+(leading?.44*plant*(1-plant)*4*(1-running):0);
-      let ankle=add(add([0,0,10+lift*17+duck*(s===1?10:4)+(s===1?18*emergeStep:0)],side,strideSide),facing,strideForward);
-      let knee,foot;
-      if(pose&&(pose.hop||pose.kick)){
-        ({ankle,knee,foot}=pivotLeg(pose,s,hip,side,facing,dir,ankle));
+      let ankle,knee,foot;
+      if(feet){
+        ({ankle,foot}=feet[s<0?0:1]);
+        knee=bend(hip,ankle,add(facing,side,s*(e.heavy?.39:.18)),30.33);
       }else{
-        knee=bend(hip,ankle,add(facing,side,s*.23),30.33+growth*16);
-        foot=axes(ankle,add(Z,facing,lift*.62),right(dir-s*.21-sideSpeed*.48*running));
+        const leading=s===(reverse&&e.offhandKey?1:-1);
+        const advance=plant*(1-running);
+        const emergeStep=sin(PI*riseOut);
+        const strideForward=s*(step*25*forwardSpeed-(1-running)*8-(footwork?0:launch*6)-duck*18)
+          +advance*(leading?(stab?28:6+13*brace):-3)+s*(riseOut*14-13*pickup);
+        const strideSide=s*((large?16:demon?14:10.25)-3*running+3*crouch+step*14*sideSpeed+advance*brace*4);
+        const lift=max(0,cos(stride)*s)*running+(leading?.44*plant*(1-plant)*4*(1-running):0);
+        ankle=add(add([0,0,10+lift*17+duck*(s===1?10:4)+(s===1?18*emergeStep:0)],side,strideSide),facing,strideForward);
+        if(pose&&(pose.hop||pose.kick)){
+          ({ankle,knee,foot}=pivotLeg(pose,s,hip,side,facing,dir,ankle));
+        }else{
+          knee=bend(hip,ankle,add(facing,side,s*.23),30.33+growth*16);
+          foot=axes(ankle,add(Z,facing,lift*.62),right(dir-s*.21-sideSpeed*.48*running));
+        }
       }
       if(robes)robes.push([hip,knee,ankle]);
       draw(leg.boot,sized(foot,legWidth,.96,1));
@@ -4287,14 +5053,16 @@
       const start=extended?(both?42:25):(both?24:15);
       const reach=start+lunge*((both?56:58)-start);
       const [offset,height]=thrustLine(both,strikesLeft);
-      const p=pos(stance,extended&&both?5:offset,reach,0);
-      p[2]=height;
+      const p=pos(stance,extended&&both?5:bracing&&both?-21:offset,reach,0);
+      p[2]=bracing?81:height;
       return p;
     }
     const hands=[];
     let upperGrip,lowerGrip;
     if(both){
-      const held=e.order==='bishop'?pos(torso,21-12*casting,24,8+45*casting):pos(torso,10,30-step*3,14+step*2);
+      const held=e.order==='bishop'?pos(torso,21-12*casting,24,8+45*casting):
+        bracing?pos(torso,16,43-step,19+step*1.6):
+        monk?pos(torso,14,30,31+step*2):pos(torso,10,30-step*3,14+step*2);
       let aim;
       if(overhead)aim=cleaveGrip;
       else if(stab)aim=thrustGrip();
@@ -4311,9 +5079,14 @@
         upperGrip=lerp(pos(torso,0,0,27),upperGrip,armLength);
         upperGrip[2]-=13*(1-attack);
       }
-      if(extended||executioner||blocking)upperGrip=pairedGrip(torso,upperGrip,drive||facing,mainAxis,gap,armSpan,extension,shoulderOffset);
+      if(extended||executioner||blocking||gait){
+        // The long pike already spans the lane. Hold the rear elbow bent
+        // so the point stops at the marked range when the step lands.
+        upperGrip=pairedGrip(torso,upperGrip,drive||facing,mainAxis,gap,armSpan,bracing?.14*extension:extension,shoulderOffset);
+      }
       lowerGrip=add(upperGrip,mainAxis,-gap);
     }
+    const pendulum=march?-gait[6]*sin(tread-.29)*running:step;
     for(const s of [-1,1]){
       const arm=(s<0?e.left:e.right)||e;
       const shoulder=pos(torso,shoulderOffset*s,0,27);
@@ -4325,8 +5098,16 @@
         continue;
       }
       const palm=bow?
-        pos(torso,s*20,s===-1?30+step*5:11-step*12,s===-1?4+step*3:-6+step*4):
-        pos(torso,s*(large?39:e.heavy?30:25),17-s*step*12*forwardSpeed+(s===-1?6:0),-4+s*step*5+inhale*.28);
+        pos(torso,s*20,s===-1?30+pendulum*5:11-pendulum*12,s===-1?4+pendulum*3:-6+pendulum*4):
+        pos(torso,s*(large?39:e.heavy?30:25),17-s*pendulum*12*forwardSpeed+(s===-1?6:0),-4+s*pendulum*5+inhale*.28);
+      if(gait&&!crawl){
+        if(zealot&&s===mainSide)palm[2]+=17;
+        if(hook&&s===mainSide)palm[2]+=11;
+        if(large&&s!==mainSide&&wounded){
+          const wound=pos(torso,-11,32,-1);
+          for(let i=0;i<3;i++)palm[i]+=(wound[i]-palm[i])*wounded;
+        }
+      }
       if(crawl){
         // Palms plant alternately. The supporting hand pulls the body through,
         // the other reaches forward and gets out of the way of a cut.
@@ -4356,6 +5137,13 @@
         goal=lerp(lerp(hang,actor.bite?spread:striking?sweep:spread,attack),handsUp,peel);
         goal=strikingHand(shoulder,goal,goal,facing,armSpan,striking&&!actor.bite?launch:0);
         blend=1;
+      }else if(bow&&gait){
+        // Raise the bow, draw to the cheek, then let the fingers trail
+        // behind while the bow hand holds its line a little longer.
+        const nock=pos(stance,7,8,39);
+        goal=s<0?pos(stance,7,47+12*drawBow,39-4*release):
+          add(add(nock,facing,28*(1-drawBow)-13*release),side,8*release);
+        blend=ease(swing/.115)*(1-ease((swing-(s<0?.65:.54))/(s<0?.35:.46)));
       }else if(bow){
         // The bow hand points downrange, the drawing hand anchors beside
         // the jaw. After release the fingers follow the cheek backwards.
@@ -4371,17 +5159,37 @@
         else goal=s===1?pos(stance,24,9,12):pos(stance,-4,36,23);
         blend=1;
       }else if(striking){
-        if(stab)goal=thrustGrip();
+        if(hook){
+          // Cock the casting arm high. The leash hand braces by the hip as
+          // the dagger reaches full travel, then rises to gather slack.
+          const recoil=ease((swing-.45)/.22);
+          goal=pos(stance,s*(27-17*launch),-11+18*recoil+54*launch,43-23*launch-25*recoil);
+        }else if(stab)goal=thrustGrip();
         else if(empty&&!dual)goal=pos(stance,9*s,17+37*launch,30);
-        else if(chop)goal=pos(stance,s*((dual?14:6)+10*(1-ease(arc*2))),10+35*ease(arc*2),52-40*arc);
+        else if(chop&&gait){
+          const drop=ease((swing-.18)/.35);
+          goal=pos(stance,s*(large?27:18),3+39*ease(arc*2),61-56*drop);
+        }else if(chop)goal=pos(stance,s*((dual?14:6)+10*(1-ease(arc*2))),10+35*ease(arc*2),52-40*arc);
         else goal=pos(stance,11*s*(1-launch)-hand*age*25,24+20*launch,27-8*age);
       }else{
         // Counterbalance with the free arm. Keep the other weapon outside
         // the cut, including when a long forearm would fold up past the ear.
-        goal=pos(torso,(dual?29+6*plant:23)*s,dual?11-13*plant:10-21*lunge,dual?3+11*load:8);
+        goal=hook?pos(torso,s*25,22-19*launch,17-19*launch):
+          large?pos(torso,s*39,19-24*launch,5+7*load):
+          pos(torso,(dual?29+6*plant:23)*s,dual?11-13*plant:10-21*lunge,dual?3+11*load:8);
         if(dual)blend=ease(swing/.14)*(1-ease((swing-.5)/.4));
       }
       let wrist=lerp(palm,goal,blend);
+      if(gait&&(!both||blend<1)){
+        // A straight arm still has a little give. In particular a monk
+        // losing a hand can no longer reach past the end of his forearm.
+        if(striking&&!bow&&!armless&&extension){
+          const push=add(add(shoulder,facing,armSpan),Z,chop?-9:hook?-4:0);
+          wrist=lerp(wrist,push,extension*(chop?.72:1));
+        }
+        const d=sub(wrist,shoulder);
+        if(dot(d,d)>armSpan*armSpan)wrist=add(shoulder,unit(d),armSpan);
+      }
       if(e.spikes&&dodge&&s<0)wrist=lerp(wrist,pos(stance,-2,49,12),ease(duck*1.8));
       if(extended&&!both&&!bow){
         wrist=striking&&!blocking?lerp(lerp(shoulder,palm,armLength),goal,attack):
@@ -4417,7 +5225,8 @@
         link(arm.bracer,wrist,elbow,side,20,width);
       }
       const cap=sized(axes(shoulder,lerp(unit(sub(shoulder,elbow)),Z,.62),torso[1]),width);
-      const fist=sized([wrist,side,facing,Z],legWidth);
+      const grip=gait&&!bow&&!armless&&(both||striking);
+      const fist=sized(grip?axes(wrist,mainAxis,body[1]):[wrist,side,facing,Z],legWidth);
       draw(arm.shoulder,cap);
       if(!grasping)draw(arm.fist,fist);
       if(ruin>6){
@@ -4451,12 +5260,12 @@
       // once, while the elbow is still travelling away from the bow.
       const snap=max(0,swing-.4);
       const vibration=sin(snap*58)*4*(1-ease(snap/.25));
-      const nock=lerp(pos(bowFrame,0,-10+vibration),rightHand,attack*(1-ease(snap/.055)));
+      const nock=lerp(pos(bowFrame,0,-10+vibration),rightHand,nocking*(1-ease(snap/.055)));
       for(const s of [-1,1]){
         const tip=pos(bowFrame,0,-10-14*bendStep/8,39*s*(1-.216*bendStep/8));
         line.rod(tip,nock,.59,e.ally?white:bone,.5,3);
       }
-      if(attack>.04&&swing<.4){
+      if(nocking>.04&&swing<.4){
         const tip=add(nock,facing,53);
         line.rod(nock,tip,.78,leather);
         line.rod(tip,add(tip,facing,6),2.2,e.ally?ice:red,.12);
@@ -4631,6 +5440,9 @@
           S=highGuard||giftMask(actor)||devotionKey(actor)?3.54:4.48;
         }
       }else S=1.82;
+      // In the study, keep one resolution through anticipation, contact
+      // and recovery. Leave headroom for the staff and overhead strikes.
+      if(actor.study)S=actor.study.resolution;
       // Keep the entire length of a thrown dagger inside the rasterizer.
       if(actor.gear?.order==='hook')S=actor.swing?1.5:3.88;
       if(actor.gear?.order==='flayed')S=min(S,3.15);

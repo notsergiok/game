@@ -53,6 +53,11 @@ const severChance={cut:.34,arcane:.22,blunt:.18,pierce:.14,blast:.10};
 const bossLimbThresholds=[.82,.57,.34,.15];
 const CONTACT=.4,GUARD_DELAY=.55,COUNTER_TIME=1.35;
 function enemySwingTime(e){return e.phase===1?.44:e.phase===2?.55:e.kind==='boss'?.78:.64;}
+function enemyWindTime(e){
+  return e.bite?.74:e.phase===1?.34:e.phase===2?.46:e.thrust?.68:e.cleave?1.24:
+    e.attackStyle==='kick'?.58:e.attackStyle==='headbutt'?.51:e.spin?1.05:e.salvo?.88:
+    e.kind==='archer'&&!(e.lost&3)?.92:e.kind==='brute'?.96:.71;
+}
 function nextWeapon(h,combo=h.chain?(h.combo+1)%3:0){
   return combo===1&&h.worn.off?.weapon?h.worn.off:h.worn.main||naturalAttack;
 }
@@ -876,9 +881,7 @@ class Run extends Expedition {
         e.castRange=stop?distance(e,stop):e.reach;
       }
       e.arc=e.bite?.58:e.thrust?(e.order==='hook'?.14:.18):e.phase===1?.88:cleave?.24:style==='kick'?.68:style==='headbutt'?.55:1.36;
-      const wind=e.bite?.74:e.phase===1?.34:e.phase===2?.46:e.thrust?.68:cleave?1.24:style==='kick'?.58:style==='headbutt'?.51:
-        e.spin?1.05:e.salvo?.88:bow?.92:e.kind==='brute'?.96:.71;
-      e.wind=e.prep=wind*(e.rage?.78:1)*(e.fatigue?1.5:1);
+      e.wind=e.prep=enemyWindTime(e)*(e.rage?.78:1)*(e.fatigue?1.5:1);
       this.event('warn',e);
     }
     let speed=e.speed*(e.slow?.55:1);
@@ -953,7 +956,18 @@ class Run extends Expedition {
     this.ranger(dt,c.aim);
     for(const e of active)if(e.hp>0){
       if(this.map===e.home&&!this.inHall||e.hurt||distance(e,h)<850&&!this.terrain.ray(h,e))e.alert=true;
-      if(e.alert)this.enemy(e,dt);
+      if(e.alert){
+        const prev=e.bodyDir??e.dir;
+        this.enemy(e,dt);
+        // Follow a winding passage with the body while looking ahead. The
+        // locked wind-up, hit test and trail always share the exact aim.
+        if(e.kind!=='boss'){
+          const turn=dt*(e.kind==='brute'?8.5:e.order==='zealot'?16:12);
+          const delta=diff(e.dir,prev);
+          e.bodyDir=e.wind||e.swing||e.stun||e.dazed||Math.abs(delta)<=turn?e.dir:
+            prev+Math.sign(delta)*turn;
+        }
+      }
       if(this.cut)return;
     }
     this.arrows(dt);
