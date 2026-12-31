@@ -1,7 +1,7 @@
 'use strict';
 // Each chapter has its own synchronized pair. Only decode the pair for the
 // current floor. While entering the temple let the last prison chord decay.
-const SCORE_PAIRS={1:['explore','combat'],2:['nave','requiem']};
+const SCORE_PAIRS={1:['explore','combat'],2:['nave','requiem'],3:['explore','combat']};
 const SCORE_CHANGE=1.35;
 const SCORE_HOLD=1.7;
 const SCORE_ACCENTS={

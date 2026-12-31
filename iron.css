@@ -62,3 +62,22 @@
   height:100%;border-left:1px dashed #7a6150
 }
 #ir-talents button+button:is(.ready,.learned)::before{border-left:2px solid #d68650;box-shadow:0 0 4px #ed6f34}
+
+/* The last seal unlocks the three branches in both views. */
+.ir-forge[hidden],.ir-workshop[hidden]{display:none}
+.ir-workshop{--ember:#ffbb8e;--rim:#926246;--hint:#dfc5aa;min-width:0}
+.ir-branches{display:grid;grid-template-columns:1fr 1.24fr 1.34fr;gap:.22rem}
+#panel .ir-branches button{font:400 max(12px,.9rem)/1.16 PT,sans-serif;padding:.37rem .1rem;
+  color:var(--hint);border:1px solid #73534385;background:#191211;box-shadow:none}
+#panel .ir-branches button:hover{border-color:var(--rim)}
+#panel .ir-branches button[aria-pressed=true]{color:#fff3dd;border-color:#c98058;
+  background:linear-gradient(180deg,#30191a,#623224);box-shadow:inset 0 -2px #eaa375}
+.ir-branches span{display:block;color:var(--ember);font-size:max(11px,.76rem);letter-spacing:.3em;margin:.22rem 0 0 .3em}
+.ir-next{font:400 max(12px,.88rem)/1.3 PT,sans-serif;color:var(--hint);margin:.36rem 0}
+.ir-next b{color:var(--ember);font-weight:400;margin-right:.37rem}
+.ir-price{display:flex;align-items:center;justify-content:space-between;font:400 max(12px,.95rem) PT,sans-serif;color:var(--ember)}
+#panel .ir-price button{font-size:max(13px,.96rem);padding:.39rem .7rem}
+#panel .ir-price button:disabled{color:#d39d87;filter:none;background:#1a110f;border-color:#6a4b41}
+#panel.iron .ir-workshop{margin-top:.55rem}
+#panel.iron .ir-next{min-height:3.64em}
+#panel.iron .ir-body:has(.ir-workshop:not([hidden])) #ir-detail{min-height:4.7rem}

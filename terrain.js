@@ -27,9 +27,11 @@ class Terrain {
     if(arena){buildArenaFloor(rooms.cell,add,prop);return;}
     for(const a of Object.values(rooms)){
       const start=a.key==='cell',boss=a.key==='court',small=a.kind==='secret';
-      const w=start?5+roll(2):boss?8:small?3+roll(2):4+roll(5);
-      const h=start?5+roll(2):boss?7:small?4:4+roll(5);
-      const shape=roll(5),sx=roll(2)?1:-1,sy=roll(2)?1:-1;
+      // The shackled prisoner and both interrogators need uninterrupted sight lines.
+      const trial=a.inquisition&&a.key==='vault';
+      const w=trial?6:start?5+roll(2):boss?8:small?3+roll(2):4+roll(5);
+      const h=trial?6:start?5+roll(2):boss?7:small?4:4+roll(5);
+      const shape=trial?0:roll(5),sx=roll(2)?1:-1,sy=roll(2)?1:-1;
       Object.assign(a,cellPoint(11+a.col*22,11+a.row*22),{w,h,shape,tiles:[],starts:[],pos:[12.5+a.col*25,12.5+a.row*25]});
       // Each profile keeps two continuous axes to connect every possible door.
       for(let u=-w;u<=w;u++)for(let v=-h;v<=h;v++){
@@ -48,12 +50,13 @@ class Terrain {
       if(start)spawn(1,-3);
       else if(boss)spawn(-1,-1);
       else for(let n=0;n<a.enemies.length;n++)spawn(n?-2:2,n?1:-1);
-      if(a.kind!=='combat'||a.key==='forge'){
+      if(!trial&&(a.kind!=='combat'||a.key==='forge')){
         const relic=prop(at(-1,-1),'relic',65);
         if(a.kind!=='combat'){relic.action=a.kind;this.points.push(relic);}
         this.lights.push(relic);
       }
-      const free=t=>t&&!t.busy&&!t.pit&&t.i!==a.i&&t.j!==a.j&&distance(a,t)>260;
+      const clearance=trial?510:a.inquisition&&boss?440:260;
+      const free=t=>t&&!t.busy&&!t.pit&&t.i!==a.i&&t.j!==a.j&&distance(a,t)>clearance;
       const choose=(test=()=>true)=>{
         const list=a.tiles.filter(t=>free(t)&&test(t));return list[roll(list.length)];
       };
@@ -65,10 +68,10 @@ class Terrain {
           (Math.abs(t.i-a.i)>=w-1||Math.abs(t.j-a.j)>=h-1));
         if(fire)prop(fire,'torch',26);
       }
-      if(start||a.key==='prison'){
+      if(start||a.key==='prison'||a.inquisition&&a.key==='ossuary'){
         const bed=at(-w,-1);
-        if(!bed.busy)prop(bed,'bed',48);
-        for(let v=-1;v<=1;v++){
+        if(!bed.busy&&!bed.pit)prop(bed,'bed',48);
+        if(!a.inquisition)for(let v=-1;v<=1;v++){
           const t=at(-w,v);
           if(t&&!(a.col&&Object.keys(a.doors).some(k=>rooms[k]?.col<a.col)&&!v)){
             const bars=prop(t,'bars');bars.x-=49;bars.y-=30;bars.axis='i';

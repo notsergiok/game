@@ -186,7 +186,7 @@ function ground(a,t,cue){
     const bow=a.kind==='archer'&&!a.attackStyle;
     if(a.salvo){
       for(let j=-2;j<=2;j++)sector({...a,dir:a.dir+j*.27},cue.progress,860,.023,'#ff6337');
-    }else sector(a,cue.progress,bow?840:a.reach,bow?.031:a.spin?Math.PI:(a.arc??1.36),'#ff4829');
+    }else sector(a,cue.progress,bow?840:a.thrust?a.castRange:a.reach,bow?.031:a.spin?Math.PI:(a.arc??1.36),'#ff4829');
   }
   if(a.prep&&run.braced(a,run.hero)){
     g.save();g.translate(a.x,a.y-40);g.scale(1,ISO);g.rotate(a.dir);
@@ -246,7 +246,12 @@ function thrustFX(a,p,col){
 function swingFX(a){
   const p=a.swing;
   if(a.recoil||a.salvo||p<.19||p>.82||a.kind==='ally'||(a.kind==='archer'&&!a.attackStyle))return;
-  if(a.attackStyle==='kick'||a.attackStyle==='headbutt')return;
+  if(a.attackStyle==='kick'||a.attackStyle==='headbutt'||a.bite)return;
+  if(a.thrust||a.order==='possessed'){
+    const tip=weaponTip(a,1.08);
+    if(tip)glow(tip.x,tip.y,26,'#ffbb67',.76);
+    return;
+  }
   if(a.cleave){
     // Unlike a sweeping cut the sword strikes straight down. The glowing
     // fissure follows the narrow floor warning, up to the nearest obstacle.
@@ -296,7 +301,8 @@ function swingFX(a){
 }
 function healthBarY(a){
   const boss=a.kind==='boss';
-  if(a.order==='executioner')return a.y-((a.lost&12)===12?126:220);
+  const height={executioner:220,infernal:265,flayed:182,possessed:137,piker:153,hook:153,tormentor:171}[a.order];
+  if(height)return a.y-height*((a.lost&12)===12?.575:1);
   return a.y-((a.lost&12)===12?(boss?106:82):boss?181:a.kind==='brute'?141:124);
 }
 function combatMark(a,cue){
@@ -370,7 +376,7 @@ function actor(a,t){
   if(a.venom||a.poison)glow(0,-45,60,'#a4df36',.34);
   g.restore();
   swingFX(a);
-  if(!friend){
+  if(!friend&&!run.cut){
     const y=healthBarY(a);
     if(!boss){
       const w=a.kind==='brute'?63:51;
@@ -468,7 +474,8 @@ function woundStatus(a,p){
 }
 function render(run,t){
   const v=view;
-  camera(run.hero);
+  if(run.cut)chamberCamera(run.cut);
+  else{v.s=v.base*cameraScales[v.zoom];camera(run.hero);}
   const k=v.dpr*v.s;
   g.setTransform(k,0,0,k,k*(-v.x+rand(-1,1)*FX.shake),k*(-v.y+rand(-1,1)*FX.shake));
   const onScreen=p=>p.x>v.x-145&&p.x<v.x+v.w/v.s+145&&p.y>v.y-150&&p.y<v.y+v.h/v.s+265;
@@ -492,7 +499,7 @@ function render(run,t){
       g.restore();continue;
     }
     oval(trap.x,trap.y,trap.r,trap.r*ISO,'#ff351929','#ff5e29',2);
-    const r=trap.r*clamp(1-trap.t/1.28,0,1);
+    const r=trap.r*clamp(1-trap.t/(trap.life||1.28),0,1);
     oval(trap.x,trap.y,r,r*ISO,'#ff752977');
   }
   for(const w of FX.waves){
@@ -501,7 +508,7 @@ function render(run,t){
     oval(w.x,w.y,r,r*ISO,null,w.color,3);
   }
   g.globalAlpha=1;
-  const units=[run.hero,run.ally,...run.foes].filter(onScreen);
+  const units=[run.hero,run.ally,...run.foes].filter(p=>!p.morph&&onScreen(p));
   const warnings=[];
   for(const a of units)footLight(a,lights,t);
   for(const a of units){
@@ -520,6 +527,7 @@ function render(run,t){
   }
   for(const p of FX.pieces)if(onScreen(p)&&p.z)paintPiece(p);
   illuminance(run,t,lights);
+  if(run.cut)chamberCast(run.cut,t);
   if(FX.flash){
     const h=run.hero,f=FX.flash/.37,r=1-f;
     glow(h.x,h.y-14,280+160*r,'#ffef9f',f*.88);
@@ -572,6 +580,7 @@ function render(run,t){
     label(p.v,p.x,p.y-(.84-p.t)*61,p.c,p.size);
   }
   g.globalAlpha=1;
+  if(run.cut)return;
   for(const a of units)if(a.lost)woundStatus(a,FX.pieces.find(p=>p.a===a&&p.notice>0));
   for(const p of FX.pieces)if(!p.a.hp&&p.notice>0&&onScreen(p.a))woundStatus(p.a,p);
   for(const [a,cue] of warnings)combatMark(a,cue);
@@ -599,7 +608,7 @@ function render(run,t){
 // World interaction targets are rendered at their actual walkable positions.
 // Text floats above the marker. It stays out of the way until pointed at.
 function gateName(d){
-  return d.exit?(run.temple?'Покинуть храм':'В Тёмный храм'):d.open?'Закрыть решётку':'Открыть решётку';
+  return d.exit?(run.inquisition?'Покинуть застенки':run.temple?'В застенки инквизиции':'В Тёмный храм'):d.open?'Закрыть решётку':'Открыть решётку';
 }
 function threshold(d,t,run){
   const active=run.hover===d||run.goal===d||run.showNames;
@@ -682,7 +691,7 @@ function shortName(item){
   return name+(item.rank?' +'+item.rank:'');
 }
 function targetAt(pos){
-  if(run.foes.some(e=>Math.abs(e.x-pos.x)<48&&pos.y>e.y-(e.order==='executioner'?208:131)&&pos.y<e.y+12))return null;
+  if(run.foes.some(e=>Math.abs(e.x-pos.x)<48&&pos.y>healthBarY(e)&&pos.y<e.y+12))return null;
   const point=run.points.find(o=>(o.room===run.map||o.hidden&&run.discovered.has(o.room))&&
     Math.abs(pos.x-o.x)<(o.hidden?62:93)&&pos.y>o.y-(o.hidden?90:245)&&pos.y<o.y+23);
   if(point)return point;
@@ -694,7 +703,7 @@ function pointLabel(d,run){
   const done=run.resolved(d.room);
   switch(d.action){
     case 'inspect':return 'Осмотреть трещину';
-    case 'shrine':return ironCore(run.hero)?'Боги молчат':done?'Вспомнить дар':'Помолиться';
+    case 'shrine':return ironCore(run.hero)?'Боги молчат':done?'Вспомнить дар':prayerChoices(run.hero,d.room).length?'Помолиться':'Оба дара приняты';
     case 'scene':return done?'Вспомнить встречу':d.room==='archive'?'Прочесть книгу':'Осмотреть гробницу';
     case 'secret':return d.room==='well'?(done?'Источник иссяк':'Испить воды'):(done?'Сундук пуст':'Открыть сундук');
   }

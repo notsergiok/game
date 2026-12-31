@@ -594,12 +594,120 @@ window.drawProp=(()=>{
       }
     });
   }
+  // Iron gibbets and their posts occupy the same cover footprint as columns.
+  const blued=['#0a0a13','#1e202d','#333340','#646374','#9193a0','#ede4d4'];
+  const oak=['#160f10','#2f1e1b','#563528','#754932','#ab7f5a','#dbb380'];
+  function pillory(c,v,rim){
+    tile(c,'gibbet/'+(v%2)+rim,-95,-259,190,314,s=>{
+      shadow(s,61,34);
+      for(const [z,w,h,p] of [[0,52,9,blued],[9,48,3,bronze],[12,44,13,iron],[25,46,5,bronze],[30,35,135,blued],[165,46,7,bronze],[172,47,10,iron]]){
+        block(s,0,z,w,h,w,p);
+      }
+      for(const z of [40,51,142,153]){
+        block(s,0,z,38,5,38,iron);
+        for(const i of [-13,13])rivet(s,...railPoint(i,z+2,19),1.85);
+      }
+      if(v%2){
+        // The turning wheel. A second rim catches the light on the teeth.
+        s.save();s.translate(-22,-81);s.transform(.78,.45,0,1.18,0,0);
+        for(let i=0;i<12;i++){
+          s.rotate(tau/12);
+          s.fillStyle='#2c1614';s.fillRect(-3,-34,6,34);
+          s.fillStyle='#965d40';s.fillRect(-2,-34,2,34);
+          point(s,0,-33,3,8,iron);
+        }
+        oval(s,0,0,32,32,null,iron[0],8);
+        oval(s,0,0,32,32,null,bronze[3],4);
+        oval(s,0,0,34,34,null,bronze[4],1);
+        rivet(s,0,0,8);s.restore();
+      }else{
+        chain(s,[-32,-145],[-9,-69],10,iron);
+        chain(s,[-3,-126],[-31,-76],8,bronze);
+        oval(s,-31,-69,7,9,null,blued[0],5);
+        oval(s,-31,-69,7,9,null,blued[4],2);
+      }
+      chain(s,[-33,-125],[32,-131],30,iron);
+      chain(s,[-32,-90],[34,-119],13,bronze);
+      block(s,0,181,70,12,14,oak);
+      for(const x of [-35,35]){
+        const y=x*iso-178;
+        block(s,x,178,10,18,17,iron);
+        rivet(s,x-8,y+1,2.4);
+        chain(s,[x,y],[x,y+34],0,iron);
+        // Open hooks face inwards.
+        const sign=Math.sign(x);
+        const hook=[[x,y+35],[x+5*sign,y+44],[x+3*sign,y+50],[x-5*sign,y+51],[x-9*sign,y+45],[x-8*sign,y+39]];
+        poly(s,hook,null,blued[0],5);poly(s,hook,null,blued[4],1.9);
+      }
+      for(const x of [-20,20])point(s,x,x*iso-193,6,23,iron);
+      point(s,0,-193,13,47,bronze);
+      poly(s,[[0,-191],[0,-235],[7,-194]],'#c79159');
+      grain(s,-47,-205,94,224,.25);edgeLight(s,rim);
+    });
+  }
+  function rack(c){
+    tile(c,'rack',-116,-191,232,257,s=>{
+      shadow(s,84,38);
+      for(const side of [-1,1]){
+        for(const d of [-17,17])block(s,side*40,0,10,41,9,oak,d);
+        block(s,0,26,106,12,6,oak,side*20);
+      }
+      for(let i=-5;i<=5;i++)block(s,i*9,38,8.5,5,49,oak);
+      for(const side of [-1,1]){
+        block(s,side*47,43,8,19,49,iron);
+        block(s,side*47,62,11,5,50,bronze);
+        for(let d=-18;d<=18;d+=12){
+          const [x,y]=railPoint(side*47,68,d);
+          rivet(s,x,y,2.4);
+        }
+        const [x,y]=railPoint(side*47,53,27);
+        for(let n=0;n<6;n++){
+          const a=tau*n/6;
+          poly(s,[[x,y],[x+15*cos(a),y+22*sin(a)]],null,iron[4],2.2);
+        }
+        oval(s,x,y,12,18,null,bronze[3],3);rivet(s,x,y,4);
+        for(const d of [-14,14]){
+          const end=railPoint(side*23,48,d);
+          chain(s,railPoint(side*44,67,d),end,5,iron);
+          oval(s,...end,7,6,null,blued[1],5);
+          oval(s,...end,7,6,null,blued[4],1.5);
+        }
+      }
+      for(let i=0;i<30;i++)oval(s,Math.sin(i*9)*13,-43+Math.cos(i*17)*11,2+i%4,1+i%3,'#38080ad2');
+      grain(s,-83,-116,166,171,.32);
+    });
+  }
+  function brazier(c,t){
+    tile(c,'braziers',-61,-153,122,191,s=>{
+      shadow(s,29,18);
+      for(const [z,r,h,p] of [[0,25,5,blued],[5,21,6,bronze],[11,14,54,iron],[65,20,7,bronze],[72,27,6,iron]])block(s,0,z,r,h,r,p);
+      for(const x of [-10,10])rod(s,x,14,51,2,bronze);
+      poly(s,[[-31,-94],[31,-94],[14,-67],[-14,-67]],linear(s,-31,0,31,0,bronze[2],iron[3],iron[1],bronze[3]));
+      oval(s,0,-94,31,15,'#ed4d18',bronze[4],3);
+      for(let i=0;i<10;i++)oval(s,16*cos(4*i),-93+10*sin(3*i),5,3,i%3?'#ffc132':'#4a1f15');
+    });
+    c.save();fire(c,'#ff460a',t);c.restore();
+    tile(c,'rim',-39,-135,78,87,s=>{
+      for(let n=0;n<=6;n++){
+        const x=31*cos(n*Math.PI/6),y=-94+15*sin(n*Math.PI/6);
+        poly(s,[[x*.55,-69],[x,y],[x,y-9]],null,iron[1],5);
+        point(s,x,y-6,4,13,bronze);
+      }
+      s.beginPath();s.ellipse(0,-94,32,15,0,0,Math.PI);
+      s.lineWidth=5;s.strokeStyle=iron[1];s.stroke();
+      s.lineWidth=1.6;s.strokeStyle=gold[4];s.stroke();
+    });
+  }
   return function drawProp(ctx,p,t=0,temple=typeof scenery!=='undefined'&&scenery?.temple){
     const v=p.variant&3;
     const rim=p.kind==='column'&&typeof scenery!=='undefined'?scenery?.sources?.get(p)?.rim||0:0;
     ctx.save();
     ctx.translate(p.x,p.y);
-    if(temple&&p.kind==='torch')candelabrum(ctx,t+p.x*.07);
+    const trial=typeof scenery!=='undefined'&&scenery?.f?.inquisition;
+    if(trial&&p.kind==='torch')brazier(ctx,t+Math.abs(p.x*.013+p.y*.017));
+    else if(trial&&p.kind==='column')pillory(ctx,v,rim);
+    else if(trial&&p.kind==='bed')rack(ctx);
+    else if(temple&&p.kind==='torch')candelabrum(ctx,t+p.x*.07);
     else if(temple&&p.kind==='column')shrinePillar(ctx,v,rim);
     else if(temple&&p.kind==='bed')votive(ctx);
     else if(temple&&p.kind==='bars')offerings(ctx,v);

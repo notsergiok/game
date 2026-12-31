@@ -72,6 +72,36 @@ function event(name,a,n,dir){
     case 'smith':sound('heavy',a);FX.burst(a,'#ffb55d',28,175,10);break;
     case 'brand':FX.wave(a,'#df80ff',127);sound('bell',a,.48);break;
     case 'arenaBreak':sound('level',a);arenaBreak();Reports.save('arena');break;
+    case 'inquisition':
+      score?.reset(run.chapter);FX.reset();FX.marks=run.marks;$('#feed').replaceChildren();roomUI();showMedals();
+      Reports.save('chapter');
+      show('chapter','Застенки инквизиции','<div class="sub">Глава III · Под алтарём</div>'+
+        '<p>Печать Мафусаила раскололась. Под алтарём открылась лестница. На нижней ступени лежат две пары кандалов.</p>'+
+        '<p>Друг примеряет маленькие к запястью. «Мой размер. А ведь я никому не говорила, что приду».</p>'+
+        '<div class="menu"><button class="primary" id="enter-tribunal">Спуститься</button></div>',false);
+      $('#enter-tribunal').onclick=closePanel;sound('gate');break;
+    case 'wingGuard':{
+      const p={x:a.x-38*Math.cos(a.dir),y:a.y-38*Math.sin(a.dir)*ISO};
+      FX.burst(p,'#c7e1ff',17,227,71);sound('block',a,.72);break;
+    }
+    case 'gut':
+      FX.mark(a);FX.burst(a,'#931d1e',26,136,68);FX.text(a,'Вспорот живот','#ffc0a6',20);
+      sound('hit',a);break;
+    case 'breakout':resetInput();sound('gate',a);break;
+    case 'snap':sound('heavy',a);FX.shake=6;FX.burst(a,'#f1cb85',23,265,87);break;
+    case 'knife':sound('sword',a,.8);break;
+    case 'execute':FX.mark(a);FX.burst(a,'#c43420',29,265,77);FX.shake=5;sound('death',a);break;
+    case 'accuse':resetInput();break;
+    case 'skin':case 'portal':
+      resetInput();FX.words.length=0;FX.mark(a);sound(name==='skin'?'death':'bell',a);
+      FX.burst(a,name==='skin'?'#911c11':'#ffb96a',46,177,73);break;
+    case 'breach':FX.shake=6;sound('heavy',a);FX.burst(a,a.phase===2?'#b32c17':'#ff7925',39,214,78);break;
+    case 'manifest':
+      resetInput();FX.wave(a,n===3?'#ff771f':'#a33624',214);sound('heavy',a,.7);
+      say(['','I · Нож','II · Когти и клыки','III · Огненный меч'][n],1.7);break;
+    case 'exorcism':
+      feed('Одержимый · Похвала +'+n,'#ffd98f');FX.wave(a,'#ffd97e',330);sound('bell',a);
+      say('В камере остались одни цепи.',2.4);break;
     case 'temple':
       score?.reset(run.chapter);FX.reset();FX.marks=run.marks;$('#feed').replaceChildren();roomUI();showMedals();
       Reports.save('chapter');
@@ -132,12 +162,12 @@ function event(name,a,n,dir){
     case 'collect':feed('+ '+shortName(n),ratingColors[n.rarity]);sound('click',a);break;
     case 'allyItem':feed('Друг · '+shortName(n),'#86d4d1');break;
     case 'talent':feed('Друг изучила «'+n[1]+'»','#86d4d1');score?.accent('level');break;
-    case 'clear':if(!run.hasKey)say('Путь свободен. Осмотрите добычу.',2);break;
-    case 'key':say(run.temple?'Печать у вас. Откройте двери за алтарём.':'Ключ у вас. Откройте ворота во дворе казней.',3);sound('bell');break;
-    case 'travel':roomUI();if(n)say('<b>Друг</b> · '+run.area.text,2.7);break;
+    case 'clear':if(!run.hasKey&&!(run.inquisition&&run.map==='vault'))say('Путь свободен. Осмотрите добычу.',2);break;
+    case 'key':say(run.inquisition?'Ключ Палача у вас. Откройте ворота за эшафотом.':run.temple?'Печать у вас. Откройте двери за алтарём.':'Ключ у вас. Откройте ворота во дворе казней.',3);sound('bell');break;
+    case 'travel':roomUI();if(n&&!(run.inquisition&&run.map==='vault'))say('<b>Друг</b> · '+run.area.text,2.7);break;
     case 'gate':sound('gate',a);break;
     case 'recycle':feed('Похвала +'+run.recycleValue(n),'#f1cb87');sound('click',a);break;
-    case 'bless':feed('Благословение · '+shortName(n),'#ffe0a6');sound('bell',a,.68);break;
+    case 'bless':feed(n.temper?'Закалка · '+IRON_TEMPER[n.slot].name+' '+n.temper+'/3':'Благословение · '+shortName(n),'#ffe0a6');sound('bell',a,.68);break;
     case 'transform':
       showMedals();feed(DEITIES[n].side+' '+a.devotion[n]+' · '+MUTATIONS[n][a.devotion[n]-1],DEITIES[n].color);
       FX.wave(a,DEITIES[n].color,146);break;
@@ -189,7 +219,7 @@ function event(name,a,n,dir){
     }
     case 'heal':FX.text(a,'+'+n,'#83ec9d');FX.burst(a,'#89df93',16,150);break;
     case 'down':say('Друг ранена. Она вернётся в бой через 9 секунд.');break;
-    case 'rage':say(a.order==='executioner'?'Палач · Последний приговор':a.order==='bishop'?'Мафусаил · Последняя проповедь':'Ярость Риордана');sound('bell');break;
+    case 'rage':say(a.phase===3?'Краснорогий · Пекло':a.order==='executioner'?'Палач · Последний приговор':a.order==='bishop'?'Мафусаил · Последняя проповедь':'Ярость Риордана');sound('bell');break;
     case 'hint':say(n,1.08);break;
 
     case 'potion':case 'dash':sound(name,a);break;
@@ -213,10 +243,10 @@ function roomUI(){
   document.body.classList.toggle('arena',!!run.arena);
   setText($('#mapBtn span'),run.arena?'Путь':'Карта');
   $('#mapBtn').ariaLabel=run.arena?'Уровни арены':'Карта';
-  setText($('#chapter'),run.temple?'II · ТЁМНЫЙ ХРАМ':'I · ЧЁРНОЕ СОЛНЦЕ');
-  setText($('#boss>span'),run.temple?'Епископ Мафусаил':'Тюремщик Риордан');
+  setText($('#chapter'),run.inquisition?'III · ИНКВИЗИЦИЯ':run.temple?'II · ТЁМНЫЙ ХРАМ':'I · ЧЁРНОЕ СОЛНЦЕ');
+  setText($('#boss>span'),run.inquisition?'Палач':run.temple?'Епископ Мафусаил':'Тюремщик Риордан');
   document.body.dataset.room=run.area.kind;
-  setText($('h1'),run.inHall?(run.temple?'Крытая галерея':'Тюремный ход'):run.area.title);
+  setText($('h1'),run.inHall?(run.inquisition?'Переход застенков':run.temple?'Крытая галерея':'Тюремный ход'):run.area.title);
   setText($('#mapBtn b'),run.visited.size+' / '+run.roomCount);
   hudUpdate();
 }
@@ -225,7 +255,8 @@ const energy=$('#energy i'),count=$('#score'),potions=$('#drink b'),dashBtn=$('#
 const strikeBtn=$('#strike'),guardBtn=$('#guard'),sequence=$('#sequence'),stamina=$('#stamina');
 function actionIcon(btn,item){
   const id=item?.id||'';
-  if(btn.dataset.item===id)return;
+  if(btn.dataset.item===id&&btn.temper===(item?.temper||0))return;
+  btn.temper=item?.temper||0;
   btn.dataset.item=id;
   const c=btn.querySelector('canvas');
   c.hidden=!id;
@@ -290,9 +321,9 @@ function campaignHud(){
   const task=run.points.find(p=>!p.hidden&&p.room===run.map&&!run.inHall);
   const local=task&&!run.resolved(run.map);
   $('#objective').disabled=!local;
-  setText($('#quest strong span'),local?(DEITIES[run.map]?.title||(run.temple?TEMPLE_SCENES:SCENES)[run.map]?.title||'Тайная комната'):(run.temple?'Печать епископа':'Побег из темницы'));
+  setText($('#quest strong span'),local?(DEITIES[run.map]?.title||chapterScenes(run)[run.map]?.title||'Тайная комната'):(run.inquisition?'Ключ Палача':run.temple?'Печать епископа':'Побег из темницы'));
   const ahead=run.inHall&&run.link&&run.rooms[run.link.a===run.map?run.link.b:run.link.a];
-  setText($('#objective'),ahead?'Проход · '+ahead.short:local?pointLabel(task,run):run.temple?(run.hasKey?'Откройте двери алтаря':'Найдите Мафусаила'):run.hasKey?'Откройте ворота во дворе':run.visited.size===1?'Найдите выход из камеры':'Найдите Риордана');
+  setText($('#objective'),ahead?'Проход · '+ahead.short:local?pointLabel(task,run):run.inquisition?(run.hasKey?'Откройте ворота за эшафотом':'Найдите Палача'):run.temple?(run.hasKey?'Откройте двери алтаря':'Найдите Мафусаила'):run.hasKey?'Откройте ворота во дворе':run.visited.size===1?'Найдите выход из камеры':'Найдите Риордана');
 }
 function hudUpdate(){
   const h=run.hero,a=run.ally;
@@ -301,7 +332,11 @@ function hudUpdate(){
     bar.style.transform='scaleX('+u.hp/u.max+')';
     setText(label,u.hp||u===h?u.hp+' / '+u.max:'Вернётся через '+Math.ceil(u.revive)+' с');
   });
-  const near=run.nearest(),atBoss=run.arena?run.foes.some(e=>e.kind==='boss'&&e.hp>0):run.map==='court'&&!run.hasKey;
+  cinematicHud(run.cut);
+  const near=run.nearest();
+  const boss=run.foes.find(e=>e.kind==='boss'&&e.hp>0&&(run.arena||e.home===run.map||
+      e.alert&&distance(e,h)<1000&&!run.terrain.ray(e,h)));
+  const atBoss=!!boss;
   $('#arena-shortcut').hidden=!!run.arena||run.awake;
   $('#arena-return').hidden=run.arena?.phase!=='rest';
   $('#boss').hidden=!atBoss;$('#quest').hidden=atBoss;
@@ -321,11 +356,18 @@ function hudUpdate(){
   setText(potions,run.potions);
   energy.style.transform='scaleX('+h.energy/100+')';
   combatHud(h);
-  if(atBoss)bossHud(run.foes.find(e=>e.kind==='boss'));
+  if(atBoss){
+    const phase=boss.phase?['','I · Нож','II · Клыки','III · Демон'][boss.phase]:null;
+    setText($('#boss>span'),phase?'Одержимый · '+phase:boss.name);
+    bossHud(boss);
+  }
 }
 function startRun(chapter=1,withIrr=false){
+  installRun(chapter==='arena'?new ArenaRun(event):chapter===3?Run.inquisitionStart(event,undefined,!withIrr):chapter===2?Run.templeStart(event,undefined,withIrr):new Run(event));
+}
+function installRun(game){
   equipTab='hero';$('#feed').replaceChildren();
-  run=chapter==='arena'?new ArenaRun(event):chapter===2?Run.templeStart(event,undefined,withIrr):new Run(event);
+  run=game;
   score?.reset(run.chapter);Reports.begin();FX.reset();FX.marks=run.marks;
   showMedals();roomUI();closePanel();
 }
@@ -377,10 +419,22 @@ function pause(){
     '<button id="guide">Управление</button><button id="audioSwitch">Звук '+(muted?'выключен':'включён')+'</button>'+
     '<button id="lore-open">Двое в железе · Летопись</button>'+
     '<button id="log-menu">Состояние и журнал · F8</button>'+
-    '<button id="act-two">Начать с Тёмного храма</button><button id="arena-start">'+(run.arena?'Начать арену заново':'Арена · 15 уровней')+'</button><button id="again">'+(run.arena?'Вернуться в тюрьму':'Новый забег')+'</button></div>');
+    '<button id="act-two">Начать с Тёмного храма</button><button id="act-three">Начать с застенков</button><button id="arena-start">'+(run.arena?'Начать арену заново':'Арена · 15 уровней')+'</button><button id="again">'+(run.arena?'Вернуться в тюрьму':'Новый забег')+'</button></div>');
   $('#arena-start').onclick=arenaIntro;
   $('#lore-open').onclick=()=>openLore('pause');
   $('#log-menu').onclick=Reports.menu;
+  $('#act-three').onclick=()=>{
+    show('confirm','Застенки инквизиции','<div class="sub">Глава III · Отдельный забег</div>'+
+      '<p>Текущий забег завершится. Узник и Друг начнут с девятого уровня. Рекорд кампании сохранится.</p>'+
+      '<p>В чёрном доспехе у вас 90 похвалы. Нажмите G, чтобы закалить меч, щит и плащ. Со «Спрутом Ирра» вы получите сразу оба легендарных двуручных меча.</p>'+
+      '<div class="menu"><button class="primary" id="start-iron">Чёрный доспех +40</button>'+
+      '<button id="start-relics">Два меча и дар Ирра</button>'+
+      '<button id="past-select">Выбрать победный отчёт JSON</button><input id="past-file" type="file" accept=".json,application/json" hidden>'+
+      '<button class="primary" id="past-enter" hidden>Продолжить из отчёта</button><button id="no">Назад</button></div>'+
+      '<p id="past-error" aria-live="polite">Если вы уже вышли из храма в прошлой версии, загрузите отчёт с экрана победы. Файл останется на вашем устройстве.</p>');
+    bindReportPicker();
+    $('#start-iron').onclick=()=>startRun(3);$('#start-relics').onclick=()=>startRun(3,true);$('#no').onclick=pause;
+  };
   $('#act-two').onclick=()=>{
     show('confirm','Начать со второй главы?','<p>Текущий забег завершится. В отдельном забеге Узник начнёт с нагинатой, доспехами и шестью единицами похвалы. Рекорд кампании останется прежним.</p><p>Чтобы опробовать щупальца, возьмите длинные руки и клеймор. Алтарь Хаоса будет в соседнем зале. Примите дар «Спрут Ирра».</p><div class="menu"><button class="primary" id="skip">Войти в храм</button><button id="skip-irr">Войти с даром Ирра</button><button id="no">Назад</button></div>');
     $('#skip-irr').onclick=()=>startRun(2,true);$('#skip').onclick=()=>startRun(2);$('#no').onclick=pause;
@@ -397,7 +451,7 @@ function help(){
   menuFrom=mode;
   show('help','Управление',
     (run.arena?'<p>Раскалённая решётка отмечает следующий подъёмник. Переживите 15 уровней. После победы над Мафусаилом выходите из фиолетовых печатей до вспышки.</p>':
-    '<p>Узник очнулся в темнице. Лучница в потёртом шарфе протягивает руку. «Зови меня Друг».  Выберите свой путь к Риордану и отберите ключ от ворот. Дальше ждёт Тёмный храм.</p>')+
+    '<p>Узник очнулся в темнице. Лучница в потёртом шарфе протягивает руку. «Зови меня Друг».  Выберите свой путь к Риордану и отберите ключ от ворот. За тюрьмой ждут Тёмный храм и Застенки инквизиции.</p>')+
     '<div class="instructions">'+[
       ['WASD · Стрелки','Бег. Мышь задаёт направление удара и блока.'],
       ['ЛКМ · J','Удар стоит '+swingCost(run.hero)+' выносливости. J нацеливается на врага или ящик. Третий удар усилен.'],
@@ -409,9 +463,9 @@ function help(){
       ['I · Tab','Перетащите вещь на Узника или на ячейку. Утилизируйте лишнее и тратьте похвалу на благословения.'],
       ['E · Щелчок','Открыть или закрыть решётку, осмотреть находку. Щелчок по метке подводит к ней.'],
       ['Оружие','Выпад бьёт по прямой и пробивает броню. Лезвия вызывают кровотечение, дробящие удары могут травмировать.'],
-      ['Ранения','Режущее оружие чаще отсекает конечности. Заходите сбоку. Враг без рук может ударить ногой или головой, лучник с одной рукой переходит на клинок.'],
+      ['Ранения','Режущее оружие чаще отсекает конечности. Мучителю можно вспороть живот третьим рубящим или колющим ударом. Заходите сбоку. Враг без рук может ударить ногой или головой, лучник с одной рукой переходит на клинок.'],
       ['Укрытие',run.arena?'За колонной можно укрыться от стрел и печатей.':'Колонны, решётки и ящики останавливают стрелы. Ящики и бочки можно разбить. Шипы пока обезврежены.'],
-      ['G',ironCore(run.hero)?'Печати чёрного доспеха и его навыки. Боги молчат. Каждая гибель врага даёт 1 похвалу.':run.arena?'Преображения. У каждого божества можно взять два дара за забег.':'Преображения. Талант даёт 1 ступень, молитва даёт 3. Во второй главе помолитесь снова, чтобы усилить первый дар или взять другой.'],
+      ['G',ironCore(run.hero)?'Печати чёрного доспеха и его навыки. После +40 закаляйте щит, меч и плащ. Каждая гибель врага даёт 1 похвалу.':run.arena?'Преображения. У каждого божества можно взять два дара за забег.':'Преображения. Талант даёт 1 ступень, молитва даёт 3. Во второй главе помолитесь снова, чтобы усилить первый дар или взять другой.'],
       ['R','Войти на арену или начать новый бой с первого уровня.'],
       run.arena?['Передышка','У кузнеца сначала наденьте вещи, которые хотите улучшить.']:['Тайники','Ищите трещины с бирюзовыми искрами. Подойдите и нажмите E.'],
       ['F8','Скачать состояние и журнал боя. Снимок прошлого забега доступен на паузе.'],
@@ -498,14 +552,14 @@ function atlas(){
   // Invert the diamond projection without rounding to a room or tile centre.
   // Keep the compass above the clickable room labels even at a threshold.
   const h=run.hero,px=(h.x/200+h.y/124)*unit,py=(h.y/124-h.x/200)*unit;
-  const position=run.inHall?(run.temple?'Крытая галерея':'Тюремный ход'):run.area.title;
+  const position=run.inHall?(run.inquisition?'Переход застенков':run.temple?'Крытая галерея':'Тюремный ход'):run.area.title;
   const marker='<div id="atlas-hero" role="img" aria-label="Вы здесь · '+position+'" style="left:'+px+'%;top:'+py+'%">'+
     '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M29 16 5 5l5 11-5 11Z" fill="#ffc047" stroke="#411403" stroke-width="2"/>'+
     '<path d="M27 16 7 7l4 9Z" fill="#fffad0"/></svg></div>';
   const current=run.states[run.map];
-  const note=ironCore(h)&&DEITIES[run.map]?'Боги отвернулись от чёрного доспеха.':current.sceneResult||(current.gift?'Принят дар «'+GIFTS[current.gift].name+'». '+GIFTS[current.gift].benefit:run.temple?run.area.text:journal[run.map]);
+  const note=ironCore(h)&&DEITIES[run.map]?'Боги отвернулись от чёрного доспеха.':current.sceneResult||(current.gift?'Принят дар «'+GIFTS[current.gift].name+'». '+GIFTS[current.gift].benefit:run.chapter>1?run.area.text:journal[run.map]);
   const secrets=run.locks.filter(s=>s.open).length;
-  show('map',run.temple?'Карта храма':'Карта тюрьмы','<div class="sub"><span>Залы '+run.visited.size+' / '+run.roomCount+
+  show('map',run.inquisition?'Карта застенков':run.temple?'Карта храма':'Карта тюрьмы','<div class="sub"><span>Залы '+run.visited.size+' / '+run.roomCount+
     '</span><span>Тайники '+secrets+' / 2</span><span>'+(ironCore(h)?'Боги молчат':'Молитвы '+Object.values(run.states).filter(s=>s.gift).length+' / 3')+'</span></div>'+
     '<div id="dungeon"><svg preserveAspectRatio="none" viewBox="0 0 100 100">'+paths+footprints+'</svg>'+nodes+marker+'</div>'+
     '<div class="map-key"><b><i aria-hidden="true">➤</i> Вы здесь · '+position+'</b> <span>◆ Завершено</span> <em>◇ Не завершено</em> <i>? Неизвестно</i></div>'+
@@ -525,24 +579,32 @@ function finish(result){
   if(run.arena)return finishArena(result);
   let record=0;
   try{
-    record=Number(localStorage.getItem('blackSunCampaign6'))||0;
+    record=Number(localStorage.getItem('blackSunThreeChapters'))||0;
     if(result==='win' && !run.practice && (!record||run.elapsed<record)){
-      record=run.elapsed;localStorage.setItem('blackSunCampaign6',String(record));
+      record=run.elapsed;localStorage.setItem('blackSunThreeChapters',String(record));
     }
   }catch{}
   Reports.save(result);
-  const seen=run.visited.size+(run.previous?.visited||0),total=run.previous?32:16;
+  const seen=run.visited.size+(run.previous?.visited||0),total=16*(1+(run.previous?.chapters||0));
   const secrets=run.locks.filter(s=>s.open).length+(run.previous?.secrets||0);
-  show(result,result==='win'?'Колокол умолк':'Вы пали',
-    '<p>'+(result==='win'?'Печать Мафусаила раскололась. Друг переступила порог и впервые оставила след на снегу. «Теперь ты тоже его видишь?»':run.temple?'Хор снова затянул заупокойную.':'За спиной сомкнулись ворота. В следующий раз стража пойдёт другим путём.')+'</p>'+
+  show(result,result==='win'?'За эшафотом':'Вы пали',
+    '<p>'+(result==='win'?'Ключ Палача повернулся в замке. За воротами снег. Друг делает шаг и оглядывается. На белом видны две цепочки следов.'+
+      (run.states.vault.defeated?' В кармане звякнуло звено разорванной цепи.':''):run.inquisition?'В протокол вписали ещё одно имя.':run.temple?'Хор снова затянул заупокойную.':'За спиной сомкнулись ворота. В следующий раз стража пойдёт другим путём.')+'</p>'+
     '<div class="stats"><div>Открыто<b>'+seen+'/'+total+'</b></div><div>Враги убиты<b>'+run.kills+'</b></div><div>Парирования<b>'+run.parries+'</b></div><div>Время<b>'+formatTime(run.elapsed)+'</b></div></div>'+
-    '<p>Найдено тайников · '+secrets+' из '+(run.previous?4:2)+(run.hero.gifts.length?'<br>Дары · '+run.hero.gifts.map(id=>GIFTS[id].name).join(', '):'')+'</p>'+
+    '<p>Найдено тайников · '+secrets+' из '+(total/8)+(run.hero.gifts.length?'<br>Дары · '+run.hero.gifts.map(id=>GIFTS[id].name).join(', '):'')+'</p>'+
     '<button id="last-report">Скачать отчёт · F8</button>'+
     (record?'<p>Рекорд кампании · '+formatTime(record)+'</p>':'')+'<button class="primary" id="retry">Новый забег</button>',false);
   $('#last-report').onclick=()=>Reports.download();
-  $('#retry').onclick=()=>startRun(run.practice?2:1);
+  $('#retry').onclick=()=>startRun(run.practiceKit||run.imported?3:run.practice?2:1,
+    run.imported?!ironCore(run.hero):run.practiceKit==='relics'||run.withIrr);
 }
 
+$('#chamber-answer').onclick=()=>{if(!mode&&run.advanceDialogue())hudUpdate();};
+$('#chamber-skip').onclick=()=>{
+  if(mode||run.cut?.kind!=='escape'||run.cut.line)return;
+  run.cutStep(4.55-run.cut.t,{});
+  resetInput();hudUpdate();
+};
 $('#soundBtn').onclick=toggleSound;$('#fullBtn').onclick=toggleFull;
 $('#controls').onclick=help;$('#equipment').onclick=()=>equipment('hero');
 $('#hero').onclick=()=>equipment('hero');$('#ally').onclick=()=>equipment('ally');
@@ -636,6 +698,13 @@ window.addEventListener('keydown',e=>{
   if(k==='KeyN'){toggleSound();if(mode==='pause')pause();return;}
   unlock();
   if(k==='KeyF'){toggleFull();return;}
+  if(!mode&&run.cut){
+    if(k==='Escape'||k==='KeyP')pause();
+    if(run.cut.line&&['KeyE','Space','Enter'].includes(k)){
+      e.preventDefault();run.advanceDialogue();hudUpdate();
+    }
+    return;
+  }
   if(k==='KeyG'){
     if(mode==='gifts'||mode==='iron')back();else if(!mode||mode==='arenaPrize'&&ironCore(run.hero))showBlessings();
     return;

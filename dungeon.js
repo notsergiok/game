@@ -211,3 +211,49 @@ function buildDungeon(seed,firstAltar=null){
   }
   throw Error('Could not generate a connected dungeon for seed '+seed);
 }
+// The numbered cells share a floor plan with the other chapters. The vault
+// remains a hidden leaf, but its two guards belong to the escape scene.
+const INQUISITION={
+  cell:['Приёмная дознавателя','Приёмная','Оставь перо на месте. Последний, кто тут расписался, до сих пор сидит за стеной.', ['piker']],
+  prison:['Колодки','Колодки','Осторожно. До конца цепи он достанет и тебя.', ['hook','piker']],
+  cistern:['Водяная яма','Яма','У мучителя на животе один только фартук. Попробуй пробить его третьим ударом.', ['tormentor','piker']],
+  arsenal:['Стойки с пиками','Стойки','Пропусти остриё мимо себя. Пока он тянет пику назад, можно подойти вплотную.', ['piker','piker']],
+  ossuary:['Склад улик','Улики','На каждой кости номер дела. Даже на самых маленьких.', ['tormentor','hook']],
+  forge:['Печь клеймильщика','Печь','Клейма ещё в огне. Одно с твоим именем, Генри.', ['tormentor','piker']],
+  chapel:['Зал признаний','Признания','Я насчитала здесь двенадцать кафедр и только один стул.', ['hook','tormentor']],
+  bridge:['Галерея приговоров','Галерея','Тут велено молчать. Пожалуй, впервые я за.', ['tormentor','tormentor']],
+  court:['Эшафот','Эшафот','Палач. Когда поднимет меч над головой, уходи с линии удара.', ['executioner']],
+  archive:['Архив доносов','Архив','У этого дела на обложке выскоблен номер. Заглянем внутрь?'],
+  crypt:['Могила следователя','Могила','Видишь, как стёрт камень над его головой? У него до сих пор просят совета.'],
+  well:['Дождевая цистерна','Цистерна','Дождевая вода. Значит, за крышей ещё есть небо.'],
+  vault:['Камера без номера','Без номера','Цепи ещё качаются.'],
+  solace:['Слепой фонарь','Элира','Кто-то просверлил отверстие в своде. Раз в году отсюда видно солнце.'],
+  ruin:['Пепел свидетеля','Морн','Последний свидетель сгорел. Морн помнит каждое слово.'],
+  spiral:['Комната очных ставок','Ирр','Он заставлял людей свидетельствовать против самих себя. В буквальном смысле.']
+};
+// Health, damage, speed, collision radius, reach, weapon.
+const TRIBUNAL={
+  tormentor:['Мучитель','brute',910,57,147,44,198,'cleaver'],
+  piker:['Инквизитор · Пика','guard',478,45,190,26,311,'pike'],
+  hook:['Инквизитор · Цепь','guard',430,42,207,26,410,'chainDagger'],
+  executioner:['Палач','boss',4960,69,216,51,290,'verdict'],
+  possessed:['Одержимый','boss',1050,38,328,28,133,'knife'],
+  flayed:['Свежеватель','boss',1640,53,274,38,242,'talons'],
+  infernal:['Краснорогий','boss',2960,66,215,56,330,'hellblade']
+};
+function tribunalActor(id,x,y,home){
+  const [name,kind,hp,damage,speed,r,radius,weapon]=TRIBUNAL[id];
+  const actor=createActor(kind,x,y);
+  const phase=['possessed','flayed','infernal'].indexOf(id)+1;
+  return Object.assign(actor,{name,home,phase,order:id,gear:{order:id,weapon,twoHanded:id==='executioner'||id==='piker',shield:'none'},
+    hp,max:hp,damage,speed,r,radius,armor:phase===1?8:phase===2?18:actor.armor,entry:0});
+}
+function inquisitionRooms(floor){
+  for(const [key,room] of Object.entries(floor.rooms)){
+    const [title,short,text,orders=[]]=INQUISITION[key];
+    // Both escorts are staged when the party enters. No stray arrows or
+    // familiars can kill them through the newly opened secret door.
+    const roster=key==='vault'?['piker','hook']:orders;
+    Object.assign(room,{title,short,text,inquisition:true,orders:roster,enemies:roster.map(id=>TRIBUNAL[id][1])});
+  }
+}

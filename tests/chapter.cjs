@@ -42,9 +42,9 @@ test('Every temple has five orders, a new garrison and two secrets',()=>{
     }
   }
 });
-test('Both levels can be cleared with all talent awards, including the last ally upgrade',()=>{
+test('All three chapters can be cleared with all talent awards, including the last ally upgrade',()=>{
   const r=new Run(()=>{},1);
-  for(let i=0;i<2;i++){
+  for(let i=0;i<3;i++){
     for(const e of r.foes){
       r.hit(e,r.hero,9900);
       if(r.pending.length)assert.ok(r.learn(r.offers()[0][0]));
@@ -53,7 +53,7 @@ test('Both levels can be cleared with all talent awards, including the last ally
     r.hero.x=gate.x;r.hero.y=gate.y;
     assert.ok(r.toggle(gate));
   }
-  assert.ok(r.ended);assert.equal(r.kills,32);
+  assert.ok(r.ended);assert.equal(r.kills,48);
   assert.equal(r.hero.perks.size,LEVEL_AT.length+TEMPLE_LEVELS.length);
   assert.equal(r.ally.perks.size,8);assert.ok(r.ally.max>85);
 });

@@ -320,8 +320,8 @@ function showBlessings(){
         <div><strong>${gift.name}</strong><span class="vow-gain">${benefit}</span>
         <span class="vow-loss">${gift.cost}</span></div></div>`;
     }).join('');
-    const promise=(run.arena?taken.length>1:run.states[key].gift)?'':run.arena?'На следующем алтаре можно выбрать '+god.side+'.':taken.length?
-      (run.temple?altar:'В Тёмном храме можно помолиться ещё раз.'):altar+' Одна молитва в каждой главе.';
+    const promise=(taken.length>1||run.states[key]?.gift)?'':run.arena?'На следующем алтаре можно выбрать '+god.side+'.':taken.length?
+      (run.chapter>1?altar:'В Тёмном храме можно помолиться ещё раз.'):altar+' Одна молитва в каждой главе.';
     panel.querySelector('.ev-record').innerHTML=
       `<div class="ev-xp"><b>${progress}</b><span>Талант +1 · Молитва +3</span></div>
        <ol>${changes}</ol>

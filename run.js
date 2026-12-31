@@ -52,7 +52,7 @@ const traits = {
 const severChance={cut:.34,arcane:.22,blunt:.18,pierce:.14,blast:.10};
 const bossLimbThresholds=[.82,.57,.34,.15];
 const CONTACT=.4,GUARD_DELAY=.55,COUNTER_TIME=1.35;
-function enemySwingTime(e){return e.kind==='boss'?.78:.64;}
+function enemySwingTime(e){return e.phase===1?.44:e.phase===2?.55:e.kind==='boss'?.78:.64;}
 function nextWeapon(h,combo=h.chain?(h.combo+1)%3:0){
   return combo===1&&h.worn.off?.weapon?h.worn.off:h.worn.main||naturalAttack;
 }
@@ -89,6 +89,96 @@ function createActor(kind,x,y){
 }
 
 class Run extends Expedition {
+  // Scripted figures are kept out of the combat roster until control returns.
+  // Time, projectiles, and AI stop together during the conversation.
+  startBreakout(){
+    const room=this.rooms.vault, state=this.states.vault;
+    if(!this.inquisition||state.started||this.ended)return;
+    const boss=tribunalActor('possessed',room.x,room.y-38,'vault');
+    Object.assign(boss,{bound:true,unarmed:true,dir:Math.PI/2});
+    const guards=room.orders.map((id,i)=>{
+      const p=room.starts[i],e=tribunalActor(id,p.x,p.y,'vault');
+      e.dir=angle(e,boss);return e;
+    });
+    this.cut={kind:'escape',boss,guards,t:0,line:0,knife:{x:room.x+92,y:room.y+22}};
+    state.started=true;
+    this.goal=null;this.hero.swing=this.hero.dodge=this.hero.chain=0;
+    this.hero.block=false;this.hero.dir=angle(this.hero,boss);
+    this.event('breakout',boss);
+  }
+  advanceDialogue(){
+    const scene=this.cut;
+    if(scene?.kind!=='escape'||!scene.line)return false;
+    if(scene.line<2){scene.line++;return true;}
+    const b=scene.boss;
+    this.foes.push(b);this.finishChange(b);
+    return true;
+  }
+  beginChange(e){
+    // Retain the same target identity for the archer and any piercing arrows.
+    const host={...e,hp:1,wind:0,swing:0,hurt:0,moving:0,recoil:0,lost:0};
+    const kind=e.phase===1?'skin':'portal';
+    const fresh=tribunalActor(kind==='skin'?'flayed':'infernal',e.x,e.y,e.home);
+    const dir=angle(e,this.hero);
+    // Discard all status effects, stance and severed limbs from the old body.
+    for(const key of Object.keys(e))delete e[key];
+    Object.assign(e,fresh,{dir,alert:true,inv:10,morph:true,emerge:0});
+    this.cut={kind,t:0,line:0,boss:e,host};
+    this.event(kind,e);
+  }
+  finishChange(e){
+    this.cut=null;this.goal=null;
+    Object.assign(e,{inv:0,emerge:1,morph:false,alert:true,cd:.64,dir:angle(e,this.hero),
+      swing:0,hurt:0,stun:0,bleed:0,slow:0,burn:0,poison:0,venom:0,fatigue:0,dazed:0});
+    this.constrain(e);
+    this.hero.inv=Math.max(this.hero.inv,.38);
+    this.event('manifest',e,e.phase);
+  }
+  cutStep(dt,c){
+    const s=this.cut,b=s.boss;
+    if(s.line){if(c.use)this.advanceDialogue();return;}
+    const t=s.t+=dt;
+    if(s.kind!=='escape'){
+      const skin=s.kind==='skin';
+      b.emerge=clamp((t-(skin?.22:.95))/(skin?.7:.84),0,1);
+      if(!s.open&&b.emerge>0){s.open=true;this.event('breach',b);}
+      if(t>=(skin?1.26:2.24))this.finishChange(b);
+      return;
+    }
+    const room=this.rooms.vault;
+    if(t>=.88&&b.bound){b.bound=false;this.event('snap',b);}
+    if(t>=1.54&&b.unarmed){b.unarmed=false;this.event('knife',b);}
+    // Each dash ends within one knife length. The attack lands on the
+    // contact frame and fallen escorts never give the player experience.
+    const [right,left]=s.guards;
+    const path=[[.88,room.x,room.y-38],[1.46,s.knife.x-15,s.knife.y],
+      [1.73,s.knife.x-15,s.knife.y],[2.12,right.x-62,right.y+12],
+      [2.67,right.x-62,right.y+12],[3.32,left.x+65,left.y+9],
+      [3.89,left.x+65,left.y+9],[4.54,room.x,room.y+45]];
+    const i=path.findIndex(row=>row[0]>=t);
+    if(i>0){
+      const [start,x,y]=path[i-1],[end,ex,ey]=path[i];
+      const u=(t-start)/(end-start),q=u*u*(3-2*u);
+      b.x=x+(ex-x)*q;b.y=y+(ey-y)*q;
+      b.moving=(x!==ex||y!==ey)?Math.sin(u*Math.PI):0;
+      if(b.moving){b.stride+=b.moving*dt*21;b.dir=angle(b,{x:ex,y:ey});}
+    }
+    b.pickup=Math.max(0,1-Math.abs(t-1.54)/.23);
+    b.swing=0;
+    for(const [j,g] of s.guards.entries()){
+      const strike=(t-2.08-j*1.2)/.54;
+      if(strike>0&&strike<1){b.swing=strike;b.dir=angle(b,g);}
+      if(!g.hp)continue;
+      g.dir=angle(g,b);
+      if(strike>=CONTACT){
+        g.hp=0;g.fell=t;this.event('execute',g);
+      }
+    }
+    if(t>=4.54){
+      b.moving=0;b.dir=angle(b,this.hero);s.line=1;
+      this.event('accuse',b);
+    }
+  }
   move(a,dir,speed,dt,acc=15){
     if(a.lost&12){
       // Sync floor velocity to the rig. Land before winding up a strike.
@@ -161,7 +251,7 @@ class Run extends Expedition {
   }
   hit(target,source,amount,push=0,type='hit',shotDir=null){
     const a=target,h=this.hero,buddy=this.ally;
-    if(a.hp<=0||a.inv>0||a.dodge||a.entry>0)return;
+    if(a.hp<=0||a.inv>0||a.dodge||a.entry>0||a.morph)return;
     const dir=shotDir??angle(source,a);
     if(a===h && h.block && type!=='fire' && Math.abs(diff(h.dir,dir+Math.PI))<1.6){
       const perfect=h.parry>0, cost=h.stats.block;
@@ -175,7 +265,7 @@ class Run extends Expedition {
           const light=ascent('solace',h.devotion.solace);
           if(light){this.heal(h,light);this.heal(buddy,light);this.event('radiance',h);}
           this.heal(h,effectPower(h,'refuge')+effectPower(buddy,'refuge'));
-          if(source.hp>0&&type!=='arrow'){
+          if(source.hp>0&&!source.morph&&type!=='arrow'){
             source.stun=source.kind==='boss'?.88:1.52;
             source.recoil=1;
           }
@@ -190,6 +280,15 @@ class Run extends Expedition {
       h.break=.65; h.block=false;
     }
     if(a===h){
+      const cloak=h.worn.back;
+      // Use the incoming trajectory even if the archer moved or died after
+      // firing. Ground hazards have no incoming direction to deflect.
+      if(cloak?.temper&&!h.wingCD&&(type==='hit'||type==='arrow')&&
+          Math.abs(diff(h.dir,dir+Math.PI))>=1.6){
+        h.wingGuard=.36;h.wingCD=cloak.wingDelay;
+        this.event('wingGuard',h,source);
+        return;
+      }
       if(hasGift(h,'marble')&&h.ward<=0){
         const mirror=hasGift(h,'mirror');
         h.ward=mirror?10:7;h.inv=.34;this.event('ward',h);
@@ -228,6 +327,7 @@ class Run extends Expedition {
     if(a===buddy){
       a.revive=9; a.moving=0;this.event('down',a);return;
     }
+    if(a.phase&&a.phase<3){this.beginChange(a);return;}
     this.kills++;this.event('death',a,0,dir);this.rewardFor(a);
     if(!this.foes.some(u=>u.home===a.home&&u.hp>0))this.clearRoom(a.home);
     if(h.perks.has('drain'))this.heal(h,8);
@@ -256,7 +356,7 @@ class Run extends Expedition {
     this.event('injury',e,injury);
   }
   sever(e,bit,dir=angle(this.hero,e)){
-    if(e.hp<=0||e.kind==='hero'||e.kind==='ally'||(e.lost&bit)||![1,2,4,8].includes(bit))return false;
+    if(e.hp<=0||e.morph||e.kind==='hero'||e.kind==='ally'||(e.lost&bit)||![1,2,4,8].includes(bit))return false;
     e.lost|=bit;
     // Cancel even a released swing that has not reached its contact frame.
     // Projectiles already in flight and previously summoned seals persist.
@@ -324,7 +424,7 @@ class Run extends Expedition {
     const barriers=this.terrain.props.filter(p=>(p.kind==='crate'||p.kind==='barrel')&&this.inStrike(h,p));
     let landed=false;
     for(const e of this.foes){
-      if(!e.hp||!this.inStrike(h,e))continue;
+      if(!e.hp||e.morph||!this.inStrike(h,e))continue;
       landed=true;
       let amount=damage*(finisher&&h.perks.has('fury')?1.35:1)*(finisher?(style==='edge'?2:1.75):1);
       if(style==='thrust'&&distance(h,e)>range*2/3)amount*=1.4;
@@ -340,11 +440,18 @@ class Run extends Expedition {
       if(hasGift(h,'bloodbond')){this.heal(h,4);this.heal(this.ally,4);}
       const hpBefore=e.hp;
       this.hit(e,h,amount,(finisher?430:145)*(style==='crush'?1.45:1));
+      if(e.morph)continue;
+      if(e.hp&&e.order==='tormentor'&&!e.gutted&&(damageType==='cut'||damageType==='pierce')&&
+          (finisher||e.hp<=e.max*.64)){
+        e.gutted=true;e.speed*=.65;e.armor=Math.max(0,e.armor-16);
+        e.stun=Math.max(e.stun,.49);e.wind=e.swing=0;
+        this.event('gut',e);
+      }
       if(e.hp&&damageType==='blunt'&&Math.random()<.42)this.injure(e);
       if(e.hp&&e.hp<hpBefore)this.trySever(e,h,damageType,finisher,hpBefore-e.hp);
-      if(e.hp&&damageType==='cut'){
+      if(e.hp&&(damageType==='cut'||e.gutted)){
         if(!e.bleed)e.bleedTick=.93;
-        e.bleed=3.02;e.bleedPower=Math.max(3,Math.round(damage*.12));
+        e.bleed=e.gutted?6.02:3.02;e.bleedPower=Math.max(e.gutted?21:3,Math.round(damage*.12));
       }
       this.enchant(h,e,s);
       if(e.hp&&hasGift(h,'cinders'))this.ignite(e,Math.max(e.burn?e.firePower:0,12));
@@ -366,8 +473,33 @@ class Run extends Expedition {
     if(!e.burn)e.flame=.96;
     e.burn=2.06;e.firePower=damage;
   }
+  spikeRush(h,shield,start){
+    // Sweep the actual segment instead of testing one sample at the end
+    // of the frame. Each enemy can be struck only once per dash.
+    const dx=h.x-start.x,dy=(h.y-start.y)/ISO,len2=dx*dx+dy*dy;
+    if(!len2)return;
+    for(const e of this.foes){
+      if(e.hp<=0||e.inv>0||e.entry>0||h.passed.has(e))continue;
+      const ex=e.x-start.x,ey=(e.y-start.y)/ISO;
+      const t=(dx*ex+dy*ey)/len2;
+      if(t<0)continue;
+      const k=Math.min(1,t);
+      if(Math.hypot(ex-k*dx,ey-k*dy)>h.r+e.r+6||this.terrain.ray(start,e))continue;
+      h.passed.add(e);
+      // A detached limb can still fly free on a lethal hit. Keep the
+      // original health thresholds for bosses, including phase changes.
+      if(e.kind!=='boss'&&e.lost!==15){
+        const bits=[1,2,4,8].filter(bit=>!(e.lost&bit));
+        this.sever(e,pick(bits),h.ddir);
+      }
+      this.hit(e,h,shield.spikeDamage,90,'hit',h.ddir);
+      if(e.kind==='boss'&&e.hp>0&&!e.inv)this.trySever(e,h,'cut',true,shield.spikeDamage);
+    }
+  }
   player(dt,controls){
     const h=this.hero;
+    if(h.wingCD)h.wingCD=Math.max(0,h.wingCD-dt);
+    if(h.wingGuard)h.wingGuard=Math.max(0,h.wingGuard-dt);
     const {x,y,aim,guard,attack,dodge,drink}=controls;
     const walking=Math.hypot(x,y)>.01, mdir=walking?Math.atan2(y,x):h.dir;
     let enemy;
@@ -399,9 +531,15 @@ class Run extends Expedition {
       this.event('dash',h);
     }
     if(h.dodge){
+      const shield=h.worn.off,start=shield?.spikeDamage?{x:h.x,y:h.y}:null;
       h.dodge+=dt/.20;
       const ds=dt*(1330-670*h.dodge);
       h.x+=Math.cos(h.ddir)*ds; h.y+=Math.sin(h.ddir)*ds*ISO;
+      if(start){
+        this.constrain(h);
+        h.passed??=new Set();
+        this.spikeRush(h,shield,start);
+      }
       if(h.perks.has('dash')||h.gear.back==='demonWings')for(const e of this.foes){
         if(!h.passed.has(e)&&distance(h,e)<85){h.passed.add(e);
           if(h.gear.back==='demonWings')this.ignite(e,14);
@@ -596,10 +734,10 @@ class Run extends Expedition {
         s.life=0;this.event('impact',s);continue;
       }
       for(const b of s.ally?this.foes:[this.hero,a]){
-        if(b.hp<=0 || s.seen.has(b) || distance(s,b)>b.r+12 || b.entry>0 || b.dodge)continue;
+        if(b.hp<=0 || b.morph || s.seen.has(b) || distance(s,b)>b.r+12 || b.entry>0 || b.dodge)continue;
         const before=b.hp;
         s.seen.add(b);this.hit(b,s.a,s.power,50,'arrow',s.dir);
-        if(s.ally){
+        if(s.ally&&!b.morph){
           this.enchant(a,b,s.weapon);
           if(a.perks.has('frost'))b.slow=Math.max(b.slow,2);
           if(a.perks.has('poison')){if(!b.poison)b.tick=.92;b.poison=3.02;}
@@ -622,11 +760,12 @@ class Run extends Expedition {
     this.shots=this.shots.filter(s=>s.life>0);
   }
   enemy(e,dt){
+    if(e.morph)return;
     if(e.burn && (e.flame-=dt)<=0){e.flame+=1;this.hit(e,this.hero,e.firePower,0,'burn');}
     if(e.poison && (e.tick-=dt)<=0){e.tick=1;this.hit(e,this.ally,8,0,'toxin');}
     if(e.bleed&&(e.bleedTick-=dt)<=0){e.bleedTick+=1;this.hit(e,this.hero,e.bleedPower,0,'bleed');}
     if(e.venom&&(e.venomTick-=dt)<=0){e.venomTick+=1;this.hit(e,this.hero,e.venomPower,0,'toxin');}
-    if(e.hp<=0 || e.entry)return;
+    if(e.hp<=0 || e.entry || e.morph)return;
     if(e.dazed){
       e.dir+=dt*3.1;this.move(e,e.dir,e.speed*.35,dt);return;
     }
@@ -653,7 +792,7 @@ class Run extends Expedition {
       e.casting=1.32;e.swing=e.wind=0;e.salvo=false;this.event('sermon',e);e.sermon=e.rage?5:7;
     }
     if(e.casting>0){e.casting=Math.max(0,e.casting-dt);this.move(e,0,0,dt);return;}
-    if(boss && e.hp<e.max*.57 && !e.rage){
+    if(boss && (!e.phase||e.phase===3) && e.hp<e.max*.57 && !e.rage){
       e.rage=true; e.speed*=1.22;
       this.event('rage',e);
       if(e.order==='bishop')e.sermon=.4;
@@ -677,19 +816,32 @@ class Run extends Expedition {
           this.event('shock',e);
         }else if(bow)this.shoot(e,e.dir,e.damage);
         else{
-          const power=e.cleave?1.38:e.attackStyle==='kick'?.68:e.attackStyle==='headbutt'?.55:
+          const power=e.bite?1.45:e.cleave?1.38:e.attackStyle==='kick'?.68:e.attackStyle==='headbutt'?.55:
             e.attackStyle==='onehand'?.85:e.spin?1.18:1;
-          this.event(arms===3?e.attackStyle:e.spin?'heavy':'sword',e);
+          this.event(arms===3&&!e.bite?e.attackStyle:e.spin?'heavy':'sword',e);
           for(const b of [h,a]){
-            if(meleeReaches(e,b)&&!this.terrain.ray(b,e))
-              this.hit(b,e,e.damage*power*(e.rage?1.2:1),boss?470:185);
+            if(!meleeReaches(e,b)||this.terrain.ray(b,e))continue;
+            const before=b.hp;
+            this.hit(b,e,e.damage*power*(e.rage?1.2:1),e.thrust&&e.order==='hook'?-740:boss?470:185);
+            if(e.bite&&!e.morph&&e.hp>0&&b.hp<before)this.heal(e,Math.min(75,(before-b.hp)*2));
+            if(e.stun||e.morph||!e.hp)break; // parry or lethal retaliation
+          }
+          if(e.phase===3&&!arms&&!e.morph&&e.hp&&!e.stun){
+            // Delayed flames follow the sword cut, ending at the first wall.
+            for(let i=1;i<=5;i++){
+              const dir=e.spin?e.dir+i*TAU/5:e.dir,r=e.spin?272:116*i;
+              const p={x:e.x+r*Math.cos(dir),y:e.y+ISO*r*Math.sin(dir)};
+              if(this.terrain.ray(e,p)){if(e.spin)continue;break;}
+              const delay=.86+i*.1;
+              this.hazards.push({...p,r:e.spin?102:84,t:delay,life:delay});
+            }
           }
           if(e.cleave)this.event('cleave',e);
           if(e.spin)this.event('shock',e);
         }
       }
       if(e.swing>=1){
-        e.swing=0;e.cd=(boss?.48:bow?1.52:e.order==='zealot'?.37:rand(.64,1.04))*(e.fatigue?1.9:1);
+        e.swing=0;e.cd=(e.phase===1?.14:e.phase===2?.29:boss?.48:bow?1.52:e.order==='zealot'?.37:rand(.64,1.04))*(e.fatigue?1.9:1);
         e.salvo=false;
       }
       return;
@@ -702,7 +854,7 @@ class Run extends Expedition {
     const radius=style==='kick'?110:style==='headbutt'?81:
       style==='onehand'?(e.kind==='archer'?94:e.radius*.84):e.radius;
     const executioner=e.order==='executioner';
-    const canVolley=boss&&!arms&&!executioner;
+    const canVolley=boss&&!arms&&!executioner&&!e.phase;
     const cleave=executioner&&!arms&&e.attacks%3===0;
     if(d<=(cleave?560:canVolley?680:radius) && !e.cd&&clear){
       e.attackStyle=style;
@@ -710,13 +862,21 @@ class Run extends Expedition {
       e.attacks++;
       e.salvo=canVolley && (d>radius || e.attacks%3===0);
       e.cleave=cleave;
-      e.spin=boss && !cleave && !arms && !legs && !e.salvo && e.attacks%2===0;
+      e.thrust=arms!==3&&(e.order==='piker'||e.order==='hook');
+      e.bite=e.phase===2&&(arms===3||e.attacks%3===0);
+      if(e.bite)e.attackStyle=null;
+      e.spin=boss && (!e.phase||e.phase===3) && !cleave && !arms && !legs && !e.salvo && e.attacks%2===0;
       e.combo=e.spin?2:arms===2?1:0;
       // Short unarmed lunges let the player sidestep once direction locks.
       // Their trigger distance already includes the edge of the target.
-      e.reach=cleave?610:radius+(arms===3?-13:e.spin?66:14);
-      e.arc=cleave?.24:style==='kick'?.68:style==='headbutt'?.55:1.36;
-      const wind=cleave?1.24:style==='kick'?.58:style==='headbutt'?.51:
+      e.reach=e.thrust?radius:cleave?610:radius+(arms===3?-13:e.spin?66:14);
+      if(e.thrust){
+        const edge={x:e.x+e.reach*Math.cos(e.dir),y:e.y+e.reach*ISO*Math.sin(e.dir)};
+        const stop=this.terrain.ray(e,edge);
+        e.castRange=stop?distance(e,stop):e.reach;
+      }
+      e.arc=e.bite?.58:e.thrust?(e.order==='hook'?.14:.18):e.phase===1?.88:cleave?.24:style==='kick'?.68:style==='headbutt'?.55:1.36;
+      const wind=e.bite?.74:e.phase===1?.34:e.phase===2?.46:e.thrust?.68:cleave?1.24:style==='kick'?.58:style==='headbutt'?.51:
         e.spin?1.05:e.salvo?.88:bow?.92:e.kind==='brute'?.96:.71;
       e.wind=e.prep=wind*(e.rage?.78:1)*(e.fatigue?1.5:1);
       this.event('warn',e);
@@ -743,6 +903,7 @@ class Run extends Expedition {
   }
   update(dt,c){
     if(this.ended)return;
+    if(this.cut){this.cutStep(dt,c);return;}
     const h=this.hero;
     if(h.ward>0)h.ward=Math.max(0,h.ward-dt);
     if(hasGift(h,'grace')&&(h.graceTick-=dt)<=0){
@@ -788,12 +949,15 @@ class Run extends Expedition {
       u.knockX*=Math.exp(-dt*10);u.knockY*=Math.exp(-dt*10);
     }
     this.player(dt,c);
+    if(this.cut)return;
     this.ranger(dt,c.aim);
     for(const e of active)if(e.hp>0){
       if(this.map===e.home&&!this.inHall||e.hurt||distance(e,h)<850&&!this.terrain.ray(h,e))e.alert=true;
       if(e.alert)this.enemy(e,dt);
+      if(this.cut)return;
     }
     this.arrows(dt);
+    if(this.cut)return;
     this.bossFire(dt);
     this.separate(units);
     for(let i=this.foes.length-1;i>=0;i--)if(!this.foes[i].hp)this.foes.splice(i,1);

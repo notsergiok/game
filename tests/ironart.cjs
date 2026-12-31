@@ -77,3 +77,33 @@ test('The sealed visor, cloak, guard and sword fit all sides of the inspection b
     assert.ok(tip&&Number.isFinite(tip.x+tip.y));
   }
 });
+
+test('Tempered pieces have independent meshes. The tip, shield and raven wings respond to combat',()=>{
+  const worn=Object.fromEntries(stages.map(it=>[it.slot,{...it}]));
+  const actor={kind:'hero',x:0,y:0,dir:0,swing:.4};
+  let baseTip;
+  const icons={main:new Set(),off:new Set(),back:new Set()};
+  for(let n=0;n<=3;n++){
+    for(const slot of Object.keys(icons)){
+      const item=worn[slot];item.temper=n;
+      if(slot==='back'&&n)item.back='ravenWings';
+      icons[slot].add(render(()=>drawLootIcon(ctx,item)));
+    }
+    actor.gear=gearFromSlots(worn);
+    render(()=>rig.drawActor(ctx,actor,.4));
+    const tip=rig.weaponTip(actor);
+    if(!n)baseTip=tip;
+    assert.ok(Math.abs((tip.x-baseTip.x)-24*n)<.1);
+  }
+  for(const set of Object.values(icons))assert.equal(set.size,4);
+  actor.swing=0;actor.dir=-Math.PI/2;
+  const idle=render(()=>rig.drawActor(ctx,actor,1));
+  actor.wingGuard=.36;
+  assert.notEqual(render(()=>rig.drawActor(ctx,actor,1)),idle);
+  actor.wingGuard=0;
+  for(let i=0;i<8;i++){
+    actor.dir=i*Math.PI/4;
+    render(()=>rig.drawModel(ctx,{...actor,inspect:true},1,0));
+    render(()=>rig.drawActor(ctx,{...actor,dodge:.5},1));
+  }
+});

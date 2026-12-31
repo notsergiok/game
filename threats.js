@@ -3,6 +3,7 @@
 // boss has already been announced. Enemy.alert on its own lasts indefinitely.
 function scoreThreat(run){
   if(!run?.awake||run.ended||run.hero.hp<=0)return null;
+  if(run.cut)return {boss:run.cut.boss};
   if(run.arena){
     if(run.rider?.kind==='boss')return {boss:run.rider};
     const live=run.foes.find(e=>e.hp>0);

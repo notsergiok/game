@@ -51,7 +51,7 @@ function inventoryView(initialTab) {
   // Mark a target only when the item would actually stay in that socket.
   const fits=(item,slot)=>tab==='hero'&&!!item&&run.preview(item,slot)?.[slot]===item;
   const itemArt=item=>'<canvas width="128" height="128" aria-hidden="true" data-icon="'+item.id+'"></canvas>'+
-    (item.rank?'<sup>+'+item.rank+'</sup>':'');
+    (item.temper||item.rank?'<sup>+'+(item.temper||item.rank)+'</sup>':'');
   const emptyArt=slot=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+glyphs[slot]+'"/></svg>';
   const quality=item=>item?'rarity-'+(item.rarity||0)+(item.iron?' inv-iron':''):'vacant';
   const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
@@ -61,14 +61,15 @@ function inventoryView(initialTab) {
     facing[tab]=(facing[tab]+step)%16;
     const model=createModel(display);
     model.inspect=true;
-    model.dir=(tab==='hero'?1.23:1.55)+facing[tab]*Math.PI/8;
+    model.dir=(tab==='hero'?model.gear.feathers?1.56:1.23:1.55)+facing[tab]*Math.PI/8;
     const ctx=$('#tryon').getContext('2d');
     // Keep the origin between the feet. Fitting the entire silhouette would
     // shrink the body whenever the player turned a polearm towards the camera.
     ctx.resetTransform();
     ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
     const great=hasGreatSword(model.gear),tentacles=hasGift(display,'tentacles');
-    const zoom=great?2.16:tentacles?2.35:model.gear.weapon==='ironSword'?2.7:2.84;
+    const g=model.gear;
+    const zoom=g.bladeRank?2.63-g.bladeRank*.16:g.feathers?2.45:great?2.16:tentacles?2.35:g.weapon==='ironSword'?2.7:2.84;
     ctx.setTransform(zoom,0,0,zoom,280,great||tentacles?454:490);
     drawModel(ctx,model,.2,0);
   }
@@ -104,14 +105,14 @@ function inventoryView(initialTab) {
       views.forEach(({key,model},i)=>{
         const c=ctxs[i];
         if(solo&&solo!==key)return;
-        model.dir=(key==='hero'?1.18:1.92)+angle;
+        model.dir=(key==='hero'?model.gear.feathers?1.56:1.18:1.92)+angle;
         const g=model.gear;
         const large=key==='hero'&&(g.twoHanded||g.weapon==='ironSword'||g.gifts?.includes('tentacles')||g.back?.includes('Wings')||
           Math.max(...Object.values(g.devotion||{}))>=18);
         model.closeUp=!!solo;
         const width=solo?1400:860;
         if(c.canvas.width!==width)c.canvas.width=width;
-        const zoom=solo?8.6:hasGreatSword(g)?3.29:g.weapon==='ironSword'?4.12:large?4.35:5.52;
+        const zoom=solo?8.6:g.bladeRank?4.1-.23*g.bladeRank:g.feathers?3.77:hasGreatSword(g)?3.29:g.weapon==='ironSword'?4.12:large?4.35:5.52;
         c.resetTransform();c.clearRect(0,0,width,950);
         c.setTransform(zoom,0,0,zoom,width/2,solo?(key==='hero'?1190:1130):large?804:841);
         drawModel(c,model,.2,0);
@@ -155,7 +156,8 @@ function inventoryView(initialTab) {
   function paintIcon(node){
     const ctx=node.getContext('2d');
     ctx.translate(64,64);ctx.scale(1.85,1.85);
-    drawLootIcon(ctx,CATALOG[node.dataset.icon]||IRON_PARTS[node.dataset.icon]);
+    const id=node.dataset.icon,part=IRON_PARTS[id];
+    drawLootIcon(ctx,CATALOG[id]||actor?.worn[part?.slot]||part);
   }
   function paint(root){
     // Render the first page immediately. Further down the codex, prepare
@@ -193,7 +195,7 @@ function inventoryView(initialTab) {
     const item=actor.worn[locked?'main':slot];
     const name=locked?'Обе руки':SLOTS[slot];
     const title=SLOTS[slot]+' · '+(locked?'Занято · ':'')+(item?.name||'Свободно')+
-      (item?.iron?' · Нельзя снять · Выберите для благословения доспеха':'');
+      (item?.iron?' · Нельзя снять · '+(ironCore(actor)?.rank===IRON_MAX?'Закалка':'Благословение доспеха'):'');
     const seal=item?.iron?'<svg class="inv-seal" viewBox="0 0 16 16" aria-hidden="true">'+
       '<path d="M5 8V5a3 3 0 0 1 6 0v3" fill="none"/><rect x="3" y="7" width="10" height="7" rx="1"/></svg>':'';
     return '<button class="worn-slot '+quality(item)+(locked?' occupied':'')+'" data-slot="'+slot+'" title="'+title+
@@ -384,6 +386,7 @@ function inventoryView(initialTab) {
     if(selection.slot){
       if(item.iron){
         const core=ironCore(actor);
+        if(core.rank===IRON_MAX)return '<div class="inv-controls"><div class="ir-workshop"></div></div>';
         return '<div class="inv-controls">'+forge(core,core,worn)+'</div>';
       }
       const slot=selection.slot==='off'&&needsBoth(actor,item)?'main':selection.slot;
@@ -486,6 +489,7 @@ function inventoryView(initialTab) {
     return title+
       (tab==='hero'&&item.weapon&&hasGift(actor,'tentacles')?'<p class="inv-effect">Спрут Ирра · Урон оружия −45%. Любое оружие занимает одну руку.</p>':'')+
       (item.effectText?'<p class="inv-effect">'+symbol('sun')+item.effectText+'</p>':'')+
+      (item.temper&&item.temper<TEMPER_COST.length?'<p class="inv-effect">'+item.temperText+'</p>':'')+
       (item.desc&&!(item.iron&&selection.slot)?'<p>'+item.desc+'</p>':'')+
       (tab==='book'&&item.origin?'<div class="inv-origin">'+symbol('sun')+item.origin+
         (metReferences[item.id]?' · <a target="_blank" rel="noopener noreferrer" title="Открыть музейный аналог в интернете" href="https://www.metmuseum.org/art/collection/search/'+metReferences[item.id]+'">Сравнить в The Met ↗</a>':'')+'</div>':'')+actions(item,values,worn);
@@ -537,6 +541,20 @@ function inventoryView(initialTab) {
     }
     const detail=$('#inv-detail');
     detail.innerHTML=inspector(item);
+    const workshop=detail.querySelector('.ir-workshop');
+    if(workshop){
+      const select=slot=>{
+        const offset=detail.scrollTop;
+        inspect({slot});
+        detail.scrollTop=offset;
+      };
+      const apply=slot=>{
+        const offset=detail.scrollTop;
+        build({slot},true);
+        $('#inv-detail').scrollTop=offset;
+      };
+      temperWorkshop(workshop,actor,next.slot,select,apply);
+    }
     const chosen=detail.querySelector('[data-compare][aria-pressed=true]')?.dataset.compare;
     if(chosen&&next.hand)compare(run.preview(item,chosen));
     if(chosen)for(const btn of detail.querySelectorAll('[data-equip]'))

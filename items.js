@@ -219,6 +219,28 @@ for(const s of IRON_STAGES){
   IRON_PARTS[s.id]=CATALOG[s.id]||Object.freeze({id:s.id,slot:s.slot,name:s.name,rarity:3,rank:0,...flags});
 }
 function ironCore(actor){return actor?.worn?.legs?.id==='ironBriefs'?actor.worn.legs:null;}
+// The seal stops at +40. Each tempered part then advances independently,
+// retaining its original seal ability. Never mutate the shared templates.
+const TEMPER_COST=[10,20,30];
+const IRON_TEMPER={
+  off:{id:'ironShield',name:'Шипы',effect:n=>({
+    name:'Шипастый заслон',spikeDamage:24+20*n,
+    temperText:'Рывок наносит каждому на пути '+(24+20*n)+' урона и отрывает конечность. У раненых боссов есть шанс потерять конечность.'
+  })},
+  main:{id:'ironSword',name:'Длинный клинок',effect:n=>({
+    range:IRON_PARTS.ironSword.range+24*n,
+    temperText:'Длина лезвия и дальность удара увеличены на '+24*n+'.'
+  })},
+  back:{id:'ironBack',name:'Вороньи крылья',effect:n=>({
+    name:'Чёрные вороньи крылья',back:'ravenWings',wingDelay:6-2*n,
+    temperText:'Крылья отбивают удары и стрелы со спины '+(n===3?'без перерыва.':'раз в '+(6-2*n)+' с.')
+  })}
+};
+function temperPreview(h,slot){
+  const branch=IRON_TEMPER[slot],part=h.worn[slot],rank=part?.temper||0;
+  if(ironCore(h)?.rank!==IRON_MAX||!part?.iron||part.id!==branch?.id||rank>=TEMPER_COST.length)return null;
+  return {...part,...branch.effect(rank+1),temper:rank+1};
+}
 const IRON_TALENTS=[
   ['ironGrip','Хватка','Удар стоит на 3 выносливости меньше.',3],
   ['ironEdge','Натиск','Урон оружием увеличен на 25%.',3],
@@ -246,6 +268,7 @@ function gearFromSlots(w,ally=false){
   }
   return {ironRank:w.legs?.iron?w.legs.rank:undefined,weapon:w.main?.weapon||'unarmed',twoHanded:!!w.main?.twoHanded,
     offhand:w.off?.weapon||null,shield:w.off?.shield||'none',
+    spikes:w.off?.temper||0,bladeRank:w.main?.temper||0,feathers:w.back?.temper||0,
     cape:w.back?.cape||'none',back:w.back?.back||'none',
     styles:Object.fromEntries(Object.entries(w).filter(([,i])=>i).map(([slot,i])=>[slot,i.id])),
     armor:mat('chest'),helm:w.helm?.helm||(ally?'hood':'bare'),plume:false,parts};

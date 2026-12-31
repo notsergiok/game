@@ -135,3 +135,65 @@ test('Turning an ascended character with two polearms keeps the inspection buffe
     assert.ok(ctx.frame.top<0&&ctx.frame.bottom>0);
   }
 });
+
+test('Tribunal wounds stay local to their owner and leave every rig drawable',()=>{
+  const make=(order,kind='boss')=>({kind,gear:{order},dir:1.04});
+  const large=make('tormentor','brute'),other=make('tormentor','brute');
+  const first=pose(large).hash;
+  large.gutted=true;
+  assert.notEqual(pose(large).hash,first);
+  assert.equal(pose(other).hash,first);
+  for(const enemy of [large,make('hook','guard'),make('piker','guard'),
+    make('possessed'),make('flayed'),make('infernal')]){
+    for(let lost=0;lost<16;lost++){
+      Object.assign(enemy,{lost,swing:.4,prep:.74,dir:lost*Math.PI/8,
+        attackStyle:(lost&3)===3?'headbutt':null});
+      pose(enemy);
+    }
+    for(const dir of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+      Object.assign(enemy,{dir,lost:0,attackStyle:null,inspect:true,swing:0});
+      rig.drawModel(ctx,enemy,1,260);
+    }
+  }
+});
+
+test('The cast stiletto reaches contact at 40% then reels back in',()=>{
+  const hook={x:0,y:0,dir:0,kind:'guard',gear:{order:'hook'},prep:.75,reach:410};
+  const tip=(swing,castRange=410)=>{
+    Object.assign(hook,{swing,castRange});
+    pose(hook);
+    return rig.weaponTip(hook,1.08).x;
+  };
+  assert.ok(tip(.02)<150);
+  assert.ok(Math.abs(tip(.4)-410)<1);
+  assert.ok(tip(.9)<150);
+  assert.ok(Math.abs(tip(.4,185)-185)<1);
+  hook.lost=3;
+  pose(hook);
+  assert.equal(rig.weaponTip(hook),null);
+});
+
+test('The captive breaks free, reaches down and changes without stale attachments',()=>{
+  const b={x:20,y:140,swing:0,kind:'boss',gear:{order:'possessed'},dir:Math.PI/2,bound:true,unarmed:true};
+  pose(b);
+  const bound=rig.prisonRig(b);
+  assert.ok(bound.right.x-bound.left.x>100);
+  assert.ok(bound.chest.y<b.y&&bound.left.y<bound.chest.y);
+  assert.equal(rig.weaponTip(b),null);
+  b.bound=false;
+  pose(b);
+  const free=rig.prisonRig(b);
+  assert.ok(free.right.x<bound.right.x&&free.left.x>bound.left.x);
+  b.pickup=1;pose(b);
+  assert.ok(rig.prisonRig(b).right.y>free.right.y+22);
+  b.unarmed=false;b.pickup=0;pose(b);assert.ok(rig.weaponTip(b));
+  b.gear={order:'flayed'};b.dir=0;b.emerge=0;
+  const start=pose(b);
+  b.emerge=1;
+  assert.ok(pose(b).top<start.top-15);
+  b.swing=.4;const claws=pose(b).hash;
+  b.bite=true;assert.notEqual(pose(b).hash,claws);
+  b.gear={order:'infernal'};b.bite=false;pose(b);
+  assert.equal(rig.prisonRig(b),null);
+  assert.ok(rig.weaponTip(b));
+});

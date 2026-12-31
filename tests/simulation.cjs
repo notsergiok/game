@@ -508,7 +508,7 @@ test('Angel heals, demon attacks and angel wings reduce dash cost',()=>{
   assert.equal(h.energy,89);
 });
 
-test('The warden opens chapter two. Victory requires the bishop’s seal and a deliberate second exit',()=>{
+test('The warden opens chapter two. Victory requires the seal and a deliberate third exit',()=>{
   const events=[];
   const game=new Run(k=>events.push(k),77);
   const exit=game.rooms.court.doors.outside;
@@ -538,6 +538,12 @@ test('The warden opens chapter two. Victory requires the bishop’s seal and a d
   game.hit(game.foes.find(e=>e.order==='bishop'),game.hero,9999);
   assert.ok(game.hasKey&&!game.ended);
   assert.ok(game.interact(door));
+  assert.ok(game.inquisition&&!game.ended&&!game.hasKey);
+  const last=game.rooms.court.doors.outside;
+  approach(game,last,175);
+  assert.equal(game.interact(last),false);
+  game.hit(game.foes.find(e=>e.order==="executioner"),game.hero,9999);
+  assert.ok(game.interact(last));
   assert.ok(game.ended);
   assert.ok(!game.interact(door));
   assert.equal(events.filter(x=>x==='win').length,1);

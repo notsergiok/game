@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs/promises');
-const file=path.resolve(process.argv[2]||'../BlackSun-12.html');
+const file=path.resolve(process.argv[2]||'../BlackSun-13.html');
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
@@ -36,7 +36,7 @@ const file=path.resolve(process.argv[2]||'../BlackSun-12.html');
     await page.waitForFunction(()=>run.hero.block&&!run.hero.swing);
     await k.up('j');await k.up('k');
     const active=await getReport(()=>k.press('F8'));
-    assert.equal(active.version,'0.12');
+    assert.equal(active.version,'0.13');
     assert.equal(active.state.hero.worn.main.id,'naginata');
     assert.deepEqual(active.state.hero.gifts,['longarms','grace']);
     assert.ok(active.log.some(e=>e.type==='input'&&e.block&&e.attack));

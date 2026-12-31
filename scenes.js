@@ -102,14 +102,69 @@ const TEMPLE_SCENES={
     }
   }
 };
+const TRIBUNAL_SCENES={
+  archive:{
+    title:'Дело без номера',
+    lines:[
+      ['hero','Три доноса на одного человека. Все три написаны его рукой.'],
+      ['ally','«Прошу заковать меня немедленно. Если потребую отпустить, позовите Палача». Ниже приписка. «Палач отказалась».'],
+      ['hero','В корешок зашито медное перо. Пройдём им по плану или заберём за донос награду?']
+    ],
+    choices:[
+      {name:'Обвести план',pic:7,
+        hint:()=>run.locks.some(s=>s.to==='vault'&&!s.open)?'Открыть на карте Камеру без номера.':'Ход уже открыт. Получить 2 зелья, до 4.',
+        resolve(){
+          if(run.revealSecret('vault'))return ['unseal','Путь в Камеру без номера открыт. Посмотрите на карту.'];
+          run.potions=Math.min(4,run.potions+2);
+          return ['stock','В тайнике под картой нашлись два зелья. Запас пополнен до '+run.potions+' из 4.'];
+        }},
+      {name:'Забрать награду',hint:'Получить 9 единиц похвалы.',pic:6,
+        resolve(){run.praise+=9;return ['wages','За донос на самого себя полагается 9 единиц похвалы.'];}}
+    ],
+    ends:{
+      unseal:['ally','Вот где дверь. И вот ещё одна запись на полях. «Не оставлять режущих предметов».'],
+      stock:['hero','Мы уже проходили через эту дверь. А вот сюда точно не заглядывали.'],
+      wages:['ally','Девять монет за три доноса. На ребре каждой вырезана одна и та же дата. Завтра.']
+    }
+  },
+  crypt:{
+    title:'Последний свидетель',
+    lines:[
+      ['voice','За что меня похоронили с раскрытыми глазами?'],
+      ['ally','Ты должен был следить, чтобы он не вышел из камеры. Помнишь, где она?'],
+      ['ghost','Положи ладонь мне на глаза, и увидишь последнюю дверь. Или возьми мои веки. Я всё равно не могу их сомкнуть.']
+    ],
+    choices:[
+      {name:'Закрыть глаза',hint:'Узнать, где искать ход. Полностью исцелить обоих.',pic:6,
+        resolve(){
+          const lock=run.locks.find(s=>s.to==='vault');
+          run.discovered.add(lock.from);
+          for(const a of [run.hero,run.ally]){a.hp=a.max;a.revive=0;}
+          return ['watch','Оба исцелены. Потайной ход в Камеру без номера находится в зале «'+run.rooms[lock.from].title+'».'];
+        }},
+      {name:'Взять веки',hint:'Обоим героям +25 к текущему и максимальному здоровью.',pic:3,
+        resolve(){
+          for(const a of [run.hero,run.ally]){a.max+=25;a.hp+=25;a.revive=0;}
+          return ['lids','Узник и Друг получили по 25 здоровья. Предел здоровья обоих вырос на 25.'];
+        }}
+    ],
+    ends:{
+      watch:['ghost','Там всегда двое на страже. Никогда не знаешь, кого из них он уговорит подать ему нож.'],
+      lids:['ally','Свинцовые. И на каждом по отпечатку пальца.']
+    }
+  }
+};
+function chapterScenes(game){
+  return game.inquisition?TRIBUNAL_SCENES:game.temple?TEMPLE_SCENES:SCENES;
+}
 function openScene(){
-  const id=run.map,scene=(run.temple?TEMPLE_SCENES:SCENES)[id],state=run.states[id];
+  const id=run.map,scene=chapterScenes(run)[id],state=run.states[id];
   if(!scene||!state||mode==='scene')return;
   run.goal=null;
   menuFrom='';
   const speakers={
     hero:['Узник',run.hero.worn.helm?'p0':'prisoner'],
-    ally:['Друг','p1'],voice:['Голос из камня','p0'],ghost:[run.temple?'Звонарь':'Глеб','p0']
+    ally:['Друг','p1'],voice:['Голос из камня','p0'],ghost:[run.inquisition?'Следователь':run.temple?'Звонарь':'Глеб','p0']
   };
   const wing='<svg aria-hidden="true"><use href="#wing"/></svg>';
   show('scene',scene.title,
@@ -144,9 +199,9 @@ function openScene(){
       controls=scene.choices.map((c,i)=>{
         const locked=c.cost!=null&&run.hero.hp<=c.cost;
         const icon=c.item?'<canvas width="144" height="144"></canvas>':'<i class="pic p'+c.pic+'"></i>';
-        const fallback=!run.temple&&id==='archive'&&i===0&&run.locks.every(lock=>lock.open);
+        const fallback=scene===SCENES.archive&&id==='archive'&&i===0&&run.locks.every(lock=>lock.open);
         const hint=run.temple&&id==='crypt'&&!i&&run.hasKey?'Получить 8 единиц похвалы.':fallback?'Все тайники открыты. Забрать рапиру.':
-          locked?'Для клятвы Узнику нужно больше '+c.cost+' здоровья.':c.hint;
+          locked?'Для клятвы Узнику нужно больше '+c.cost+' здоровья.':typeof c.hint==='function'?c.hint():c.hint;
         return '<button class="story-option" data-index="'+i+'" '+(locked?'disabled':'')+'>'+
           icon+'<span><b>'+c.name+'</b>'+hint+'</span><kbd>'+(i+1)+'</kbd></button>';
       }).join('');
@@ -228,9 +283,9 @@ function storyPicture(canvas,room){
   const crypt=room==='crypt',ctx=canvas.getContext('2d');
   const hero=createModel(run.hero),ally=createModel(run.ally);
   hero.gear={...hero.gear,weapon:'unarmed',offhand:null,twoHanded:false};
-  const ghost=createActor('hero',0,0);
+  const ghost=run.inquisition?tribunalActor('piker',0,0,'crypt'):createActor('hero',0,0);
   ghost.dir=1.22;
-  ghost.gear={helm:'salet',weapon:'unarmed',armor:'silver',shield:'heater',plume:false,cape:'#335467'};
+  if(!run.inquisition)ghost.gear={helm:'salet',weapon:'unarmed',armor:'silver',shield:'heater',plume:false,cape:'#335467'};
   const motes=Array.from({length:122},()=>[Math.random(),Math.random(),Math.random()*6.28]);
   const spirit=document.createElement('canvas');
   spirit.width=320;spirit.height=340;
@@ -287,13 +342,13 @@ function storyPicture(canvas,room){
     p.lineWidth=.5;p.strokeStyle='#824818';p.strokeRect(-25,-36,50,72);
     p.strokeRect(-24,-35,48,70);
     p.fillStyle='#5a2814';p.textAlign='center';
-    p.font='600 5px Spectral,serif';p.fillText('ПРИГОВОР',0,-27);
+    p.font='600 5px Spectral,serif';p.fillText(run.inquisition?'ДОНОС':'ПРИГОВОР',0,-27);
     for(let i=0;i<150;i++){
       const row=i%8;
       p.fillRect(35*Math.random()-19,(row<4?-23:15)+(row%4)*3+(Math.random()-.5)*.5,Math.random()*4+.64,.73);
     }
     p.font='600 11.8px Spectral,serif';
-    p.fillStyle='#431711';p.fillText('Узник',0,-1);p.fillText('Друг',0,10);
+    p.fillStyle='#431711';p.fillText(run.inquisition?'Дело':'Узник',0,-1);p.fillText(run.inquisition?'№ …':'Друг',0,10);
     p.restore();
     p.save();p.translate(12,33);p.rotate(-.23);p.fillStyle='#681b0d';
     p.fillRect(-3,0,2.4,15);p.fillRect(1,0,2,13);

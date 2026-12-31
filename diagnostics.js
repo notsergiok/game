@@ -1,7 +1,7 @@
 'use strict';
 // A bounded flight recorder. Never read arbitrary keys, file names or other sites' data.
 const Reports=(()=>{
-  const storageKey='blackSun.report.12';
+  const storageKey='blackSun.report.13';
   const recent=[],limit=280;
   let previous='',active=null,saved=false,lastControl=-1,scheduled=false,deadline=0;
   let sampleCount=0,timeSum=0,slow=0,longest=0,lastSpike=-Infinity,stage='startup';
@@ -9,7 +9,7 @@ const Reports=(()=>{
   try{previous=localStorage.getItem(storageKey)||'';}catch{}
   const num=n=>Math.round(n*100)/100;
   const point=p=>p&&({x:num(p.x),y:num(p.y)});
-  const item=i=>i&&({id:i.id,uid:i.uid,name:i.name,rank:i.rank,quality:i.rarity,effect:i.effect});
+  const item=i=>i&&({id:i.id,uid:i.uid,name:i.name,rank:i.rank,quality:i.rarity,effect:i.effect,temper:i.temper});
   function record(type,data){
     recent.push({at:num(run?.elapsed||0),type,...data});
     if(recent.length>limit)recent.shift();
@@ -49,11 +49,12 @@ const Reports=(()=>{
   function serialize(game,reason='manual'){
     const r=game||run;
     const snapshot={
-      game:'Black Sun',version:'0.12',format:1,recordedAt:new Date().toISOString(),reason,
+      game:'Black Sun',version:'0.13',format:1,recordedAt:new Date().toISOString(),reason,
       screen:{w:innerWidth,h:innerHeight,dpr:devicePixelRatio,mode,hidden:document.hidden},
       frame:{stage,samples:sampleCount,meanMs:num(timeSum/Math.max(1,sampleCount)),longestMs:num(longest),over100ms:slow},
       music:score?.status(),error:fault,
-      state:{seed:r.seed,chapter:r.chapter,practice:!!r.practice,withIrr:!!r.withIrr,previous:r.previous,room:r.map,inHall:r.inHall,
+      state:{seed:r.seed,chapter:r.chapter,practice:!!r.practice,imported:!!r.imported,practiceKit:r.practiceKit,withIrr:!!r.withIrr,previous:r.previous,room:r.map,inHall:r.inHall,
+        cut:r.cut&&{kind:r.cut.kind,t:num(r.cut.t),line:r.cut.line,boss:actor(r.cut.boss)},
         arena:r.arena&&{...r.arena,rider:r.rider&&actor(r.rider),lifts:r.area.lifts},
         elapsed:num(r.elapsed),awake:r.awake,ended:r.ended,goal:point(r.goal),kills:r.kills,parries:r.parries,praise:r.praise,
         potions:r.potions,hasKey:r.hasKey,broken:r.broken,pending:r.pending,offered:r.talentChoices.map(v=>v[0]),
@@ -91,7 +92,7 @@ const Reports=(()=>{
       if(!payload)return;
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
-      link.download='BlackSun-12-'+(prev?'previous-':'')+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+      link.download='BlackSun-13-'+(prev?'previous-':'')+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }catch{say('Не удалось сохранить отчёт. Разрешите загрузку файлов в браузере.');}
   }

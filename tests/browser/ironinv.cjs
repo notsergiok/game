@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const file=path.resolve(process.argv[2]||'../BlackSun-12.html');
+const file=path.resolve(process.argv[2]||'../BlackSun-13.html');
 const url='http://localhost/BlackSun.html';
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -84,6 +84,21 @@ const url='http://localhost/BlackSun.html';
     assert.equal(await page.evaluate(()=>ironCore(run.hero)?.rank),40);
     await click('[data-iron-path]');
     assert.equal(await count('[data-iron-talent]'),9);
+    const beforeTemper=await page.evaluate(()=>run.praise);
+    await click('[data-branch=back]');
+    assert.match(await text('.ir-stand small'),/Примерка/);
+    assert.equal(await page.evaluate(()=>run.hero.gear.back),'cape');
+    await click('[data-temper=back]');
+    assert.equal(await page.evaluate(()=>run.hero.gear.back),'ravenWings');
+    await page.keyboard.press('Escape');
+    await click('[data-slot=main]');
+    for(let i=0;i<3;i++)await click('[data-temper=main]');
+    assert.equal(await reach(),'260');
+    assert.equal(await count('[data-temper=main]'),0);
+    await click('[data-branch=off]');
+    await click('[data-temper=off]');
+    assert.deepEqual(await page.evaluate(()=>[run.praise,run.hero.gear.spikes,run.hero.gear.feathers]),
+      [beforeTemper-80,1,1]);
     assert.equal(await count('[data-school]'),0);
     assert.deepEqual(errors,[]);
     console.log('Iron inventory, confirmation, locks, progression and branch OK');

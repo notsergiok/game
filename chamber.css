@@ -1,0 +1,28 @@
+/* A narrow, engraved subtitle panel leaves both figures and the blade visible. */
+.cutaway #hud>*:not(#tools){visibility:hidden}
+#chamber{pointer-events:none;position:fixed;inset:0;text-shadow:0 2px 6px #000;
+  background:linear-gradient(to bottom,#090606 0 5%,#09060642 12%,transparent 23% 65%,#0b0706ad 83%,#090606 95%);
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+  text-align:center;gap:clamp(5px,1.3vh,16px);padding:0 14px max(5.5vh,env(safe-area-inset-bottom))}
+#chamber-title{display:flex;align-items:center;gap:1em;font:600 clamp(13px,1.75vh,23px) Spectral,serif;
+  color:#e7ad73;letter-spacing:.13em;text-transform:uppercase}
+#chamber-title:before,#chamber-title:after{content:"";height:1px;width:min(17vw,160px);background:linear-gradient(90deg,transparent,#bd8859)}
+#chamber-title:after{transform:rotate(180deg)}
+#chamber-voice{font:600 clamp(16px,2.38vh,31px)/1.25 Spectral,serif;text-wrap:balance;color:#ffebcf;max-width:39em}
+#chamber-voice:empty{display:none}
+#chamber-answer,#chamber-skip{border:1px solid #ac774b;padding:.5em 1.5em;color:#ffde9c;background:linear-gradient(#341e16,#100a0b);
+  box-shadow:inset 0 0 0 2px #0f0909,0 1px 6px #000;min-height:34px;font:600 clamp(14px,1.8vh,22px) Spectral,serif}
+#chamber-answer kbd{font-size:.77em;margin-right:1em}
+#chamber-skip{position:absolute;bottom:2vh;right:2vw;opacity:.81;padding:.26em .78em;font:400 clamp(12px,1.43vh,19px) PT,sans-serif}
+#chamber-answer:focus-visible,#chamber-skip:focus-visible{outline:2px solid #efae62}
+@media(max-height:500px){
+  #chamber{padding-bottom:2vh;gap:3px}
+  #chamber-title{font-size:11px}
+  #chamber-voice{font-size:14px}
+  #chamber-answer{padding:.24em 1em}
+}
+@media(max-width:600px){
+  #chamber{padding-bottom:9vh}
+  #chamber-title{letter-spacing:.07em}
+  #chamber-title:before,#chamber-title:after{width:7vw}
+}
