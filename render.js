@@ -221,6 +221,23 @@ function swingFX(a){
   const p=a.swing;
   if(a.salvo||p<.19||p>.82||a.kind==='ally'||(a.kind==='archer'&&!a.attackStyle))return;
   if(a.attackStyle==='kick'||a.attackStyle==='headbutt')return;
+  if(a.cleave){
+    // Unlike a sweeping cut the sword strikes straight down. The glowing
+    // fissure follows the narrow floor warning, up to the nearest obstacle.
+    if(p<.4)return;
+    const dx=Math.cos(a.dir),dy=Math.sin(a.dir)*ISO;
+    const end={x:a.x+dx*a.reach,y:a.y+dy*a.reach};
+    const stop=run.terrain.ray(a,end)||end;
+    const len=distance(a,stop),fade=(.82-p)/.42;
+    g.save();g.globalCompositeOperation='lighter';g.globalAlpha=fade;
+    g.translate(a.x,a.y);g.scale(1,ISO);g.rotate(a.dir);
+    for(let i=0;i<16;i++){
+      const x=len*i/16,y=Math.sin(i*26)*8;
+      line(x,y,x+len/16,Math.sin((i+1)*26)*8,'#ff401e',24*fade);
+      line(x,y,x+len/16,Math.sin((i+1)*26)*8,'#ffd688',4);
+    }
+    g.restore();return;
+  }
   const isHero=a.kind==='hero', heavy=a.combo===2;
   const r=isHero?(a.strike?.range||a.stats.range):a.reach;
   const col=isHero?magicColors[a.strike?.effect]||(a.strike?.style==='hell'?'#d935eb':a.strike?.style==='light'?'#fffbd9':heavy?'#ffb236':'#ffdd8e'):'#ff6638';
@@ -243,6 +260,7 @@ function swingFX(a){
 }
 function healthBarY(a){
   const boss=a.kind==='boss';
+  if(a.order==='executioner')return a.y-((a.lost&12)===12?126:220);
   return a.y-((a.lost&12)===12?(boss?106:82):boss?181:a.kind==='brute'?141:124);
 }
 function actor(a,t){
@@ -296,7 +314,8 @@ function actor(a,t){
         label(a.attackStyle==='kick'?'Ногой':'Головой',a.x,y-48,col,Math.max(15,10/view.s));
       if(ready)glow(a.x,y-23,57,'#78eaff',.5);
     }
-    if(a.order&&!boss&&!a.wind&&!a.stun&&(!a.swing||a.swing>=.4))
+    if(a.brand)glow(a.x,a.y-86,64,'#df80ff',.6);
+    if((a.order||a.brandTime!==undefined)&&!boss&&!a.wind&&!a.stun&&(!a.swing||a.swing>=.4))
       label(a.name,a.x,y-8,a.attackRate<1?'#e79a7b':'#e0caba',Math.max(14,10/view.s));
     if(a.attackRate<1)label('↓',a.x+42,y+5,'#ff9947',18);
     if(a.stun)label('✦',a.x,y-6,'#fff2a1',24);
@@ -390,6 +409,7 @@ function render(run,t){
   const doors=run.doors.filter(d=>onScreen(d)&&shown(d));
   const lights=f.lights.filter(p=>Math.abs(p.x-run.hero.x)<v.w/v.s/2+570&&Math.abs(p.y-run.hero.y)<v.h/v.s/2+570&&shown(p));
   landscape(run);
+  if(run.arena)drawLifts(run);
   for(const p of props)if(['bones','trap','debris'].includes(p.kind))drawProp(g,p,t);
   for(const [x,y,r] of run.marks)oval(x,y,r,r*.49,'#490709aa');
   for(const p of FX.pieces)if(onScreen(p)&&!p.z)paintPiece(p);
@@ -478,7 +498,7 @@ function render(run,t){
   for(const a of units)if(a.lost)woundStatus(a,FX.pieces.find(p=>p.a===a&&p.notice>0));
   for(const p of FX.pieces)if(!p.a.hp&&p.notice>0&&onScreen(p.a))woundStatus(p.a,p);
   // A small pointer keeps threats and the destination legible on narrow screens.
-  for(const a of [run.ally,...run.foes.filter(u=>u.alert&&u.wind),run.goal]){
+  for(const a of [run.ally,run.rider,...run.foes.filter(u=>u.alert&&(u.wind||run.arena)),run.goal]){
     if(!a||a.hp===0)continue;
     const dx=(a.x-run.hero.x)*v.s,dy=(a.y-run.hero.y)*v.s;
     const factor=Math.min((v.w*.5-23)/Math.abs(dx),(v.h*.38-24)/Math.abs(dy));
@@ -550,7 +570,7 @@ function shortName(item){
   return name+(item.rank?' +'+item.rank:'');
 }
 function targetAt(pos){
-  if(run.foes.some(e=>Math.abs(e.x-pos.x)<48&&pos.y>e.y-131&&pos.y<e.y+12))return null;
+  if(run.foes.some(e=>Math.abs(e.x-pos.x)<48&&pos.y>e.y-(e.order==='executioner'?208:131)&&pos.y<e.y+12))return null;
   const point=run.points.find(o=>(o.room===run.map||o.hidden&&run.discovered.has(o.room))&&
     Math.abs(pos.x-o.x)<(o.hidden?62:93)&&pos.y>o.y-(o.hidden?90:245)&&pos.y<o.y+23);
   if(point)return point;

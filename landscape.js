@@ -418,7 +418,8 @@ function paintPage(run,page,ox,oy){
     c.fillStyle='#8c827442';c.fillRect(29,-50,3,100);c.restore();
   }
   c.restore();
-  for(const a of Object.values(run.rooms)){
+  if(run.arena)arenaFloor(c,run.area);
+  else for(const a of Object.values(run.rooms)){
     if(a.x<x-340||a.x>x+w+340||a.y<y-210||a.y>y+h+210)continue;
     if(temple&&a.kind!=='secret')roseFloor(c,a);
     else if(a.kind==='shrine'||['cell','court','chapel'].includes(a.key))sigil(c,a);
@@ -543,6 +544,7 @@ function illuminance(run,t,lights){
   c.closePath();c.clip();
   pool(h.x,h.y,1140,'#fff5da',.61);c.restore();
   pool(run.ally.x,run.ally.y-38,258,'#72d5ec',.33);
+  if(run.rider)pool(run.rider.x,run.rider.y-42,377,'#ffb285',.62);
   for(const p of lights){
     const torch=p.kind==='torch';
     const color=torch?'#ffb567':DEITIES[p.room]?.color||(p.room==='well'?'#86f9ff':'#ffb858');

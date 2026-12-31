@@ -3,10 +3,11 @@ const STARTING_GEAR={hero:{main:'club',legs:'rags'},ally:{main:'shortBow',chest:
 const LEVEL_AT=[2,5,8,11,14];
 const TEMPLE_LEVELS=[18,22,26,30];
 class Expedition {
-  constructor(event,seed=Math.floor(Math.random()*4294967296),temple=false,firstAltar=null){
+  constructor(event,seed=Math.floor(Math.random()*4294967296),temple=false,firstAltar=null,layout=null){
     this.temple=temple;this.chapter=temple?2:1;this.previous=null;
     this.seed=seed>>>0;
-    const floor=buildDungeon(this.seed,firstAltar);
+    const floor=layout||buildDungeon(this.seed,firstAltar);
+    this.levels=[...LEVEL_AT,...TEMPLE_LEVELS];
     if(temple)templeRooms(floor);
     this.rooms=floor.rooms;this.locks=floor.locks;
     this.roomCount=Object.keys(this.rooms).length;
@@ -222,9 +223,8 @@ class Expedition {
     };
     let choice;
     if(e.kind==='boss'){
-      this.hasKey=true;
+      if(!this.arena){this.hasKey=true;this.event('key',e);}
       choice=loot(i=>i.slot==='main'&&i.rarity===3);
-      this.event('key',e);
     }else if(this.kills===1)choice=CATALOG.buckler;
     else if(this.kills===2)choice=pick([CATALOG.sabre,CATALOG.falchion,CATALOG.kisten]);
     else{
@@ -239,7 +239,7 @@ class Expedition {
       this.place(this.copyItem(extra.id),e);
     }
     if(this.kills%2===0)this.allyLoot();
-    if(LEVEL_AT.includes(this.kills)||TEMPLE_LEVELS.includes(this.kills)){
+    if(this.levels.includes(this.kills)){
       const a=this.ally;
       const perks=shuffled(growth.ally.filter(([id])=>!a.perks.has(id))).slice(0,3);
       const priority=this.hero.hp<this.hero.max*.55?['salve','frost']:a.perks.has('twin')?['pace','power','pierce']:['twin','poison','blast'];
@@ -266,6 +266,13 @@ class Expedition {
     if(id==='heart'){h.max+=40;h.hp=h.max;}
     syncGear(h);this.pending.shift();this.talentChoices=[];this.event('learn',h,id);return true;
   }
+  static joinOrder(e,id){
+    e.order=e.gear.order=id;e.name=ORDERS[id].name;
+    if(id==='zealot'){e.speed*=1.32;e.radius+=14;}
+    if(id==='monk')e.radius+=32;
+    if(id==='nun')e.chant=3.5;
+    if(id==='bishop')e.sermon=4;
+  }
   populate(area){
     const first=area.key==='cell';
     for(const [i,kind] of area.enemies.entries()){
@@ -278,14 +285,9 @@ class Expedition {
       if(kind==='guard' && i%2)e.gear.parts={helmet:'black',leftShoulder:'black',rightBracer:'black'};
       if(kind==='brute'&&area.key==='forge')e.gear.parts={leftShoulder:'gold',leftBracer:'iron'};
       if(this.temple){
-        const id=e.order=e.gear.order=area.orders[i];
-        e.name=ORDERS[id].name;
+        Expedition.joinOrder(e,area.orders[i]);
         e.max=e.hp=Math.round(e.max*(kind==='boss'?1.38:first?2.45:1.55));
         e.damage+=kind==='boss'?10:9;
-        if(id==='zealot'){e.speed*=1.32;e.radius+=14;}
-        if(id==='monk')e.radius+=32;
-        if(id==='nun')e.chant=3.5;
-        if(id==='bishop')e.sermon=4;
       }else if(kind==='boss')e.name='Тюремщик Риордан';
       e.cd=rand(.45,1.05);e.dir=angle(e,area);e.speed*=rand(.95,1.07);
       e.entry=0;this.foes.push(e);
@@ -316,7 +318,10 @@ class Expedition {
     const god=DEITIES[this.map],h=this.hero,state=this.states[this.map];
     if(!god||state.gift||this.ended||!prayerChoices(h,this.map).includes(id)||
       !this.points.some(p=>p.action==='shrine'&&p.room===this.map&&distance(h,p)<=165))return false;
-    state.gift=id;h.gifts.push(id);this.raiseSchool(this.map,3);
+    state.gift=id;return this.receiveGift(this.map,id);
+  }
+  receiveGift(key,id){
+    const h=this.hero;h.gifts.push(id);this.raiseSchool(key,3);
     if(id==='horns'||id==='bloodbond'){
       h.max-=id==='horns'?30:20;h.hp=Math.min(h.hp,h.max);
     }

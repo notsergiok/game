@@ -109,6 +109,19 @@ class Run extends Expedition {
       for(let j=i+1;j<units.length;j++){
         const b=units[j], overlap=a.r+b.r+6-distance(a,b);
         if(overlap<=0 || b.hp<=0 || b.dodge)continue;
+        // The Friend yields all of the overlap. If pressed against a closed
+        // gate, slide sideways instead of forcing either body through it.
+        if((a===this.hero&&b===this.ally)||(b===this.hero&&a===this.ally)){
+          const ally=this.ally,away=angle(this.hero,ally),side=ally.flank||1;
+          for(const offset of [0,side*1.46,-side*1.46]){
+            const step=Math.min(overlap,offset?6:14);
+            const x=ally.x+step*Math.cos(away+offset),y=ally.y+step*Math.sin(away+offset)*ISO;
+            if(this.terrain.hits(x,y,true,ally.r-.5))continue;
+            ally.x=x;ally.y=y;
+            break;
+          }
+          continue;
+        }
         const t=angle(a,b), k=a===this.hero?.18:b.kind==='boss'?.84:.5;
         const dx=Math.cos(t)*overlap,dy=Math.sin(t)*overlap*ISO;
         a.x-=dx*k;a.y-=dy*k;b.x+=dx*(1-k);b.y+=dy*(1-k);
@@ -214,7 +227,7 @@ class Run extends Expedition {
     // Cancel even a released swing that has not reached its contact frame.
     // Projectiles already in flight and previously summoned seals persist.
     e.wind=e.swing=e.prep=e.combo=0;
-    e.spin=e.salvo=false;
+    e.spin=e.salvo=e.cleave=false;
     // Enough time to recoil, then try the new stance before the next blow.
     // An existing stun, e.g. from a parry or hammer, still runs its course.
     e.stun=Math.max(e.stun,.16);
@@ -403,16 +416,16 @@ class Run extends Expedition {
         h.combo=h.chain?(h.combo+1)%3:0;
         const second=h.worn.off?.weapon;
         const weapon=second && h.combo===1?h.worn.off:h.worn.main||naturalAttack;
-        const factors=strikeFactors(h);
+        const {damage,range,interval}=weaponStats(h,weapon);
         const {id,style,damageType,effect,power}=weapon;
         const finisher=h.combo===2,trained=finisher&&h.perks.has('reach');
         const circle=style!=='thrust'&&(trained||(finisher&&style==='light')||style==='hell');
         const arc=circle?Math.PI:(style==='sweep'?1.92:1.41)+(finisher?.39:0);
         const width=(id==='trident'||id==='pitchfork'?32:id==='rapier'?13:19)*(trained?1.6:1);
         h.strike={id,style,damageType,effect,power,width,arc,
-          damage:weapon.damage*factors.force*(h.counter?1.75:1),range:weapon.range*factors.reach};
+          damage:damage*(h.counter?1.75:1),range};
         this.event('strikeStart',h,{...h.strike,combo:h.combo,dir:h.dir});
-        h.duration=weapon.interval*(second?.76:1)*(h.perks.has('haste')?.80:1)*(h.combo===2?1.31:1);
+        h.duration=interval*(finisher?1.31:1);
         h.counter=0;h.energy-=swingCost(h);h.wait=.6;
         h.swing=.001;h.chain=h.duration+.52;h.cd=h.duration+(h.combo===2?.22:0);
       }
@@ -457,7 +470,7 @@ class Run extends Expedition {
       return angle(a,here);
     return angle(a,next);
   }
-  ranger(dt){
+  ranger(dt,aim){
     const a=this.ally,h=this.hero;
     if(a.hp<=0){
       a.revive-=dt;
@@ -465,17 +478,60 @@ class Run extends Expedition {
       return;
     }
     const e=closest(h,this.foes.filter(u=>u.hp>0 && distance(u,a)<a.radius && !u.entry&&!this.terrain.ray(a,u)));
-    const near=closest(a,this.foes);
-    const desired={x:h.x-Math.cos(h.dir)*155, y:h.y-Math.sin(h.dir)*90+52};
-    const danger=near&&distance(a,near)<205;
-    let dir=angle(a,desired), speed=0;
-    if(distance(a,h)>324||this.terrain.ray(a,h,'walk',a.r)){
+    const d=distance(h,a);
+    let dir=a.dir,speed=0;
+    // Keep the catch-up speed until she rejoins the party. A single
+    // threshold would make her switch between running and braking.
+    if(d>324||(a.following&&d>210)||(d>104&&this.terrain.ray(a,h,'walk',a.r-1))){
+      a.following=true;
+      a.flank=0;
       const bearing=this.steer(a,h);
       if(bearing!==null){dir=bearing;speed=a.speed*1.37;}
+    }else{
+      a.following=false;
+      // Move around the Prisoner in floor coordinates. A straight line to a
+      // spot behind him would run through him whenever he turned to face her.
+      const bearing=angle(h,a),turn=diff(h.dir+Math.PI,bearing);
+      const cos=Math.cos(bearing),sin=Math.sin(bearing);
+      const hover=aim&&Math.abs(aim.x-a.x)<41&&aim.y>a.y-111&&aim.y<a.y+14;
+      const crossing=d<200&&h.vx*cos+h.vy*sin>100&&Math.abs(h.vx*sin-h.vy*cos)<175;
+      const yieldWay=hover||crossing||Math.abs(turn)>2.7;
+      // Remember the chosen side through the +/- pi discontinuity. A
+      // cursor tracking her torso should produce one smooth continuous arc.
+      if(!yieldWay&&Math.abs(turn)<1.1)a.flank=0;
+      const side=a.flank||Math.sign(turn)||1;
+      if(yieldWay||Math.abs(turn)>1.9)a.flank=side;
+      let out=(158-d)*4;
+      let across=side*(yieldWay?360:Math.min(338,Math.max(0,Math.abs(turn)-.39)*490));
+      // Blend an evasive step into the orbit instead of alternating between
+      // two opposite commands on the boundary of an enemy's reach.
+      const near=!yieldWay&&closest(a,this.foes);
+      const danger=near&&clamp((260-distance(a,near))/110,0,1);
+      if(danger){
+        const away=angle(near,a)+.55-bearing;
+        out+=Math.cos(away)*danger*390;
+        across=across*(1-danger*.7)+Math.sin(away)*danger*390;
+        if(d<112)out=Math.max(out,120);
+      }
+      const clear=(forward,across)=>{
+        const scale=Math.min(.38,73/Math.max(1,Math.hypot(forward,across)));
+        const goal={x:a.x+scale*(forward*cos-across*sin),y:a.y+scale*(forward*sin+across*cos)*ISO};
+        return !this.terrain.ray(a,goal,'walk',a.r-1);
+      };
+      if(!clear(out,across)){
+        if(across&&clear(0,across))out=0;
+        else if((yieldWay||Math.abs(turn)>2.38)&&clear(0,-across)){
+          a.flank=-side;out=0;across=-across;
+        }else{
+          a.flank=0;across=0;
+          if(!clear(out,0))out=0;
+        }
+      }
+      dir=bearing+Math.atan2(across,out);
+      speed=Math.min(a.speed*1.19,Math.hypot(out,across));
+      if(speed<8)speed=0;
     }
-    else if(danger){dir=angle(near,a)+.55;speed=a.speed*.84;}
-    else if(distance(a,desired)>100){ speed=Math.min(a.speed,distance(a,desired)*1.25); }
-    this.move(a,dir,speed*(1+a.stats.speed/100),dt,9);
+    this.move(a,dir,speed*(1+a.stats.speed/100),dt,14);
     a.dir=e?angle(a,e):speed?dir:h.dir;
     if(!a.cd && e){
       a.swing=.001;
@@ -558,7 +614,7 @@ class Run extends Expedition {
       e.rage=true; e.speed*=1.22;
       this.event('rage',e);
       if(e.order==='bishop')e.sermon=.4;
-      else for(const b of [h,a])this.hazards.push({x:b.x,y:b.y,t:1.28,r:158});
+      else if(e.order!=='executioner')for(const b of [h,a])this.hazards.push({x:b.x,y:b.y,t:1.28,r:158});
 
     }
     if(e.wind>0){
@@ -575,13 +631,14 @@ class Run extends Expedition {
           this.event('shock',e);
         }else if(bow)this.shoot(e,e.dir,e.damage);
         else{
-          const power=e.attackStyle==='kick'?.68:e.attackStyle==='headbutt'?.55:
+          const power=e.cleave?1.38:e.attackStyle==='kick'?.68:e.attackStyle==='headbutt'?.55:
             e.attackStyle==='onehand'?.85:e.spin?1.18:1;
           this.event(arms===3?e.attackStyle:e.spin?'heavy':'sword',e);
           for(const b of [h,a]){
             if(distance(b,e)<e.reach+b.r && !this.terrain.ray(b,e) && (e.spin||Math.abs(diff(angle(e,b),e.dir))<(e.arc??1.36)))
               this.hit(b,e,e.damage*power*(e.rage?1.2:1),boss?470:185);
           }
+          if(e.cleave)this.event('cleave',e);
           if(e.spin)this.event('shock',e);
         }
       }
@@ -598,19 +655,22 @@ class Run extends Expedition {
     // and close the distance instead of retreating to their firing range.
     const radius=style==='kick'?110:style==='headbutt'?81:
       style==='onehand'?(e.kind==='archer'?94:e.radius*.84):e.radius;
-    const canVolley=boss&&!arms;
-    if(d<=(canVolley?680:radius) && !e.cd&&clear){
+    const executioner=e.order==='executioner';
+    const canVolley=boss&&!arms&&!executioner;
+    const cleave=executioner&&!arms&&e.attacks%3===0;
+    if(d<=(cleave?560:canVolley?680:radius) && !e.cd&&clear){
       e.attackStyle=style;
       if(style==='kick')e.kickSide=e.attacks&2?-1:1;
       e.attacks++;
       e.salvo=canVolley && (d>radius || e.attacks%3===0);
-      e.spin=boss && !arms && !legs && !e.salvo && e.attacks%2===0;
+      e.cleave=cleave;
+      e.spin=boss && !cleave && !arms && !legs && !e.salvo && e.attacks%2===0;
       e.combo=e.spin?2:arms===2?1:0;
       // Short unarmed lunges let the player sidestep once direction locks.
       // Their trigger distance already includes the edge of the target.
-      e.reach=radius+(arms===3?-13:e.spin?66:14);
-      e.arc=style==='kick'?.68:style==='headbutt'?.55:1.36;
-      const wind=style==='kick'?.58:style==='headbutt'?.51:
+      e.reach=cleave?610:radius+(arms===3?-13:e.spin?66:14);
+      e.arc=cleave?.24:style==='kick'?.68:style==='headbutt'?.55:1.36;
+      const wind=cleave?1.24:style==='kick'?.58:style==='headbutt'?.51:
         e.spin?1.05:e.salvo?.88:bow?.92:e.kind==='brute'?.96:.71;
       e.wind=e.prep=wind*(e.rage?.78:1)*(e.fatigue?1.5:1);
       this.event('warn',e);
@@ -669,7 +729,7 @@ class Run extends Expedition {
     for(const step of this.steps)step.t-=dt;
     while(this.steps[0]?.t<=0)this.steps.shift();
     const hooves=h.worn.boots?.id==='horsemen'?h.worn.boots:null;
-    const active=this.foes.filter(e=>distance(h,e)<1800||distance(this.ally,e)<950||e.burn||e.poison||e.venom||e.bleed);
+    const active=this.arena?this.foes:this.foes.filter(e=>distance(h,e)<1800||distance(this.ally,e)<950||e.burn||e.poison||e.venom||e.bleed);
     const units=[this.hero,this.ally,...active];
     for(const u of units){
       if(u!==h&&u!==this.ally)u.attackRate=hooves&&distance(h,u)<=hooves.radius&&!this.terrain.ray(h,u) ? 1-hooves.power : 1;
@@ -681,7 +741,7 @@ class Run extends Expedition {
       u.knockX*=Math.exp(-dt*10);u.knockY*=Math.exp(-dt*10);
     }
     this.player(dt,c);
-    this.ranger(dt);
+    this.ranger(dt,c.aim);
     for(const e of active)if(e.hp>0){
       if(this.map===e.home&&!this.inHall||e.hurt||distance(e,h)<850&&!this.terrain.ray(h,e))e.alert=true;
       if(e.alert)this.enemy(e,dt);

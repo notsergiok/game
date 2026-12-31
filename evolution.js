@@ -216,7 +216,7 @@ function evolutionScreen(type,title,heading,content){
 
 function reward(){
   if(!run.pending.length){
-    const next=[...LEVEL_AT,...TEMPLE_LEVELS][run.hero.level-1];
+    const next=run.levels[run.hero.level-1];
     say(next?'До следующего таланта осталось врагов · '+(next-run.kills):'Достигнут максимальный уровень');
     return;
   }
@@ -242,8 +242,9 @@ function reward(){
     const choice=panel.querySelector('.choice[aria-pressed=true]');
     if(!run.learn(choice.dataset.key))return;
     showMedals();
-    closePanel();
-    if(run.pending.length)reward();
+    if(run.pending.length){const from=menuFrom;reward();menuFrom=from;}
+    else if(menuFrom==='arenaPrize')arenaBreak();
+    else closePanel();
   };
 }
 
@@ -285,7 +286,7 @@ function showBlessings(){
         <div><strong>${gift.name}</strong><span class="vow-gain">${benefit}</span>
         <span class="vow-loss">${gift.cost}</span></div></div>`;
     }).join('');
-    const promise=run.states[key].gift?'':taken.length?
+    const promise=(run.arena?taken.length>1:run.states[key].gift)?'':run.arena?'На следующем алтаре можно выбрать '+god.side+'.':taken.length?
       (run.temple?altar:'В Тёмном храме можно помолиться ещё раз.'):altar+' Одна молитва в каждой главе.';
     panel.querySelector('.ev-record').innerHTML=
       `<div class="ev-xp"><b>${progress}</b><span>Талант +1 · Молитва +3</span></div>

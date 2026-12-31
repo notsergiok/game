@@ -35,8 +35,8 @@ function giftEmblem(id){
   </svg>`;
 }
 
-function openShrine(){
-  const key=run.map,god=DEITIES[key],before=run.hero.devotion[key];
+function openShrine(key=run.map){
+  const god=DEITIES[key],before=run.hero.devotion[key];
   const devotion=raisedDevotion(run.hero,key,3),after=devotion[key];
   const change=after>before?before+' → '+after+' · '+MUTATIONS[key][after-1]:after+' · Высшая ступень';
   const wing='<svg aria-hidden="true"><use href="#wing"/></svg>';
@@ -80,7 +80,7 @@ function openShrine(){
     </div>
   </div>`);
   const root=panel.querySelector('.vow');
-  root.querySelector('img').src=maps[run.map].src;
+  root.querySelector('img').src=maps[key].src;
   root.querySelector('.vow-title').before(panel.querySelector('h2'));
   const choices=[...root.querySelectorAll('[data-vow]')];
   const modelCanvas=root.querySelector('canvas');
@@ -108,9 +108,9 @@ function openShrine(){
   choices.forEach(option=>option.onclick=()=>select(option));
   select(choices[0]);
   pray.onclick=()=>{
-    if(run.pray(selected))closePanel();
+    if(run.pray(selected))back();
   };
-  root.querySelector('.vow-exit').onclick=closePanel;
+  root.querySelector('.vow-exit').onclick=back;
 
   // The game's Tab and arrow bindings are suspended within this dialog.
   const buttons=[...panel.querySelectorAll('button')];

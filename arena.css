@@ -1,0 +1,63 @@
+#hud #arena-shortcut,#hud #arena-return {
+  position:relative;display:flex;align-items:center;gap:.45rem;
+  margin:.48rem var(--pad) 0 0;padding:.32rem .64rem .32rem .78rem;
+  font:600 max(13px,.89rem)/1.22 Spectral,serif;color:#ffe4ae;
+  background:linear-gradient(108deg,#25130ee8,#58281fe8);border:1px solid #b68b53;
+  box-shadow:inset 0 0 0 2px #170c07,0 2px 6px #0008;
+}
+#arena-shortcut svg{width:1rem;height:1rem}
+#panel.pause #arena-start{grid-column:1/-1;color:#fac885;background:linear-gradient(#45281f,#251814)}
+#panel:is(.arenaIntro,.arenaPrize,.arenaPath,.arenaEnd){
+  width:min(46rem,93vw);padding:1.55rem 2rem;
+  background:radial-gradient(ellipse at 50% 12%,#6239284a,transparent 58%),linear-gradient(137deg,#201c18,#151111 57%,#110f0d)
+}
+#panel:is(.arenaIntro,.arenaPrize,.arenaPath,.arenaEnd) h2{margin:.06rem 0 .24rem;font-size:1.94rem}
+#panel:is(.arenaIntro,.arenaPrize,.arenaPath,.arenaEnd) p{max-width:35rem;font-size:max(13px,.93rem);margin:.87rem auto}
+#panel.arenaIntro .a-note,#panel.arenaPrize>small{display:block;color:#ceaf85;font:400 max(12px,.86rem)/1.35 PT,sans-serif;margin:.8rem auto 0}
+.a-actions{display:flex;justify-content:center;gap:.67rem;margin-top:1.12rem;flex-wrap:wrap}
+#panel .a-actions button,#panel.arenaPath #arena-back{padding:.55rem 1.55rem;font-size:max(13px,.97rem)}
+.a-trio,.a-cards{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.52rem;margin:.9rem 0;
+}
+.a-trio>div{
+  background:radial-gradient(ellipse at 50% 50%,#9f583f69,#261c19ba 66%,#0d0b0b);
+  border-block:1px solid #97694082;padding:.2rem 0 .83rem;position:relative;
+}
+.a-trio>div:before{
+  content:"";position:absolute;inset:10% 12% auto;aspect-ratio:1;border:1px dashed #dda95d43;outline:1px solid #e6bf8340;outline-offset:5px;border-radius:50%;
+}
+.a-trio>div:nth-child(2){background:radial-gradient(ellipse at 50% 50%,#6f517e87,#211c24 69%,#0d0b0b)}
+.a-trio canvas{position:relative;display:block;width:100%;margin:auto;filter:drop-shadow(0 2px 5px #080708)}
+.a-trio span,.a-cards small{display:block;color:#e3b976;font:400 max(11px,.76rem)/1.4 PT,sans-serif;letter-spacing:.07em}
+.a-trio strong,.a-cards strong{display:block;font:600 max(13px,1.04rem)/1.21 Spectral,serif;margin-top:.35rem;color:#f1ddba}
+#panel .a-cards button{display:flex;align-items:center;flex-direction:column;background:radial-gradient(ellipse at center 34%,#77553163,#1a1412 80%);padding:.9rem .52rem}
+#panel .a-cards button:hover:not(:disabled){border-color:#e4b46c;background:#38261c}
+.a-cards button:disabled{opacity:.42;cursor:default}
+.a-cards canvas,.a-cards svg{display:block;width:min(78%,5.5rem);height:auto;color:var(--patron);margin:.18rem auto}
+.a-cards small{color:var(--patron,#e3b976);margin-top:.35rem}
+.a-cards span{font:400 max(12px,.82rem)/1.34 PT,sans-serif;color:#c5b7a3;margin-top:.48rem}
+#panel.arenaPrize .a-receipt{color:#f4c778;font:600 1.24rem/1.35 Spectral,serif;padding-block:1.4rem;border-block:1px solid #735336}
+.a-smith{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.85rem 0;padding:1rem;border-block:1px solid #614731;text-align:left;font-size:max(12px,.96rem)}
+.a-smith b{color:#f0c67a;white-space:nowrap}
+.a-path{display:grid;grid-template-columns:repeat(4,1fr) 1.9fr;gap:.45rem;margin:1.2rem 0}
+.a-path div{display:grid;align-content:center;min-height:5.25rem;border:1px solid #74543d;color:#c9b89d;background:#13100e}
+.a-path span{font:400 max(11px,.8rem)/1.34 PT,sans-serif}
+.a-path b{color:#ffdc91;font-size:1.25rem}
+.a-path .champion{background:#351b16;color:#ffcc98}
+.a-path strong{font-size:max(12px,.9rem)}
+.a-path .cleared{opacity:.6;background:#1a2824}
+.a-path .current{outline:2px solid #fec676;background:#5d3526}
+@media(max-width:620px){
+  #panel:is(.arenaIntro,.arenaPrize,.arenaPath,.arenaEnd){padding:1.3rem .85rem}
+  #panel .a-actions button{padding:.52rem .6rem}
+  .a-trio,.a-cards,.a-path{gap:.3rem}
+  .a-path{grid-template-columns:repeat(4,1fr) 1.4fr}
+  .a-cards{grid-template-columns:1fr}
+  #panel .a-cards button{display:grid;grid-template-columns:20% 1fr;gap:.2rem;padding:.53rem;text-align:left}
+  .a-cards canvas,.a-cards svg{grid-row:1/4}
+  .a-cards :is(span,small,strong){margin:0}
+  .a-trio strong{font-size:12px}
+  .a-path span{font-size:10px}
+  .a-smith{grid-template-columns:1fr;gap:.25rem}
+  #hud #arena-shortcut,#hud #arena-return{padding:.45rem .6rem;font-size:12px}
+}

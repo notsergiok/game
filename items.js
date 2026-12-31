@@ -221,20 +221,28 @@ function syncGear(a){
   a.gear=actorGear(a);
   a.stats=calcStats(a);
 }
+// One ordinary swing. Keep full precision until the UI or hit resolution.
+function weaponStats(a,weapon,paired=!!a.worn.off?.weapon){
+  const {force,reach}=strikeFactors(a);
+  return {
+    damage:weapon.damage*force,
+    range:weapon.range*reach,
+    interval:weapon.interval*(paired?.76:1)*(a.perks.has('haste')?.8:1)
+  };
+}
 function calcStats(a){
   const w=a.worn,main=w.main||naturalAttack,off=w.off?.weapon?w.off:null;
   const worn=Object.values(w).filter(Boolean);
   const sum=key=>worn.reduce((v,i)=>v+(i[key]||0),0);
   const has=k=>a.perks.has(k);
-  let damage=main.damage,range=main.range,interval=main.interval;
-  if(off){
-    damage=(main.damage*2+off.damage)/3;range=(main.range*2+off.range)/3;
-    interval=(main.interval*2+off.interval)/3*.76;
-  }
-  const factors=strikeFactors(a);
-  damage*=factors.force*(has('power')?1.45:1)*(has('pierce')?1.15:1);
-  range*=factors.reach;
-  interval*=(has('haste')?.8:1)/(has('pace')?1.4:1);
+  // Auto-targeting still uses the average of a right-left-right combo.
+  const average=off?{
+    damage:(main.damage*2+off.damage)/3,range:(main.range*2+off.range)/3,
+    interval:(main.interval*2+off.interval)/3
+  }:main;
+  const {damage:base,range,interval:delay}=weaponStats(a,average);
+  const damage=base*((has('power')?1.45:1)*(has('pierce')?1.15:1));
+  const interval=delay/(has('pace')?1.4:1);
   // Preserve armour gains past 40% with diminishing returns.
   const plates=sum('armor'),defense=plates<=40?plates:40+(plates-40)*.35;
   const armor=Math.round(100-(100-Math.min(68,defense))*(has('armor')?.72:1));

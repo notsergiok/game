@@ -4,7 +4,7 @@ const CELL=100*Math.SQRT2, STRIDE=96;
 const cellPoint=(i,j)=>({x:(i-j)*100,y:(i+j)*62,i,j});
 const axes=[[1,0],[0,1],[-1,0],[0,-1]];
 class Terrain {
-  constructor({rooms,locks},seed){
+  constructor({rooms,locks,arena},seed){
     this.grid=[]; this.tiles=[]; this.props=[]; this.doors=[]; this.points=[];
     this.lights=[];this.traps=[];this.revision=0;
     let state=seed^0x7ab52719;
@@ -24,6 +24,7 @@ class Terrain {
       t.busy=true;
       return p;
     };
+    if(arena){buildArenaFloor(rooms.cell,add,prop);return;}
     for(const a of Object.values(rooms)){
       const start=a.key==='cell',boss=a.key==='court',small=a.kind==='secret';
       const w=start?5+roll(2):boss?8:small?3+roll(2):4+roll(5);

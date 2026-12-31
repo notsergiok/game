@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#110e0d">
-<title>Чёрное солнце · Тёмный храм · 0.9</title>
+<title>Чёрное солнце · Арена · 0.10</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ddae58' d='M32 0L38 20L56 8L44 26L64 32L44 38L56 56L38 44L32 64L26 44L8 56L20 38L0 32L20 26L8 8L26 20Z'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%231a100d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="journey.css">
@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="scenes.css">
 <link rel="stylesheet" href="evolution.css">
 <link rel="stylesheet" href="compact.css">
+<link rel="stylesheet" href="arena.css">
 </head>
 <body>
 <img id="faces" alt="" src="assets/faces.webp" hidden>
@@ -51,7 +52,7 @@
  <div id="location">
    <div class="ornament"><svg><use href="#wing"/></svg><span id="chapter">ЧЁРНОЕ СОЛНЦЕ</span><svg><use href="#wing"/></svg></div>
    <h1>Камера узников</h1>
-   <button id="mapBtn" aria-label="Карта"><svg><use href="#map-icon"/></svg> Карта <b></b> <kbd>M</kbd></button>
+   <button id="mapBtn" aria-label="Карта"><svg><use href="#map-icon"/></svg> <span>Карта</span> <b></b> <kbd>M</kbd></button>
  </div>
  <div id="tools">
   <button class="tool" id="soundBtn" aria-label="Звук" title="Звук (N)"><svg><use href="#sound"/></svg></button>
@@ -62,6 +63,8 @@
   <strong><svg><use href="#sun"/></svg><span>Побег из темницы</span></strong>
   <div><button id="objective" disabled></button> <b id="score"></b></div>
  </div>
+ <button id="arena-shortcut" hidden><svg><use href="#sun"/></svg> Арена <kbd>R</kbd></button>
+ <button id="arena-return" hidden>К награде</button>
  <div id="boss" hidden><span>Тюремщик Риордан</span><span class="bar"><i></i></span></div>
  <button id="controls" aria-label="Управление"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Движение</span><i class="question">?</i></button>
  <div id="actions" aria-label="Боевые навыки">
@@ -97,17 +100,20 @@
 <script src="terrain.js"></script>
 <script src="world.js"></script>
 <script src="run.js"></script>
+<script src="arena.js"></script>
 <script src="threats.js"></script>
 <script src="score.js"></script>
 <script src="props.js"></script>
 <script src="landscape.js"></script>
 <script src="render.js"></script>
+<script src="arena-art.js"></script>
 <script src="inventory.js"></script>
 <script src="divine.js"></script>
 <script src="scenes.js"></script>
 <script src="evolution.js"></script>
 <script src="portraits.js"></script>
 <script src="diagnostics.js"></script>
+<script src="arena-ui.js"></script>
 <script src="play.js"></script>
 </body>
 </html>

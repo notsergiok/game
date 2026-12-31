@@ -1,7 +1,7 @@
 'use strict';
 // A bounded flight recorder. Never read arbitrary keys, file names or other sites' data.
 const Reports=(()=>{
-  const storageKey='blackSun.report.9';
+  const storageKey='blackSun.report.10';
   const recent=[],limit=280;
   let previous='',active=null,saved=false,lastControl=-1,scheduled=false,deadline=0;
   let sampleCount=0,timeSum=0,slow=0,longest=0,lastSpike=-Infinity,stage='startup';
@@ -49,11 +49,12 @@ const Reports=(()=>{
   function serialize(game,reason='manual'){
     const r=game||run;
     const snapshot={
-      game:'Black Sun',version:'0.9',format:1,recordedAt:new Date().toISOString(),reason,
+      game:'Black Sun',version:'0.10',format:1,recordedAt:new Date().toISOString(),reason,
       screen:{w:innerWidth,h:innerHeight,dpr:devicePixelRatio,mode,hidden:document.hidden},
       frame:{stage,samples:sampleCount,meanMs:num(timeSum/Math.max(1,sampleCount)),longestMs:num(longest),over100ms:slow},
       music:score?.status(),error:fault,
       state:{seed:r.seed,chapter:r.chapter,practice:!!r.practice,withIrr:!!r.withIrr,previous:r.previous,room:r.map,inHall:r.inHall,
+        arena:r.arena&&{...r.arena,rider:r.rider&&actor(r.rider),lifts:r.area.lifts},
         elapsed:num(r.elapsed),awake:r.awake,ended:r.ended,goal:point(r.goal),kills:r.kills,parries:r.parries,praise:r.praise,
         potions:r.potions,hasKey:r.hasKey,broken:r.broken,pending:r.pending,offered:r.talentChoices.map(v=>v[0]),
         visited:[...r.visited],discovered:[...r.discovered],states:r.states,found:[...r.found],
@@ -90,7 +91,7 @@ const Reports=(()=>{
       if(!payload)return;
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
-      link.download='BlackSun-9-'+(prev?'previous-':'')+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+      link.download='BlackSun-10-'+(prev?'previous-':'')+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }catch{say('Не удалось сохранить отчёт. Разрешите загрузку файлов в браузере.');}
   }
@@ -118,11 +119,11 @@ const Reports=(()=>{
   }
   function menu(){
     let info='';
-    try{const r=JSON.parse(previous);info=r.state.chapter+' · '+formatTime(r.state.elapsed);}catch{}
+    try{const r=JSON.parse(previous);info=(r.state.arena?'Арена · '+r.state.arena.level:'Глава '+r.state.chapter)+' · '+formatTime(r.state.elapsed);}catch{}
     show('report','Отчёт о забеге','<p>JSON содержит состояние мира, экипировку, события боя, управление, ошибки и время кадров. Отправки по сети нет.</p>'+
       '<div class="sub">'+run.area.title+' · '+formatTime(run.elapsed)+' · '+recent.length+' событий</div>'+
       '<div class="menu"><button class="primary" id="report-now">Скачать текущий · F8</button>'+
-      (info?'<button id="report-old">Прошлый забег · Глава '+info+'</button>':'')+
+      (info?'<button id="report-old">Прошлый забег · '+info+'</button>':'')+
       '<button id="report-back">Назад</button></div><p>'+(saved?'Последний снимок сохранён в этом браузере.':'Автоснимки создаются во время игры, если доступно локальное хранилище.')+'</p>');
     $('#report-now').onclick=()=>download();$('#report-back').onclick=pause;
     if(info)$('#report-old').onclick=()=>download(true);

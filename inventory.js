@@ -55,6 +55,7 @@ function inventoryView(initialTab) {
   const quality=item=>item?'rarity-'+(item.rarity||0):'vacant';
   const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
   const learned=()=>growth[tab].filter(([key])=>actor.perks.has(key));
+  const hasGreatSword=gear=>[gear.weapon,gear.offhand].some(id=>id==='hellfire'||id==='angelLight');
   function turn(step,display=actor){
     facing[tab]=(facing[tab]+step)%16;
     const model=createModel(display);
@@ -65,8 +66,9 @@ function inventoryView(initialTab) {
     // shrink the body whenever the player turned a polearm towards the camera.
     ctx.resetTransform();
     ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
-    const zoom=hasGift(actor,'tentacles')?2.35:2.84;
-    ctx.setTransform(zoom,0,0,zoom,280,hasGift(actor,'tentacles')?454:490);
+    const great=hasGreatSword(model.gear),tentacles=hasGift(actor,'tentacles');
+    const zoom=great?2.16:tentacles?2.35:2.84;
+    ctx.setTransform(zoom,0,0,zoom,280,great||tentacles?454:490);
     drawModel(ctx,model,.2,0);
   }
   function arrow(step){
@@ -108,7 +110,7 @@ function inventoryView(initialTab) {
         model.closeUp=!!solo;
         const width=solo?1400:860;
         if(c.canvas.width!==width)c.canvas.width=width;
-        const zoom=solo?8.6:large?4.35:5.52;
+        const zoom=solo?8.6:hasGreatSword(g)?3.29:large?4.35:5.52;
         c.resetTransform();c.clearRect(0,0,width,950);
         c.setTransform(zoom,0,0,zoom,width/2,solo?(key==='hero'?1190:1130):large?804:841);
         drawModel(c,model,.2,0);
@@ -193,12 +195,34 @@ function inventoryView(initialTab) {
     return '<button class="worn-slot '+quality(item)+(locked?' occupied':'')+'" data-slot="'+slot+'" title="'+title+
       '" aria-label="'+title+'"><span class="socket">'+(item?itemArt(item):emptyArt(slot))+'</span><span>'+name+'</span></button>';
   }
-  function board(){
-    const stats=calcStats(actor);
-    const metrics=Object.entries(label).map(([key,name])=>{
+  // Show the actual reach of each hand in a right-left-right combo.
+  function handStats(weapon,worn){
+    const {damage,range,interval}=weaponStats(actor,weapon,!!worn.off?.weapon);
+    return {damage:Math.round(damage),range:Math.round(range),interval:+interval.toFixed(3)};
+  }
+  function metrics(display){
+    const stats=calcStats(display);
+    const pair=tab==='hero'&&!!display.worn.off?.weapon;
+    const hands=worn=>[worn.main, worn.off].map(weapon=>handStats(weapon,worn));
+    const values=pair?hands(display.worn):[stats];
+    const before=tab==='hero'&&actor.worn.off?.weapon?hands(actor.worn):[actor.stats];
+    return Object.entries(label).map(([key,name])=>{
       if(key==='block'&&tab==='ally')return '<div><dt>Здоровье</dt><dd>'+actor.hp+' / '+actor.max+'</dd></div>';
-      return '<div><dt>'+name+'</dt><dd>'+statValue(key,stats[key])+'</dd></div>';
+      const weapon=['damage','range','interval'].includes(key);
+      const paired=weapon&&pair;
+      const cells=(weapon?values:[stats]).map((row,i)=>{
+        const base=weapon?(before[i]||before[0]):actor.stats;
+        const change=(row[key]-base[key])*(key==='interval'||key==='block'?-1:1);
+        const arrow=paired?'':change>0?'↑ ':change<0?'↓ ':'';
+        const value=statValue(key,row[key]);
+        const text=paired&&key==='interval'&&!i?value.replace(' с',''):value;
+        return change?'<span class="'+(change>0?'higher':'lower')+'">'+arrow+text+'</span>':text;
+      });
+      return (paired?'<div class="paired" title="Правая / левая рука"><dt>'+name+' П/Л':'<div><dt>'+name)+
+        '</dt><dd>'+cells.join(' / ')+'</dd></div>';
     }).join('');
+  }
+  function board(){
     return '<div class="inv-person"><div class="inv-outfit">'+
       '<div class="inv-rack">'+['helm','chest','legs','boots'].map(wornSlot).join('')+'</div>'+
       '<div class="inv-stage"><div class="inv-figure">'+symbol('sun')+
@@ -206,7 +230,7 @@ function inventoryView(initialTab) {
       '<button data-study title="Рассмотреть обоих героев">'+symbol('expand')+'Облик</button>'+arrow(2)+'</div>'+
       '<div class="inv-hands">'+wornSlot('main')+wornSlot('off')+'</div></div>'+
       '<div class="inv-rack">'+['back','arms','gloves'].map(wornSlot).join('')+'</div></div>'+
-      '<dl class="inv-stats">'+metrics+'</dl></div>';
+      '<dl class="inv-stats">'+metrics(actor)+'</dl></div>';
   }
   function talents(){
     const skills=learned();
@@ -247,13 +271,21 @@ function inventoryView(initialTab) {
     if(selection.bag!=null)return run.bag[selection.bag];
     return CATALOG[selection.catalog];
   }
-  function forge(item){
+  function attributesFor(item,worn){
+    if(tab!=='hero'||!item.weapon||item.ally)return item;
+    return {...item,...handStats(item,worn)};
+  }
+  function gainFor(key,values,improved){
+    return attributes[key]+' '+statValue(key,values[key]??0)+' → <b>'+statValue(key,improved[key])+'</b>';
+  }
+  function forge(item,values,worn){
     const cost=run.blessCost(item);
     const next=cost==null?null:run.blessPreview(item);
     const recycle=selection.bag!=null?run.recycleValue(item):null;
+    const improved=next&&attributesFor(next,worn);
     const gain=next?Object.keys(attributes).filter(key=>
-      Number.isFinite(next[key])&&next[key]!==item[key]).map(key=>
-      '<span>'+attributes[key]+' '+statValue(key,item[key]??0)+' → <b>'+statValue(key,next[key])+'</b></span>').join(''):'';
+      Number.isFinite(improved[key])&&improved[key]!==values[key]).map(key=>
+      '<span data-gain="'+key+'">'+gainFor(key,values,improved)+'</span>').join(''):'';
     const grade=next&&next.rarity!==item.rarity?' · '+rarity[next.rarity]:'';
     const effect=next?.effectText&&next.effectText!==item.effectText?
       '<span class="inv-new-effect">'+next.effectText.replace(physicalNotes[next.damageType]||'','').trim()+'</span>':'';
@@ -312,7 +344,7 @@ function inventoryView(initialTab) {
       run.bag.length?{bag:Math.min(selection.bag,run.bag.length-1)}:null;
     build(next,true);
   }
-  function actions(item){
+  function actions(item,values,worn){
     if(tab!=='hero'||!item)return '';
     let buttons='';
     if(selection.slot){
@@ -327,7 +359,7 @@ function inventoryView(initialTab) {
       }
       buttons+='<button data-drop title="Оставить предмет на полу">Выложить</button>';
     }
-    return '<div class="inv-controls"><div class="inv-actions">'+buttons+'</div>'+forge(item)+'</div>';
+    return '<div class="inv-controls"><div class="inv-actions">'+buttons+'</div>'+forge(item,values,worn)+'</div>';
   }
   function inspector(item){
     if(!item){
@@ -336,8 +368,11 @@ function inventoryView(initialTab) {
         SLOTS[selection.slot]+'</h3><p>Свободно</p></div></div>'+
         (tab==='hero'?'<p>Выберите подходящий предмет в рюкзаке.</p>':'');
     }
-    const stats=Object.keys(attributes).filter(key=>Number.isFinite(item[key])&&(key!=='guard'||item.guard)).map(key=>
-      '<span>'+attributes[key]+' <b>'+statValue(key,item[key])+'</b></span>').join('');
+    const worn=selection.bag!=null?run.preview(item):actor?.worn;
+    const values=attributesFor(item,worn);
+    const bonus=values.range!==item.range?' (+'+String((strikeFactors(actor).reach-1)*100).replace('.',',')+'%)':'';
+    const stats=Object.keys(attributes).filter(key=>Number.isFinite(values[key])&&(key!=='guard'||values.guard)).map(key=>
+      '<span>'+attributes[key]+' <b data-stat="'+key+'">'+statValue(key,values[key])+'</b>'+(key==='range'?bonus:'')+'</span>').join('');
     const status=tab==='book'?codexStatus(item):!selection.slot?'В рюкзаке':
       selection.slot==='main'||selection.slot==='off'?'В руках':'Надето';
     const rank=tab==='book'?'':' · Ранг '+(item.rank||0)+'/5';
@@ -350,21 +385,26 @@ function inventoryView(initialTab) {
       (item.effectText?'<p class="inv-effect">'+symbol('sun')+item.effectText+'</p>':'')+
       (item.desc?'<p>'+item.desc+'</p>':'')+
       (tab==='book'&&item.origin?'<div class="inv-origin">'+symbol('sun')+item.origin+
-        (metReferences[item.id]?' · <a target="_blank" rel="noopener noreferrer" title="Открыть музейный аналог в интернете" href="https://www.metmuseum.org/art/collection/search/'+metReferences[item.id]+'">Сравнить в The Met ↗</a>':'')+'</div>':'')+actions(item);
+        (metReferences[item.id]?' · <a target="_blank" rel="noopener noreferrer" title="Открыть музейный аналог в интернете" href="https://www.metmuseum.org/art/collection/search/'+metReferences[item.id]+'">Сравнить в The Met ↗</a>':'')+'</div>':'')+actions(item,values,worn);
   }
   function compare(worn){
     if(tab!=='hero')return;
     const preview=worn?{...actor,worn,gear:actorGear(actor,worn)}:actor;
-    const next=calcStats(preview);
     turn(0,preview);
     root.querySelector('.inv-outfit').classList.toggle('trying',!!worn);
-    root.querySelectorAll('.inv-stats dd').forEach((el,i)=>{
-      const key=Object.keys(label)[i];
-      const change=(next[key]-actor.stats[key])*(key==='interval'||key==='block'?-1:1);
-      const arrow=change>0?'↑ ':change<0?'↓ ':'';
-      el.textContent=arrow+statValue(key,next[key]);
-      el.className=change>0?'higher':change<0?'lower':'';
-    });
+    root.querySelector('.inv-stats').innerHTML=metrics(preview);
+    // Trying a second weapon speeds up both hands. Keep the inspector and
+    // blessing preview in sync without replacing the hovered button.
+    const item=current();
+    if(selection.bag==null||!item?.weapon||item.ally)return;
+    const outfit=worn||run.preview(item);
+    if(!outfit||outfit.main!==item&&outfit.off!==item)return;
+    const interval=root.querySelector('[data-stat="interval"]');
+    if(!interval)return;
+    const values=handStats(item,outfit);
+    interval.textContent=statValue('interval',values.interval);
+    const gain=root.querySelector('[data-gain="interval"]');
+    if(gain)gain.innerHTML=gainFor('interval',values,handStats(run.blessPreview(item),outfit));
   }
   function inspect(next){
     selection=next;

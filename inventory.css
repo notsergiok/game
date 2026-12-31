@@ -236,6 +236,9 @@
  #panel.arsenal .inv-item .socket,#inventory .inv-item .pic{width:3.4rem}
  #panel.arsenal nav small{display:none}
 }
+@media (max-height:560px) and (min-width:568px) and (max-width:680px){
+ .inv-stats{grid-template-columns:.69fr 1.09fr 1.22fr}
+}
 @media (max-width:567px),(max-width:690px) and (min-height:561px){
  #panel.arsenal{--size:35px;--body:12.5px;--small:11.6px;padding:.87rem .93rem;max-height:96dvh;width:min(96vw,41rem)}
  #panel.arsenal>h2{position:static;margin:.2rem 0 .66rem;font-size:1.6rem}
@@ -250,7 +253,7 @@
  .inv-hands{gap:1.28rem}
  #inventory .inv-person,#inventory .inv-right{gap:.5rem}
  .inv-stats{gap:.29rem .46rem}
- .inv-stats>div{flex-direction:row;justify-content:space-around;gap:.21rem;padding-left:.25rem}
+ .inv-stats>div:not(.paired){flex-direction:row;justify-content:space-around;gap:.21rem;padding-left:.25rem}
  #inv-detail{flex:0 0 clamp(248px,29.8dvh,322px)}
  .inv-pack{--cols:8;--rows:2}
  #panel.arsenal :is(.inv-actions button,.inv-tools button,#done){padding:.63rem .49rem;flex:1;white-space:nowrap}
@@ -270,7 +273,7 @@
  #panel.arsenal .inv-pack .blank:nth-child(n+15){display:none}
  .inv-hands{gap:.83rem}
  .inv-outfit{grid-template-columns:4.86rem minmax(0,1fr) 4.86rem}
- .inv-stats>div{flex-direction:column;gap:.04rem}
+ .inv-stats>div:not(.paired){flex-direction:column;gap:.04rem}
 }
 @container (max-width:360px){
  .inv-line{gap:.4rem}

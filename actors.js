@@ -1197,7 +1197,157 @@
     }
     draw(m,[O,X,Y,Z]);
   }
+  // The executioner's armour is built on the same shoulder, elbow and knee
+  // sockets as other fighters. The mask, vambraces and boots can come off
+  // with their respective bones without replacing the living actor.
+  const funeral=material(0x161522,.21,.08),slate=material(0x423e53,.47,.12),
+    maskBlack=material(0x0b0910,.1,.09),ironHem=material(0x9494a6,.67,.12),
+    oldGold=material(0xb87544,.68,.28),corded=material(0x48141b,.05,.22),
+    plaitAsh=material(0xe4dcd2,.19,.28),ashShade=material(0x897d81,.12,.17),
+    sable=material(0x282433,.21,.14),umberSkin=material(0xbe7653,.08,.23);
+  function headsmanMask(m){
+    m.loft([[-11,6,6],[-1,6.6,6.6,umberSkin],[6,7,8,umberSkin]],10);
+    // Silver hair, fastened above the mask with a blood-red iron clasp.
+    m.loft([[-3,6,7,null,-3],[3,10.6,12,ashShade,-1],[12,12,13,plaitAsh,-1],
+      [19,10.5,11,plaitAsh,-1],[23,4,7,ashShade,-3],[25,0,0,ashShade,-3]],14);
+    for(const s of [-1,1]){
+      for(let j=0;j<4;j++){
+        const d=j*2.7;
+        fold(m,[[s*1.1,10-d*.5,17+d*.67,.38],[s*7,8-d*.59,17+d*.63,2.1],
+          [s*(9.6-d*.52),-2,19+d*.56,2.55],[s*3,-11,19+d*.63,.86]],
+          [[0,.82,.8],[s*.7,.6,.51],[s*.71,-.29,.79],[s*.51,-.89,.59]],j%2?plaitAsh:ashShade,wax);
+      }
+      fold(m,[[s*9,8.2,15,2.92],[s*11.83,6.69,8.52,2.18],[s*10.77,6.8,-1.7,2.4],
+        [s*12.7,8.1,-13.1,.14]],[s*.51,.8,.2],plaitAsh,wax);
+    }
+    m.bead(0,-11,22,6.7,wine,8,7.8,9);
+    m.rod([0,-11,21],[0,-15,24],7.28,oldGold,7.68,10);
+    // A hard, unbroken black face against the hair. Narrow eye openings
+    // are physically recessed between the brow and the angular jaw.
+    m.loft([[-4.8,0,0,null,8.3],[-1,6.2,8.5,maskBlack,4.7],
+      [6,10.2,11.9,maskBlack,1.31],[14,11.22,11.72,maskBlack,1.46],[16,8,9,maskBlack,1]],12);
+    m.bead(0,13.2,14.4,1.7,oldGold,1.22,2.86,5);
+    for(const s of [-1,1]){
+      const p=(x,y,z)=>[s*x,y,z];
+      const chin=p(0,13.71,-5.7),jaw=p(7.5,11.2,1.33),cheek=p(10.43,7.04,8.9);
+      const up=p(0,15.46,6.9),bridge=p(0,15.92,10.3),brow=p(9.68,8.27,13);
+      m.panel([up,cheek,jaw,chin],maskBlack);
+      m.panel([bridge,brow,p(6.7,9.43,16.56),p(0,13.83,18.3)],funeral);
+      m.panel([up,bridge,brow,cheek],black);
+      m.rod(p(1.33,15.9,8.42),p(8.81,9.36,10.94),1.22,red,.27,5);
+      m.rod(p(2.83,14.91,8.53),p(5.1,13.29,9.69),.69,ember,.38,4);
+      m.rod(bridge,brow,.76,slate,1.28,4);
+      m.rod(p(10,7.8,7.28),chin,.93,slate,.46,4);
+      m.rod(p(10.41,7.63,10.93),p(11.9,-6,9),1.73,maskBlack,1.34);
+      m.bead(s*10,8.5,10.6,1.63,oldGold);
+      m.rod(p(11,4,7.12),p(11,4,.34),.83,oldGold,.57,4);
+      m.bead(s*11,4,-1.3,1.31,ruby,1.67,3.54);
+    }
+    m.rod([0,15.86,10],[0,16.33,4],1.28,funeral,1.94,4);
+    m.rod([0,16.33,4],[0,13.91,-5.74],1.94,funeral,.14,4);
+  }
+  function headsmanHair(head,torso,time,running){
+    const sway=sin(time*2.58)*2.8+running*sin(time*8.46)*4.7;
+    const plume=part('headsman/tail',m=>{
+      for(const s of [-1,1])for(let i=0;i<4;i++){
+        const h=i*2.09;
+        fold(m,[[s*1.1,0,0,2.69],[s*(4.73+h*.57),1-h*.4,9+h*.7,3.83],
+          [s*(6.39+h*.38),2-h*.65,24+h*.52,3.96],[s*(5-h*.26),7-h*.97,42-h*.58,2.81],
+          [s*(8-h*.4),11-h*.97,55-h*2.1,.11]],[s*.77,.68,0],i%2?ashShade:plaitAsh,plaitAsh);
+      }
+      m.loft([[0,4.6],[10,7.39,6.1,ashShade],[24,7.41,6.86,plaitAsh],[44,3.2,2,ashShade,4],[53,0,0,plaitAsh,7]],9);
+    });
+    const base=pos(head,0,-13,23);
+    const end=pos(torso,sway,-27-18*running,16+running*14+cos(time*3.2));
+    draw(plume,axes(base,sub(end,base),head[1]));
+    if(head[2][1]>0)glimmer(pos(head,0,15,9),'#bc2608',9);
+  }
+  function executionerSuit(){
+    const key='executioner';
+    if(cache.has(key))return cache.get(key);
+    const base=equipment('boss',{weapon:'verdict',twoHanded:true,shield:'none',cape:'#711125'});
+    const suit={...base,key,order:key,helm:'mask',trim:oldGold};
+    const piece=(id,fn)=>part('headsman/'+id,fn);
+    suit.helmet=piece('mask',headsmanMask);
+    suit.chest=piece('cuirass',m=>{
+      m.loft([[-6,14,9],[1,15,10,funeral],[8,12.42,9,sable],[17,15.4,10.22,funeral],
+        [24,19,12,slate],[29,19,10,slate],[33,11,8,sable],[34,7,7,funeral]],14);
+      // The plackart overlaps a fitted cuirass, tapering to a laced waist.
+      for(let i=0;i<3;i++){
+        const z=4+i*3.86,w=13+i*.83,d=9.76+i*.62;
+        m.loft([[z,w,d],[z+.88,w+.34,d+.34,oldGold],[z+4.32,w+1,d+.74,funeral]],12);
+      }
+      m.loft([[12,15,11],[16,17.4,13.1,slate],[22,19,15.3,sable,1],
+        [26,19,14.3,slate,1],[29,18,11,sable],[33,11,9,funeral]],14);
+      for(const s of [-1,1]){
+        const p=(x,y,z)=>[s*x,y,z];
+        const collar=p(14.86,10.78,30.47),peak=p(7.4,16.87,22.72);
+        m.panel([p(0,16,19.5),p(2.65,15.8,26.8),peak,p(6.8,12.6,14.9)],funeral);
+        m.panel([peak,p(2.65,15.8,26.8),collar,p(17,9,21)],sable);
+        m.panel([peak,p(17,9,21),p(6.8,12.6,14.9)],slate);
+        m.rod(p(0,13.65,13.19),peak,.71,oldGold,1.19,4);
+        m.rod(peak,collar,1.13,oldGold,.55,4);
+        m.rod(p(0,16,20.22),p(8.81,13.97,27),.72,ironHem,1.48,4);
+        m.bead(s*12.12,12.83,28.76,1.44,oldGold);
+      }
+      m.loft([[27,17,14],[29,19,14.91,wine],[31,17,14.5,penance],[33,13,10.8,wine],[35.5,10,10,corded]],12);
+      fold(m,[[-16,9,32,1.47],[-6,15,30.37,2.48],[6,15.1,31.43,2.11],[14,10.97,31,.74]],Y,corded,penance,.68);
+      disc(m,0,14.62,25,4.8,maskBlack,oldGold);
+      m.bead(0,19.31,25,1.62,scarlet,1.32,2.67,6);
+      m.loft([[-2,16,11],[3.57,15.17,10.62,corded],[4.4,14.36,10,oldGold]],12);
+      m.bead(0,11.4,1.18,4,oldGold,2.27,3.57,5);
+    });
+    suit.skirt=piece('tassets',m=>{
+      m.loft([[-13,21.3,14],[-7,19.6,13.6,sable],[-3,16.9,12.86,slate],[1.84,14.37,11,funeral]],12);
+      for(const s of [-1,1]){
+        const p=(x,y,z)=>[s*x,y,z];
+        m.panel([p(0,11.4,-1),p(7,11.48,-1),p(6,16,-24),p(0,18,-32)],s<0?wine:penance);
+        m.rod(p(7,11.86,-1),p(6.05,16,-24),.83,oldGold,.57,4);
+        for(let i=0;i<3;i++){
+          const z=-2-i*5,x=13+i*2.65;
+          const a=p(7+i,11.4+i,z),b=p(x+4,2,z),c=p(x+6,3,z-6.74),d=p(8+i,12.3+i,z-8);
+          m.panel([a,b,c,d],i===1?slate:funeral);
+          m.rod(c,d,1.05,oldGold,.83,4);
+          m.bead(s*(11+i*1.6),10.75+i,z-3.54,1.32,ironHem);
+        }
+      }
+      m.rod([0,14.52,-10],[0,18.8,-29],1.47,oldGold,.12,4);
+    });
+    suit.shoulder=piece('pauldron',m=>{
+      m.loft([[-9,10,10],[-8,10.48,10.58,oldGold],[-3,10,10,slate],
+        [-2,11.92,11.58,ironHem],[3,11.42,11.6,funeral],[8,7,8,slate],[10,0,0,funeral]],10);
+      for(let j=0;j<7;j++){
+        const a=tau*j/7;
+        m.bead(11.47*cos(a),11.47*sin(a),-.2,1.32,oldGold);
+      }
+    });
+    suit.sleeve=piece('arm',m=>{
+      m.loft([[-1,5,5],[2,5.92,6,umberSkin],[9,7.63,7.69,umberSkin],[15,7.6,7.2,umberSkin],
+        [18,6.37,6.13,skinDark],[21,5.42,5.36,umberSkin]],12);
+      for(let j=0;j<3;j++)m.loft([[4+j*2,7+j*.32],[5.16+j*2,7.39+j*.37,7.47+j*.33,j===2?oldGold:corded]],9);
+    });
+    suit.bracer=piece('brace',m=>{
+      m.loft([[-1,5],[3,6,6.14,funeral],[4.68,6.06,6.2,oldGold],
+        [13,8,8,slate],[14.68,8.4,8.2,ironHem],[17.86,7,7,funeral],[22,6.11,6.58,corded]],9);
+      m.rod([0,6.4,5],[0,8.39,13],.72,oldGold,1.68,5);
+      m.bead(0,8.06,14,2.68,ruby,1.17,3.43,5);
+    });
+    suit.fist=piece('glove',m=>{
+      m.bead(0,0,0,6.46,funeral,6.91,6.92,9);
+      for(let i=-1;i<3;i++)m.rod([-4.4,4.6,2.09*i],[4.91,3.81,2.09*i],1.41,slate,1.29,5);
+    });
+    suit.shin=piece('greave',m=>{
+      m.loft([[0,5.39],[5,6,6,funeral],[14,7.63,7.2,sable],[18,7.29,7.38,slate],
+        [19,7.89,7.64,oldGold],[23,5.72,6,funeral]],12);
+      m.bead(0,4.72,23,7.08,slate,5.52,7.64,9);
+      m.rod([0,5.68,3],[0,8,17],.33,ironHem,1.8,4);
+      m.rod([0,9.73,20],[0,8.7,30],1.07,oldGold,2.48,4);
+    });
+    cache.set(key,suit);
+    return suit;
+  }
   function loadout(kind,gear={}) {
+    if(kind==='boss'&&gear.order==='executioner')return executionerSuit();
     if(templeColors[gear.order]&&kind!=='hero'&&kind!=='ally')return templeSuit(kind,gear);
     const suit=equipment(kind,gear);
     if(!gear.parts)return suit;
@@ -1636,8 +1786,102 @@
       default:return false;
     }
   }
+  // Each cross section has a flat raised face and a pair of honed bevels,
+  // letting the blade turn edge-on during an actual two-handed cut.
+  function bevel(m,rows,core,honed,depth){
+    let prev;
+    for(const [z,left,right] of rows){
+      const inset=min((right-left)*.29,3.83),d=left===right?0:depth;
+      const strip=[[left,0,z],[left+inset,d,z],[right-inset,d,z],[right,0,z],
+        [right-inset,-d,z],[left+inset,-d,z]].map(p=>m.point(p));
+      if(prev)for(let i=0;i<6;i++){
+        const j=(i+1)%6;
+        m.quad(prev[i],prev[j],strip[j],strip[i],i===1||i===4?core:honed);
+      }
+      prev=strip;
+    }
+  }
+  function longHilt(m,base,trim,jewel){
+    m.loft([[-34,0],[-30,4.52,4.52,trim],[-26,4.28,4.28,base],[-23,3.13,3.13,trim],
+      [10,3.07,3.07,base],[13,5.8,5.8,trim]],9);
+    for(let i=0;i<9;i++)band(m,-22.2+i*3.48,3.19,i%3===0?trim:hide,1.04);
+    for(const y of [-1,1])m.bead(0,y*3.76,-29,2.95,jewel,1.81,3.53,5);
+  }
+  function verdict(m){
+    longHilt(m,corded,oldGold,scarlet);
+    // An offset drop point, riveted spine and gold inlay echo the mask.
+    // The recesses along the spine are cuts in the profile on both faces.
+    const rows=[[11,-8,8],[18,-13,13],[25,-18,18],[35,-18,18],[39,-14,18]];
+    for(let i=0;i<5;i++){
+      const z=45+i*13;
+      rows.push([z,-14,18],[z+2,-9,18],[z+6,-14,18]);
+    }
+    rows.push([112,-14,18],[121,-19,18],[133,-7,18],[147,16,16]);
+    bevel(m,rows,funeral,ironHem,3.61);
+    for(const s of [-1,1]){
+      const p=(x,z)=>[x,s*3.82,z];
+      m.rod(p(9,24),p(9,134),1.1,slate,.91,4);
+      m.rod(p(10,25),p(10,133),.62,oldGold,.31,4);
+      m.rod(p(0,39),p(0,99),1.72,sable,2.38,4);
+      for(let j=0;j<5;j++){
+        const z=46+13*j;
+        m.rod(p(-3,z),p(4,z+5),.84,oldGold,.96,4);
+        m.rod(p(4,z+5),p(-2,z+9),.94,j===2?scarlet:oldGold,.3,4);
+      }
+      m.bead(0,s*4,28,8.2,oldGold,1.74,9.42,8);
+      m.bead(0,s*5.45,28,6.8,funeral,1.44,7.4,8);
+      m.bead(0,s*6.6,28,2.58,scarlet,1.32,5.48,6);
+      m.rod(p(-7,109),p(5,121),1.86,oldGold,.15,4);
+      m.rod(p(-7,115),p(5,127),1.86,oldGold,.15,4);
+      m.bead(0,s*4.12,12,10.12,slate,2.71,7.1,7);
+      m.rod([0,0,13],[s*23,0,9],4.6,ironHem,3.11,5);
+      m.rod([s*23,0,9],[s*28,0,14],4.12,oldGold,.36,5);
+    }
+  }
+  function divineSword(m,shadow){
+    longHilt(m,shadow?abyss:indigo,shadow?ruby:gilt,shadow?hell:aether);
+    if(shadow){
+      bevel(m,[[12,-8,8],[24,-10,10],[34,-8,8],[39,-15,14],[46,-10,11],[61,-9,8],
+        [73,-10,10],[85,-7,7],[95,-8,8],[112,-5,4],[126,0,0]],abyss,hell,2.36);
+    }else{
+      bevel(m,[[12,-5,5],[27,-10.51,10.51],[38,-8.5,8.5],[84,-6.8,6.8],
+        [104,-5,5],[128,0,0]],holy,bladeMetal,2.17);
+    }
+    for(const s of [-1,1]){
+      if(shadow){
+        m.rod([0,0,12],[s*17,0,16],5.83,obsidian,4.46,6);
+        m.rod([s*17,0,16],[s*24,0,29],5.06,abyss,2.19,6);
+        m.rod([s*24,0,29],[s*21,0,38],2.42,hell,.14,5);
+        for(let i=0;i<3;i++){
+          const z=16+i*19;
+          m.rod([s*7,0,z],[s*(17-i),0,z+13],3.71,abyss,.12);
+          m.rod([s*7,0,z+2],[s*(17-i),0,z+13],1.61,scarlet,.12);
+        }
+        m.rod([0,2.53*s,20],[0,2.53*s,114],1.66,scarlet,.16,4);
+        for(let j=0;j<5;j++){
+          const z=30+j*14;
+          m.rod([0,2.79*s,z],[j%2?-6:6,2.66*s,z+9],1.33,hell,.15,4);
+        }
+      }else{
+        m.rod([0,0,13],[s*24,0,19],4.78,gilt,1.73,6);
+        for(let j=0;j<4;j++){
+          const x=s*(6+4*j),z=18+j*1.52;
+          facePlate(m,[[x-s*2,z-6],[x+s*4,z-4],[x+s*11,z+17-2*j],[x,z+4]],[x+s*2,z],j%2?white:holy,2.38);
+        }
+        m.rod([0,2.3*s,17],[0,2.3*s,114],2.17,veinGold,.12,4);
+        for(let i=0;i<4;i++)for(const d of [-1,1]){
+          const z=35+13*i;
+          m.rod([0,s*2.39,z],[d*(7-i*.59),s*2.36,z+8],1.09,gilt,.16,4);
+        }
+      }
+      m.bead(0,3.33*s,15,7.91,shadow?blood:gilt,3.41,9.37,7);
+      m.bead(0,6.74*s,15,4.74,shadow?hell:aether,2.14,6.53,6);
+      m.bead(0,8.25*s,15,1.75,shadow?abyss:white,1.1,4.33,5);
+    }
+  }
   function edgedWeapon(m,weapon) {
-    const long=['hellfire','angelLight','bastard','katana','flamberge','claymore'].includes(weapon);
+    if(weapon==='hellfire'||weapon==='angelLight')return divineSword(m,weapon==='hellfire');
+    const long=['bastard','katana','flamberge','claymore'].includes(weapon);
     const hilt=long?-23:-13;
     woodHilt(m,hilt,10,2.34,hide,weapon==='yataghan'?bone:hide);
     m.bead(0,0,hilt,3.7,weapon==='katana'?dark:gold);
@@ -1703,27 +1947,11 @@
         m.bead(0,4,10,2.54,ruby);
         profileBlade(m,[[11,0,5.2],[20,0,5.3],[54,0,4.26],[82,0,0]]);
         return;
-      case 'hellfire':
-        quillons(m,18,8,abyss);
-        for(const s of [-1,1]){
-          m.rod([s*17,0,18],[s*12,0,26],3.2,ruby,.18);
-          m.rod([s*4,0,25],[s*10,0,37],2.37,abyss,.12);
-        }
-        profileBlade(m,[[11,0,7],[23,0,8.4],[38,-3,6.6],[47,0,9],[71,3,3],[83,-2,0]],abyss,hell,red);
-        m.bead(0,4,11,4,hell);
-        return;
-      case 'angelLight':
-        quillons(m,16,8,gilt);
-        for(const s of [-1,1])for(let i=0;i<4;i++){
-          m.rod([s*(6+i*2),0,10+i*2],[s*(12+i*3),0,20+i*5],3.24,i%2?white:holy,.14);
-        }
-        profileBlade(m,[[10,0,4.1],[21,0,7.9],[43,0,4.68],[78,0,0]],holy,white,gold);
-        m.bead(0,4,12,4.68,aether);
-        return;
     }
   }
 
   function buildWeapon(m,{weapon,enemy,trim,ally}) {
+    if(weapon==='verdict')return verdict(m);
     if(toolMesh(m,weapon)!==false)return;
     if(swordTypes.has(weapon)&&weapon!=='sword')return edgedWeapon(m,weapon);
     if(weapon==='bow'){
@@ -1971,9 +2199,9 @@
       const shadow=weapon==='hellfire';
       const fx=freeMesh;fx.f.length=fx.v.length=0;
       for(let j=0;j<9;j++){
-        const s=j%2?1:-1,z=18+6*j;
+        const s=j%2?1:-1,z=28+9*j;
         const flicker=sin(time*8+j*1.3);
-        const p=[s*(shadow?6:3),0,z];
+        const p=[s*(shadow?8:5),0,z];
         if(shadow){
           fx.rod(p,[s*(9+flicker*4),flicker*4,z+13+flicker*7],3.6,j%3?abyss:hell,.05);
           fx.rod(p,[s*(6+flicker*4),flicker*3,z+8],1.59,red,.09);
@@ -1982,7 +2210,8 @@
         }
       }
       draw(fx,frame);
-      glimmer(pos(frame,0,0,49),shadow?'#d41878':'#ffdf69',34);
+      glimmer(pos(frame,0,0,16),shadow?'#ad115e':'#ffdf69',23);
+      glimmer(pos(frame,0,0,87),shadow?'#d41878':'#ffdf69',29);
     }
   }
 
@@ -2874,11 +3103,11 @@
     link(leg?limb.shin:limb.bracer,tip,joint,lateral,leg?23:20,.95);
     draw(leg?limb.boot:limb.fist,axes(tip,mul(X,-1),lateral));
     draw(part('torn-cuff',tornCuff),axes(start,sub(start,joint),lateral));
-    finish(context,slot,sizes[actor.kind]||1,0);
+    finish(context,slot,sizes[suit.order]||sizes[actor.kind]||1,0);
     pair[index]=slot;
   };
 
-  const sizes={hero:.955,ally:.907,guard:.905,archer:.86,brute:1.035,boss:1.23};
+  const sizes={executioner:1.58,hero:.955,ally:.907,guard:.905,archer:.86,brute:1.035,boss:1.23};
   // Share the same lateral offset and height between the gripping hand and
   // the weapon trail. The gameplay footprint stays centred on the floor.
   const thrustLine=(twoHanded,left)=>twoHanded?[-13.5,90]:[left?-11:11,94];
@@ -2936,9 +3165,14 @@
     const line=add(mul(cross(ahead,up),sqrt(1-lead*lead)),ahead,lead);
     return axes(body[0],up,lerp(body[1],line,amount));
   }
-  function pairedGrip(torso,grip,drive,axis,gap,length,amount){
+  function gripGap(weapon){
+    if(weapon==='verdict'||shaftTypes.has(weapon))return 22;
+    if(weapon==='angelLight'||weapon==='hellfire')return 19;
+    return swordTypes.has(weapon)?14:12;
+  }
+  function pairedGrip(torso,grip,drive,axis,gap,length,amount,shoulder){
     const center=add(pos(torso,0,0,27),axis,gap/2);
-    const offset=add(mul(torso[1],17),axis,-gap/2);
+    const offset=add(mul(torso[1],shoulder),axis,-gap/2);
     const reach2=length*length-dot(offset,offset);
     const target=add(center,drive,sqrt(reach2));
     // During wind-up and recovery clamp the pair as a unit to the two
@@ -2975,9 +3209,10 @@
     const e=arms?singleGrip(suit):ruin?demonicBody(suit,ruin):suit;
     const armless=arms===3,crawl=legs===12;
     const style=actor.attackStyle,kickSide=actor.kickSide,phase=actor.hopPhase||0;
-    const width=e.heavy?.98:(e.ally||e.order==='nun')?.8:.9;
+    const executioner=e.order==='executioner';
+    const width=executioner?.96:e.heavy?.98:(e.ally||e.order==='nun')?.8:.9;
     const legWidth=e.heavy?.98:e.ally?.89:.95;
-    const headSize=e.ally?.895:e.player?.89:.806;
+    const headSize=executioner?.94:e.ally?.895:e.player?.89:.806;
     const running=sat(moving),bow=e.weapon==='bow',blocking=actor.block?1:0;
     const gifts=giftMask(actor);
     const grasping=!!(gifts&gift.tentacles);
@@ -3014,7 +3249,8 @@
       prepared&&progress>0&&progress<.4?wait+(.4-wait)*progress/.4:progress;
     const pose=lost?injuryPose(actor,swing,lost,running):null;
     const spinning=!stab&&(actor.spin||actor.strike?.arc>=PI||combo===2&&(e.weapon==='angelLight'||actor.perks?.has('reach')));
-    const chop=!bow&&!spinning&&!stab&&!armless&&(combo===2||e.heavy&&!arms);
+    // Reserve her overhead wind-up for the long, narrow shockwave.
+    const chop=!bow&&!spinning&&!stab&&!armless&&(combo===2||e.heavy&&!arms&&(!executioner||actor.cleave));
     const mainSide=arms===2?-1:1;
     const reverse=mainSide<0||combo===1&&!chop;
     const hand=reverse?-1:1;
@@ -3058,7 +3294,7 @@
     function bladePose(s,type,drive){
       const torch=type==='torch',staff=type==='crozier';
       const paired=grasping&&dual;
-      const heldHigh=torch||staff?1.56:both?.91:paired?1.49:grasping?.93:crawl?.41:e.enemy?-.44:.58;
+      const heldHigh=torch||staff?1.56:executioner?(both?.75:.31):both?.91:paired?1.49:grasping?.93:crawl?.41:e.enemy?-.44:.58;
       const outward=(torch||staff)?.36:paired?1:dual?.84:.56;
       const trailing=dual&&!drive&&!blocking?attack:0;
       const parry=blocking&&e.shield==='none'&&!both;
@@ -3069,16 +3305,20 @@
       const restPitch=Math.atan2(z,sqrt(x*x+y*y))+(staff?casting*.14:0);
       const span=spinning?PI/2:min(1.78,actor.strike?.arc||1.48);
       const yawAim=stab?0:chop?(dual?-s*.095:0):hand*(arc*2-1)*span;
-      const pitchAim=stab?0:chop?1.36-1.92*ease(arc*1.49):.26-.52*arc;
+      // The executioner's long edge would bury itself in the floor on
+      // recovery, particularly when she is fighting from her knees.
+      const drop=executioner?(crawl?1.39:1.75):1.92;
+      const sweep=executioner&&crawl?.085:.26;
+      const pitchAim=stab?0:chop?1.36-drop*ease(arc*1.49):sweep*(1-2*arc);
       const yaw=dir+restYaw+(yawAim-restYaw)*drive;
       const pitch=restPitch+(pitchAim-restPitch)*drive;
       const axis=add(mul(front(yaw),cos(pitch)),Z,sin(pitch));
       // The derivative of front(yaw) is -right(yaw). Follow that tangent
       // during a sweep and turn the same blade down for an overhead blow.
       const lateral=right(yaw),down=cross(axis,lateral);
-      const rake=Math.atan2(.52,span*2*cos(pitch));
+      const rake=Math.atan2(sweep,span*cos(pitch));
       const lead=stab?.52:chop?PI/2:hand>0?PI-rake:rake;
-      const restRoll=staff?.15:PI/2-s*.23;
+      const restRoll=staff?.15:executioner?.45:PI/2-s*.23;
       const roll=restRoll+(lead-restRoll)*drive;
       return [axis,add(mul(lateral,cos(roll)),down,sin(roll))];
     }
@@ -3087,7 +3327,8 @@
     // Hold the full extension across the 40% hit frame, long enough for a
     // fast weapon to show the open elbow even at a modest frame rate.
     const extension=extended&&!bow?ease((swing-.18)/.19)*(1-ease((swing-.445)/.21)):0;
-    const gap=both?(shaftTypes.has(e.weapon)?22:swordTypes.has(e.weapon)?14:12):0;
+    const gap=both?gripGap(e.weapon):0;
+    const shoulderOffset=e.heavy?19:17;
     let body=axes(hips,add(add(upright,facing,lean),travel,running*.2),right(torsoDir));
     const drive=extended&&both?unit(add(facing,mainAxis,.52)):null;
     if(drive&&extension)body=shoulderLead(body,drive,mainAxis,gap,width,extension);
@@ -3109,7 +3350,7 @@
       draw(part('spine/'+stage,m=>dorsalThorns(m,stage)),torso);
     }
     if(ruin>12)whipTail(stance,time,running,duck,ruin-12);
-    const robes=e.order?[]:null;
+    const robes=templeColors[e.order]?[]:null;
     if(!robes)draw(e.skirt,sized(stance,legWidth,.94,crawl?.51:1.13));
     draw(e.chest,torso);
     if(gifts&gift.marble)draw(part('marble-heart',marbleChest),torso);
@@ -3130,6 +3371,7 @@
     }),torso);
     if(e.ally)friendPortrait(head,torso,e,actor.gear?.styles?.helm,time,running,devotion);
     else draw(e.helmet,head);
+    if(executioner)headsmanHair(head,torso,time,running);
     if(ruin){
       const stage=min(6,ruin);
       draw(part('maw/'+stage,m=>redMaw(m,stage)),head);
@@ -3222,12 +3464,12 @@
         upperGrip=lerp(pos(torso,0,0,27),upperGrip,armLength);
         upperGrip[2]-=13*(1-attack);
       }
-      if(extended)upperGrip=pairedGrip(torso,upperGrip,drive,mainAxis,gap,armSpan,extension);
+      if(extended||executioner)upperGrip=pairedGrip(torso,upperGrip,drive||facing,mainAxis,gap,armSpan,extension,shoulderOffset);
       lowerGrip=add(upperGrip,mainAxis,-gap);
     }
     for(const s of [-1,1]){
       const arm=(s<0?e.left:e.right)||e;
-      const shoulder=pos(torso,(e.heavy?19:17)*s,0,27);
+      const shoulder=pos(torso,shoulderOffset*s,0,27);
       if(arms&(s<0?1:2)){
         const end=pos(torso,(e.heavy?28:23)*s,1,18);
         link(arm.sleeve,end,shoulder,side,20,width);
@@ -3355,6 +3597,14 @@
       if(e.player&&progress&&!chains.has(strikesLeft?e.offhandKey:e.weapon))slot.tip=strikesLeft?
         bladeTip(e.secondary,offFrame):bladeTip(e.hand,weaponFrame);
       weaponPose(e.hand,e.weapon,weaponFrame,time,rightSwing);
+      if(executioner&&both&&actor.cleave&&(wind||progress>0&&progress<.63)){
+        const charge=wind?ease(1-actor.wind/actor.prep):1-ease((progress-.4)/.23);
+        if(charge)glimmer(pos(weaponFrame,0,0,28),'#ff3e0d',37*charge);
+        for(let i=0;i<5;i++){
+          const heat=sat(charge*5-i);
+          if(heat)glimmer(pos(weaponFrame,0,0,50+13*i),'#ff420d',heat*15);
+        }
+      }
       if(e.order==='bishop'){
         const orb=add(primary,mainAxis,78);
         glimmer(orb,'#ff3612',14+casting*34+sin(time*8)*2);
@@ -3367,7 +3617,7 @@
         draw(e.offhand,axes(guard,add(Z,front(angle),blocking?-.42:-.25),right(angle)));
       }
     }
-    finish(context,slot,sizes[kind]||1,fit);
+    finish(context,slot,sizes[e.order]||sizes[kind]||1,fit);
   }
   // Inventory and world drops use the same meshes as the live actor. Frame
   // each isolated item at higher resolution for small previews and the codex.
@@ -3475,7 +3725,7 @@
         S=actor.gear?.twoHanded||shaftTypes.has(actor.gear?.weapon)?2.82:3.88;
         if(giftMask(actor)&(gift.longarms|gift.tentacles))S=min(S,2.82);
         if(actor.gear?.devotion?.solace>24||actor.gear?.devotion?.ruin>24)S=min(S,2.79);
-        if(actor.gear?.order==='bishop')S=2.04;
+        if(actor.gear?.order==='bishop'||actor.gear?.order==='executioner')S=2.04;
         if(actor.inspect&&S===3.88)S=giftMask(actor)||devotionKey(actor)?3.54:4.48;
       }else S=1.82;
       // The shoulder view crops the legs outside the visible area. Use
